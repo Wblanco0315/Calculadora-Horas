@@ -40,7 +40,7 @@ The dashboard renders `/dashboard/work` full-bleed (`DashboardPage.isFullBleed`:
   - `p-sidebar-footer`: "Show archived" as a `pSidebarMenuButton` (`isActive`).
   - The sidebar paints every `svg` with its icon token, so package icons use the `work-node-icon` class with `--work-node-color` to keep their own color.
 - **Right, `p-sidebar-main`**:
-  - toolbar with the `pSidebarTrigger` (shows or hides the tree) and a `p-breadcrumb` with the selected package's path: ancestors are clickable, and the package itself shows its colored icon (and "Archivado" when archived);
+  - toolbar with the `pSidebarTrigger` (shows or hides the tree) and a `p-breadcrumb` with the selected package's path: every package shows its colored icon, ancestors are clickable, and the current package also shows "Archivado" when archived;
   - below it, the package detail as `p-tabs`, which uses all the remaining width and scrolls on its own:
     - **Subpaquetes**: the whole sub-tree in a `p-treetable` (name, own tags, descendant count; expansion shared with the sidebar tree);
     - **Repositorios**: `code-link-section` (see below), created only while the tab is active;

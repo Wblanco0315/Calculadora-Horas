@@ -83,14 +83,19 @@ export class WorkPage implements OnInit {
   protected readonly showTagManager = signal(false);
 
   /**
-   * Path of the selected package: ancestors carry their id so they can be selected; the package
-   * itself carries its icon, color and archived flag for the breadcrumb.
+   * Path of the selected package with each package's icon and color; ancestors carry their id so
+   * they can be selected, and the package itself carries its archived flag.
    */
   protected readonly pathItems = computed<MenuItem[]>(() => {
     const node = this.state.selectedNode();
     if (!node) return [];
     return [
-      ...this.state.ancestorsOf(node).map((ancestor) => ({ id: ancestor.id, label: ancestor.name })),
+      ...this.state.ancestorsOf(node).map((ancestor) => ({
+        id: ancestor.id,
+        label: ancestor.name,
+        nodeIcon: workNodeIcon(ancestor.icon),
+        nodeColor: workNodeColor(ancestor.color),
+      })),
       { label: node.name, nodeIcon: workNodeIcon(node.icon), nodeColor: workNodeColor(node.color), archived: node.archived },
     ];
   });

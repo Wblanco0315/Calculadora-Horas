@@ -80,10 +80,12 @@
               <ng-template #item let-item>
                 @if (item.id) {
                   <a
-                    class="cursor-pointer truncate font-medium text-slate-500 hover:text-primary-600 dark:text-zinc-400 dark:hover:text-primary-400 transition-colors"
+                    class="flex min-w-0 cursor-pointer items-center gap-1.5 font-medium text-slate-500 hover:text-primary-600 dark:text-zinc-400 dark:hover:text-primary-400 transition-colors"
+                    [title]="item.label"
                     (click)="state.select(item.id)"
                   >
-                    {{ item.label }}
+                    <ng-icon [name]="item.nodeIcon" size="0.95rem" class="shrink-0" [style.color]="item.nodeColor" />
+                    <span class="max-w-[12rem] truncate">{{ item.label }}</span>
                   </a>
                 } @else {
                   <span class="flex min-w-0 items-center gap-1.5" [title]="item.label">
