@@ -50,6 +50,9 @@ Recreates OpenProject's Kanban board and ticket detail experience in Full Mode, 
 ## PocketProject Utils
 - The last section of the ticket detail main column, `PocketProject Utils`, groups app-specific features that do not exist in OpenProject. It only shows local PocketProject time not yet synced to OpenProject (`pendingLocalActivities`): the pending total plus each pending entry (date, name, duration). OpenProject's own spent time is not repeated there: it lives in the `Spent time` field, which links to the time & cost report, so the page no longer fetches the ticket's platform time entries. The activity tab only shows the OpenProject journal (comments and changes).
 
+## Pull Requests Tab
+- The activity column has a fourth tab, **Pull requests** (desktop only, `prLinksAvailable`). It embeds `PrLinkSectionComponent` from `modules/work` in `list` layout with the ticket fixed (`ticketId`, `ticketSubject`). The section lists the ticket's PR links, refreshes stale ones from Bitbucket, links new ones (`PrLinkFormComponent`, with an optional package) and unlinks with confirmation. It is only created while the tab is active.
+
 ## Responsive Field Layout
 - Ticket sections use `.ticket-field-grid` / `.ticket-field` (component styles in `ticket-detail.page.ts`) driven by a container query on `.ticket-detail-main`, so the layout follows the main column width instead of the viewport: label above value below 26rem, label and value side by side from 26rem, and two field columns from 44rem. `.ticket-field--wide` spans both columns for list values.
 

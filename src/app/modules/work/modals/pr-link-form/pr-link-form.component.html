@@ -1,0 +1,185 @@
+<p-dialog
+  [visible]="!!request()"
+  (visibleChange)="!$event && close()"
+  [modal]="true"
+  [draggable]="false"
+  [resizable]="false"
+  [style]="{ width: '92vw', maxWidth: '560px' }"
+  styleClass="p-dialog-rounded"
+>
+  <ng-template #header>
+    <div class="flex items-center gap-2.5">
+      <ng-icon name="tablerGitPullRequest" size="1.15rem" class="shrink-0" />
+      <h3 class="text-sm sm:text-base font-bold text-slate-900 dark:text-zinc-100">{{ 'work.pr.linkTitle' | translate }}</h3>
+    </div>
+  </ng-template>
+
+  <form id="pr-link-form" class="space-y-3 py-1" (submit)="$event.preventDefault(); save()">
+    <!-- Ticket -->
+    <div>
+      <label for="pr-link-ticket" class="mb-1 block text-xs font-semibold text-slate-700 dark:text-zinc-300">
+        {{ 'work.pr.ticket' | translate }}
+      </label>
+      @if (ticketFixed()) {
+        <div class="flex min-w-0 items-center gap-2 text-sm text-slate-800 dark:text-zinc-100">
+          <ng-icon name="tablerTicket" size="1rem" class="shrink-0 text-slate-400" />
+          <span class="font-mono text-slate-500 dark:text-zinc-400">#{{ ticketId() }}</span>
+          <span class="truncate">{{ ticketSubject() }}</span>
+        </div>
+      } @else {
+        <p-inputnumber
+          inputId="pr-link-ticket"
+          [useGrouping]="false"
+          [min]="1"
+          prefix="#"
+          [ngModel]="ticketId()"
+          [ngModelOptions]="{ standalone: true }"
+          (ngModelChange)="onTicketChange($event)"
+          (onBlur)="lookupTicket()"
+          (keydown.enter)="$event.preventDefault(); lookupTicket()"
+          class="w-full"
+          inputStyleClass="w-full font-mono text-xs"
+        />
+        @switch (ticketLookup()) {
+          @case ('loading') {
+            <small class="mt-1 flex items-center gap-1 text-[11px] text-slate-400">
+              <ng-icon name="tablerLoader2" size="0.8rem" class="animate-spin" />
+            </small>
+          }
+          @case ('found') {
+            <small class="mt-1 block truncate text-[11px] text-slate-500 dark:text-zinc-400">{{ ticketSubject() }}</small>
+          }
+          @case ('missing') {
+            <small class="mt-1 block text-[11px] text-red-600 dark:text-red-400">{{ 'work.pr.ticketNotFound' | translate }}</small>
+          }
+        }
+      }
+    </div>
+
+    <!-- Package (only when opened from a ticket) -->
+    @if (nodeSelectable()) {
+      <div>
+        <label for="pr-link-node" class="mb-1 block text-xs font-semibold text-slate-700 dark:text-zinc-300">
+          {{ 'work.pr.package' | translate }}
+        </label>
+        <p-select
+          inputId="pr-link-node"
+          [options]="packageOptions()"
+          optionLabel="label"
+          optionValue="value"
+          [filter]="true"
+          [showClear]="true"
+          [ngModel]="workNodeId()"
+          [ngModelOptions]="{ standalone: true }"
+          (ngModelChange)="workNodeId.set($event ?? null)"
+          [placeholder]="'work.pr.noPackage' | translate"
+          appendTo="body"
+          class="w-full text-xs"
+        />
+      </div>
+    }
+
+    <!-- Repository -->
+    <div>
+      <label for="pr-link-repo" class="mb-1 block text-xs font-semibold text-slate-700 dark:text-zinc-300">
+        {{ 'work.pr.repository' | translate }}
+      </label>
+      <p-select
+        inputId="pr-link-repo"
+        [options]="repositoryOptions()"
+        optionLabel="label"
+        optionValue="value"
+        [filter]="true"
+        [loading]="repositories.isLoading()"
+        [ngModel]="repoSlug()"
+        [ngModelOptions]="{ standalone: true }"
+        (ngModelChange)="onRepoChange($event)"
+        [placeholder]="'work.pr.repositoryPlaceholder' | translate"
+        appendTo="body"
+        class="w-full text-xs"
+      />
+    </div>
+
+    <!-- Pull request -->
+    <div>
+      <label for="pr-link-pr" class="mb-1 block text-xs font-semibold text-slate-700 dark:text-zinc-300">
+        {{ 'work.pr.pullRequest' | translate }}
+      </label>
+      <p-autocomplete
+        inputId="pr-link-pr"
+        [suggestions]="prResults()"
+        (completeMethod)="searchPullRequests($event)"
+        [dropdown]="true"
+        [forceSelection]="true"
+        [delay]="350"
+        optionLabel="title"
+        [disabled]="!repoSlug()"
+        [ngModel]="selectedPr()"
+        [ngModelOptions]="{ standalone: true }"
+        (ngModelChange)="selectedPr.set($event && $event.id ? $event : null)"
+        [placeholder]="'work.pr.searchPlaceholder' | translate"
+        appendTo="body"
+        class="w-full"
+        inputStyleClass="w-full text-xs"
+      >
+        <ng-template #item let-pr>
+          <div class="flex min-w-0 items-center gap-2 text-xs">
+            <span class="font-mono text-slate-400">#{{ pr.id }}</span>
+            <span class="min-w-0 flex-1 truncate">{{ pr.title }}</span>
+            <p-tag [severity]="stateSeverity(pr.state)" [value]="pr.state" class="shrink-0 text-[10px]!" />
+          </div>
+        </ng-template>
+      </p-autocomplete>
+      @if (selectedPr(); as pr) {
+        <small class="mt-1 flex min-w-0 items-center gap-1 text-[11px] text-slate-500 dark:text-zinc-400">
+          <ng-icon name="tablerGitBranch" size="0.8rem" class="shrink-0" />
+          <span class="truncate font-mono">{{ pr.sourceBranch }} → {{ pr.destinationBranch }}</span>
+        </small>
+      }
+    </div>
+
+    <!-- Suggestions: PRs mentioning the ticket number -->
+    @if (suggestions.hasValue() && suggestions.value().length > 0) {
+      <div>
+        <span class="mb-1 block text-xs font-semibold text-slate-700 dark:text-zinc-300">{{ 'work.pr.suggested' | translate }}</span>
+        <div class="flex flex-col gap-1">
+          @for (pr of suggestions.value(); track pr.id) {
+            <button
+              pButton
+              type="button"
+              variant="outlined"
+              [severity]="selectedPr()?.id === pr.id ? 'primary' : 'secondary'"
+              size="small"
+              class="w-full justify-start! text-left text-xs"
+              (click)="selectedPr.set(pr)"
+            >
+              <span class="font-mono text-slate-400">#{{ pr.id }}</span>
+              <span class="min-w-0 flex-1 truncate">{{ pr.title }}</span>
+              <p-tag [severity]="stateSeverity(pr.state)" [value]="pr.state" class="shrink-0 text-[10px]!" />
+            </button>
+          }
+        </div>
+      </div>
+    }
+  </form>
+
+  <ng-template #footer>
+    <div class="flex items-center justify-end gap-2 pt-2">
+      <button pButton type="button" variant="outlined" severity="secondary" size="small" class="text-xs" (click)="close()">
+        {{ 'common.cancel' | translate }}
+      </button>
+      <button
+        pButton
+        type="submit"
+        form="pr-link-form"
+        size="small"
+        class="text-xs font-semibold"
+        [disabled]="!canSave()"
+        [loading]="isSaving()"
+      >
+        <ng-icon name="tablerLink" size="0.95rem" class="mr-1.5" />
+        <span>{{ 'work.pr.link' | translate }}</span>
+      </button>
+    </div>
+  </ng-template>
+</p-dialog>

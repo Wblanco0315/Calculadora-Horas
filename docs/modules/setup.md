@@ -17,6 +17,7 @@ src/app/modules/setup/
 │   ├── lunch-step/           # Paso 3: Tiempo de Almuerzo / Descanso
 │   ├── openproject-step/     # Paso 4: Conexión con la API de OpenProject
 │   ├── settings-panel/       # Panel de configuración compartido (modo edición del setup y /dashboard/settings)
+│   ├── bitbucket-section/    # Pestaña Bitbucket de Configuración: email Atlassian, API token, workspace y prueba de conexión
 │   ├── mcp-section/          # Paso 5 (opcional) e integración MCP (usa `McpService`); el prompt viene de `get_mcp_contract`
 │   └── mcp-status/           # Panel de compatibilidad MCP (estado de `core/services/mcp-compatibility.service.ts`)
 ├── interfaces/
@@ -66,6 +67,11 @@ Los pasos usan los mismos números que las pestañas del panel de configuración
 - **URL y Token**: Inputs para ingresar la URL base del servidor OpenProject y el Personal Access Token (PAT).
 - **Guía de Obtención de Token**: Disparador "¿Cómo obtener tu token?" que abre el diálogo modal dedicado `app-token-guide-modal` con 5 pasos ilustrados y completamente autocontenido (sin enlaces externos).
 - **Prueba de Conexión en Vivo**: Ejecuta llamada a la API a través de `HttpService` / `StorageService` para comprobar la validez del token y reporta el usuario autenticado con un `<p-tag>` de estado.
+
+### Pestaña 7: Bitbucket (`BitbucketSectionComponent`, solo en Configuración)
+- **Credenciales**: email de la cuenta Atlassian, API token (`pInputPassword`, con enlace para crearlo en id.atlassian.com) y slug del workspace.
+- **Prueba de conexión**: `SetupService.testBitbucketConnection()` prueba lo escrito sin guardarlo (`test_bitbucket_connection`) y muestra la cuenta y el workspace en un `p-message`, o el error traducido (`work.error.bitbucket_*`).
+- **Persistencia**: el borrador vive en `SetupService` (`bitbucketEmail`, `bitbucketToken`, `bitbucketWorkspace`) y `saveSettings()` lo guarda con `BitbucketApiService.saveConfig` en la tabla `bitbucket_config`, separada de `app_config`. No forma parte del onboarding (`ONBOARDING_STEPS` no incluye el 7).
 
 ---
 

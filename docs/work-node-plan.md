@@ -33,8 +33,8 @@ A work management module inside PocketProject where the user:
 | `tag_category` | Categories: `name` (unique, case-insensitive), `color`, `sort_order` | 1 ✅ |
 | `tag` | Values per category (`category_id`, `value`, unique per category) | 1 ✅ |
 | `work_node_tag` | Own tags of each node (inherited ones are computed on read) | 1 ✅ |
-| `app_config` columns | `bitbucket_email`, `bitbucket_token`, `bitbucket_workspace` | 2 |
-| `pr_link` | Ticket ↔ PR link: `id`, `ticket_id`, `workspace`, `repo_slug`, `pr_id`, `work_node_id` (nullable, `ON DELETE SET NULL`), cached `title`, `state`, `author`, `source_branch`, `destination_branch`, `url`, `pr_updated_at`, `synced_at`, `created_at`. Unique on (`ticket_id`, `workspace`, `repo_slug`, `pr_id`) | 2 |
+| `bitbucket_config` | Single row: `email`, `token`, `workspace`. A separate table instead of `app_config` columns, because `save_app_config` overwrites the whole row and would clear them | 2 ✅ |
+| `pr_link` | Ticket ↔ PR link: `id`, `ticket_id`, `workspace`, `repo_slug`, `pr_id`, `work_node_id` (nullable, `ON DELETE SET NULL`), cached `title`, `state`, `author`, `source_branch`, `destination_branch`, `url`, `pr_updated_at`, `synced_at`, `created_at`. Unique on (`ticket_id`, `workspace`, `repo_slug`, `pr_id`); `id` is an autoincrement integer | 2 ✅ |
 | `work_node_repository` | Default Bitbucket repos per package, inherited downwards (pre-selects the repo in the PR picker) | 3 |
 | Branch / commit cache | Branches and recent commits per ticket, with last sync date | 3 |
 | `work_template` | Saved sub-tree structures (e.g. Development/QA/Prod) | 4 |
@@ -66,13 +66,13 @@ Done:
 
 Tag filter rule: values of the **same** category combine with OR; **different** categories combine with AND. A node matches by its own or inherited tags; non-matching ancestors stay visible (dimmed) for context.
 
-Pending before closing Phase 1:
+Pending before closing phases 1 and 2:
 
-1. Try it in the desktop app (`bun run tauri dev`). It was only tested in the browser with a simulated backend (see "Testing" below).
+1. Try it in the desktop app (`bun run tauri dev`) with a real Bitbucket workspace. Both phases were only tested in the browser with a simulated backend (see "Testing" below).
 2. ~~Commit on `feature/work-node`~~ (done; `.claude/launch.json` stays local).
 3. Merge into `develop` following the usual flow (feature → develop → tag → main).
 
-### Phase 2 — Ticket ↔ pull request links (next)
+### Phase 2 — Ticket ↔ pull request links ✅ (committed on `feature/work-node`, not yet tried against a real Bitbucket workspace)
 
 **Bitbucket connection**
 - New infrastructure layer `src-tauri/src/bitbucket/`, separate from `openproject/`:
@@ -82,14 +82,15 @@ Pending before closing Phase 1:
 - Settings, a new "Bitbucket" section in `modules/setup` (settings panel):
   - email, API token (`pInputPassword`) and workspace;
   - "Test connection", which calls `GET /user` and then `GET /repositories/{workspace}?pagelen=1`.
-  - The token is stored in `app_config` like the OpenProject token.
+  - The credentials are stored in their own `bitbucket_config` table and saved with the rest of the settings (footer "Guardar").
 
 **Backend (command → service → bitbucket / repository)**
 
 | Command | Purpose |
 |---|---|
 | `test_bitbucket_connection` | Validates credentials and workspace access |
-| `get_bitbucket_repositories` | Repos of the workspace, cached in memory for the session |
+| `get_bitbucket_config` / `save_bitbucket_config` | Saved credentials |
+| `get_bitbucket_repositories` | Repos of the workspace (the frontend caches them for the session) |
 | `search_pull_requests(repo_slug, query, state)` | PRs of one repo; `query` matches the title or source branch (Bitbucket `q` filter) |
 | `get_pr_link_suggestions(ticket_id, repo_slug)` | PRs whose title or source branch contain the ticket number, not yet linked |
 | `get_ticket_pr_links(ticket_id)` | Links of one ticket |
@@ -101,12 +102,13 @@ Pending before closing Phase 1:
 The two `get_*_pr_links` commands return the cached data at once. The frontend then calls `refresh_pr_links` for links whose `synced_at` is older than 5 minutes.
 
 **Frontend**
+- `core/services/bitbucket/bitbucket-api.service.ts`: config, connection test, repositories, PR search, suggestions (used by `setup` and `work`).
 - `modules/work` owns the feature:
   - `services/pr-link-api.service.ts` and `interfaces/pr-link.interface.ts`;
-  - `components/pr-link-list`: a `p-table` with the ticket (`#id` + subject), the PR (`#n` + title, opens in the browser), the repo, the branches (`source → destination`), the state as a `p-tag` (open / merged / declined) and an unlink action;
+  - `components/pr-link-section` (one component for both layouts: a table in the package, a list in the ticket): a `p-table` with the ticket (`#id` + subject), the PR (`#n` + title, opens in the browser), the repo, the branches (`source → destination`), the state as a `p-tag` (open / merged / declined) and an unlink action;
   - `modals/pr-link-form`: a ticket field (fixed when opened from a ticket; validated with `WorkPackageApiService` when opened from a package), a repo `p-select` (workspace repos), a PR `p-autocomplete` (search), suggestions for the ticket number, and an optional package `p-select` when opened from a ticket.
 - **Package detail**: a "Pull requests" section under the sub-tree table, using `pr-link-list` with an "only this package / whole sub-tree" switch and a "Vincular PR" button.
-- **Ticket detail** (`modules/board/pages/ticket-detail`): a "Pull requests" section that imports `pr-link-list` and `pr-link-form` from `modules/work`, with the ticket fixed.
+- **Ticket detail** (`modules/board/pages/ticket-detail`): a "Pull requests" tab that imports `pr-link-list` and `pr-link-form` from `modules/work`, with the ticket fixed.
 - Without a Bitbucket connection, both sections show a button that opens Settings → Bitbucket.
 
 **Out of scope for phase 2**: branches, commits, automatic linking and repos per package.

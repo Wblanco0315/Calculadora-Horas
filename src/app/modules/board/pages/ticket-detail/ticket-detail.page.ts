@@ -53,6 +53,8 @@ import { formatIsoDuration, formatTimeMinutes } from '../../../../shared/format/
 import { TranslatePipe } from '../../../../shared/pipes/translate.pipe';
 import { ActivityFormModalComponent } from '../../../time-entry/modals/activity-form-modal/activity-form-modal.component';
 import { RichTextEditorComponent } from '../../../../shared/components/rich-text-editor/rich-text-editor.component';
+import { PrLinkSectionComponent } from '../../../work/components/pr-link-section/pr-link-section.component';
+import { PrLinkApiService } from '../../../work/services/pr-link-api.service';
 
 const ACTIVITY_FILTERS = ['all', 'changes', 'comments'] as const;
 const ACTIVITY_ORDERS = ['oldestFirst', 'newestFirst'] as const;
@@ -101,6 +103,7 @@ function readStoredOption<T extends string>(key: string, allowed: readonly T[], 
     TranslatePipe,
     RichTextEditorComponent,
     ActivityFormModalComponent,
+    PrLinkSectionComponent,
   ],
   viewProviders: [
     provideIcons({
@@ -181,6 +184,8 @@ export class TicketDetailPage {
     versions: [],
   });
   readonly activeTab = signal<string>('comments');
+  /** Ticket ↔ pull request links (owned by `modules/work`); desktop only. */
+  readonly prLinksAvailable = inject(PrLinkApiService).isAvailable;
 
   // Inline edit state
   readonly isEditingSubject = signal<boolean>(false);

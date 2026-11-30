@@ -13,16 +13,20 @@ modules/work/
 │   ├── work-node-tree/             # Package tree as nested p-sidebar-menu items: selection, expansion, "+" per row, drag and drop
 │   ├── work-tag-filter/            # Filter button (p-overlaybadge with the applied count) + p-popover with tag checkboxes
 │   ├── work-node-detail/           # Selected package: header (tags, actions) + its whole sub-tree in a p-treetable
+│   ├── pr-link-section/            # "Pull requests" section: links of a package (sub-tree switch, table) or a ticket (list); refresh, link, unlink
 │   ├── tag-chip/                   # `Category: value` chip, dashed when inherited
 │   └── tag-category-editor/        # One category and its values inside the tag manager
 ├── modals/
+│   ├── pr-link-form/               # Link a ticket to a Bitbucket PR: ticket (typed + validated, or fixed), optional package, repo, PR search, suggestions
 │   ├── work-node-form/             # Create / edit a package (Signal Forms)
 │   └── tag-manager/                # Tag categories and values
 ├── services/
+│   ├── pr-link-api.service.ts      # PR link commands (desktop only) and translated error toasts
 │   ├── work-node-api.service.ts    # Tauri invoke wrappers (desktop only)
 │   └── work-node.state.ts          # WorkNodeState: tree, selection, expansion, filters, sidebar state
 ├── interfaces/work-node.interface.ts
 ├── utils/work-node-style.util.ts   # Icon set and color helpers
+├── utils/pr-state.util.ts          # PR state → p-tag severity and translation key
 └── work.routes.ts                  # /dashboard/work
 ```
 
@@ -40,6 +44,23 @@ The dashboard renders `/dashboard/work` full-bleed (`DashboardPage.isFullBleed`:
   - below it, the package detail, which uses all the remaining width and scrolls on its own.
 
 The trigger only targets `work-tree`, so it never touches the app's main sidebar. Whether the tree is open is kept in `WorkNodeState.treeOpen`, so it survives navigation.
+
+## Pull requests (phase 2)
+
+Tickets are linked to Bitbucket Cloud pull requests. Bitbucket is set up in Settings → Bitbucket.
+
+- **Package detail**: below the sub-tree table, `pr-link-section` in `table` layout shows the links of the package. A switch ("Incluir subpaquetes", on by default) adds the links of its whole sub-tree.
+  - Columns: ticket, PR (opens in the browser), repository, branches, state (`p-tag`) and unlink.
+  - The table uses `table-layout: fixed` so long titles and branches truncate.
+- **Ticket detail**: the same section in `list` layout, as the "Pull requests" tab (see `docs/modules/board.md`).
+- **Linking** (`pr-link-form`):
+  - From a package, the ticket number is typed and validated with `WorkPackageApiService.getTicketInfo`, and the subject is cached with the link. From a ticket, the ticket is fixed and a package can optionally be chosen.
+  - The repository list comes from the workspace; the last one used is remembered in `localStorage`.
+  - The PR is searched with `p-autocomplete` (title, branch or number).
+  - PRs whose title or branch contain the ticket number are offered under "Sugeridos".
+- **Freshness**: cached links show at once. Links last synced more than 5 minutes ago (`PR_LINK_STALE_MS`) are refreshed in the background once per view, and the refresh button re-reads them all.
+- **Without Bitbucket**: the section shows "Configurar Bitbucket", which opens Settings on the Bitbucket tab.
+- Backend errors come back as stable codes, translated as `work.error.bitbucket_*`.
 
 ## User flow
 
