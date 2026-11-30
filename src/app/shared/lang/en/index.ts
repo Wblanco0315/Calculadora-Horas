@@ -688,6 +688,8 @@ export const en = {
     subpackages: 'Sub-packages',
     noSubpackages: 'No sub-packages',
     noTags: 'No tags',
+    info: 'Information',
+    noDescription: 'No description',
     edit: 'Edit',
     archive: 'Archive',
     restore: 'Restore',

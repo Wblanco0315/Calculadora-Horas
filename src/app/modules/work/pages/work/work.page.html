@@ -86,8 +86,14 @@
                     {{ item.label }}
                   </a>
                 } @else {
-                  <span class="block max-w-[28rem] truncate font-semibold text-slate-900 dark:text-zinc-100" [title]="item.label">
-                    {{ item.label }}
+                  <span class="flex min-w-0 items-center gap-1.5" [title]="item.label">
+                    <ng-icon [name]="item.nodeIcon" size="1.05rem" class="shrink-0" [style.color]="item.nodeColor" />
+                    <span class="max-w-[28rem] truncate font-semibold text-slate-900 dark:text-zinc-100" [class.line-through]="item.archived">
+                      {{ item.label }}
+                    </span>
+                    @if (item.archived) {
+                      <p-tag severity="secondary" [value]="'work.archived' | translate" class="shrink-0 text-[10px]!" />
+                    }
                   </span>
                 }
               </ng-template>

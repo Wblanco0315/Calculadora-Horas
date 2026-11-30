@@ -687,6 +687,8 @@ export const es = {
     subpackages: 'Subpaquetes',
     noSubpackages: 'Sin subpaquetes',
     noTags: 'Sin tags',
+    info: 'Información',
+    noDescription: 'Sin descripción',
     edit: 'Editar',
     archive: 'Archivar',
     restore: 'Restaurar',

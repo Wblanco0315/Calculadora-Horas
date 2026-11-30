@@ -57,7 +57,7 @@ Done:
   - `pages/work` — full-bleed layout: the package tree in its own collapsible `p-sidebar`, built only from sidebar parts (search with a filter button + popover showing the applied tag count, "Paquetes" group, "show archived") and the selected package filling the rest (toolbar with sidebar trigger + path breadcrumb). See `docs/modules/work.md`.
   - `components/work-node-tree` — nested `p-sidebar-menu` items with native drag and drop (before, after or inside a row, or to the root) and "+" per row to add a sub-package.
   - `components/work-tag-filter` — filter button with `p-overlaybadge` (applied count) opening a `p-popover` with tag checkboxes per category.
-  - `components/work-node-detail` — header (name, description, own and inherited tags, actions) and the whole sub-tree as a `p-treetable` (name, own tags, descendant count; expansion shared with the sidebar tree); edit / archive / delete (with confirmation).
+  - `components/work-node-detail` — `p-tabs` (Subpaquetes: the whole sub-tree as a `p-treetable` with expansion shared with the sidebar tree; Repositorios; Información: description and own/inherited tags) with the actions beside the tabs (new sub-package, edit, archive, delete with confirmation). The package name and colored icon are shown in the page breadcrumb.
   - `components/tag-chip`, `components/tag-category-editor`.
   - `modals/work-node-form` (Signal Forms: name, description, icon, color, tags), `modals/tag-manager`.
   - `services/work-node-api.service.ts` (Tauri only), `services/work-node.state.ts` (signals: tree, selection, expansion, filters).
@@ -119,7 +119,7 @@ The two `get_*_code_links` commands return the cached data at once. The frontend
   - `services/code-link-api.service.ts`, `interfaces/code-link.interface.ts`, `utils/code-ref.util.ts` (kind icons, short refs, state tags);
   - `components/code-link-section`: one component for both layouts (a table in the package, a list in the ticket), with the ticket, the reference (kind icon, `#42` / branch name / short hash, title; opens in Bitbucket), `workspace/repo`, a detail (PR branches, branch last commit, commit author and date), the state (`p-tag`: PR state or deleted branch) and an unlink action;
   - `modals/code-link-form`: ticket (fixed, or typed and validated), optional package (from a ticket), workspace, repository, kind (`p-selectbutton`: Pull request / Rama / Commit), a `p-listbox` that lists the latest references of that kind at once (its filter also searches Bitbucket) and suggestions for the ticket number. The last workspace, repository and kind are remembered.
-- **Package detail**: a "Repositorios" section under the sub-tree table, with an "only this package / whole sub-tree" switch and a "Vincular" button.
+- **Package detail**: a "Repositorios" tab, with an "only this package / whole sub-tree" switch and a "Vincular" button.
 - **Ticket detail** (`modules/board/pages/ticket-detail`): a "Repositorios" tab, with the ticket fixed.
 - Without a Bitbucket connection, both show a button that opens Settings → Bitbucket.
 

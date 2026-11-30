@@ -12,7 +12,7 @@ modules/work/
 ├── components/
 │   ├── work-node-tree/             # Package tree as nested p-sidebar-menu items: selection, expansion, "+" per row, drag and drop
 │   ├── work-tag-filter/            # Filter button (p-overlaybadge with the applied count) + p-popover with tag checkboxes
-│   ├── work-node-detail/           # Selected package: header (tags, actions) + its whole sub-tree in a p-treetable
+│   ├── work-node-detail/           # Selected package as p-tabs (Subpaquetes, Repositorios, Información) with the package actions beside the tabs
 │   ├── code-link-section/          # "Repositorios" section: PRs, branches and commits of a package (sub-tree switch, table) or a ticket (list); refresh, link, unlink
 │   ├── tag-chip/                   # `Category: value` chip, dashed when inherited
 │   └── tag-category-editor/        # One category and its values inside the tag manager
@@ -40,8 +40,13 @@ The dashboard renders `/dashboard/work` full-bleed (`DashboardPage.isFullBleed`:
   - `p-sidebar-footer`: "Show archived" as a `pSidebarMenuButton` (`isActive`).
   - The sidebar paints every `svg` with its icon token, so package icons use the `work-node-icon` class with `--work-node-color` to keep their own color.
 - **Right, `p-sidebar-main`**:
-  - toolbar with the `pSidebarTrigger` (shows or hides the tree) and a `p-breadcrumb` with the selected package's path (ancestors are clickable);
-  - below it, the package detail, which uses all the remaining width and scrolls on its own.
+  - toolbar with the `pSidebarTrigger` (shows or hides the tree) and a `p-breadcrumb` with the selected package's path: ancestors are clickable, and the package itself shows its colored icon (and "Archivado" when archived);
+  - below it, the package detail as `p-tabs`, which uses all the remaining width and scrolls on its own:
+    - **Subpaquetes**: the whole sub-tree in a `p-treetable` (name, own tags, descendant count; expansion shared with the sidebar tree);
+    - **Repositorios**: `code-link-section` (see below), created only while the tab is active;
+    - **Información**: description and tags (own and inherited).
+  - The actions (Nuevo subpaquete, Editar, Archivar/Restaurar, Eliminar) sit at the right of the tab bar.
+  - The selected tab is kept in `WorkNodeState.detailTab`, so it stays when another package is selected.
 
 The trigger only targets `work-tree`, so it never touches the app's main sidebar. Whether the tree is open is kept in `WorkNodeState.treeOpen`, so it survives navigation.
 
@@ -49,7 +54,7 @@ The trigger only targets `work-tree`, so it never touches the app's main sidebar
 
 Tickets are linked to Bitbucket Cloud pull requests, branches and specific commits. Bitbucket is set up in Settings → Bitbucket.
 
-- **Package detail**: below the sub-tree table, `code-link-section` in `table` layout shows the links of the package. A switch ("Incluir subpaquetes", on by default) adds the links of its whole sub-tree.
+- **Package detail**: the "Repositorios" tab shows `code-link-section` in `table` layout (`showTitle` off, the tab names it) with the links of the package. A switch ("Incluir subpaquetes", on by default) adds the links of its whole sub-tree.
   - Columns: ticket, reference (kind icon, `#42` / branch name / short hash and title; opens in Bitbucket), `workspace/repo`, detail, state and unlink.
   - The detail depends on the kind: source → destination branch for a PR, the last commit of a branch, author and date for a commit.
   - The state is the PR state, or "Eliminada" for a branch that no longer exists.
@@ -90,7 +95,7 @@ Tickets are linked to Bitbucket Cloud pull requests, branches and specific commi
 - `selectedId` / `selectedNode`
 - `expandedIds`
 - `showArchived`, `filterTagIds`, `textQuery`
-- `treeOpen`
+- `treeOpen`, `detailTab`
 
 It derives these computed values: `treeNodes`, `matchingIds` (search and tag filter combined), `filterTagSet`, `textFilterActive`, `canDrag`.
 

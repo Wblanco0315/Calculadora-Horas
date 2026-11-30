@@ -22,6 +22,9 @@ function normalize(text: string): string {
   return text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 }
 
+/** Views of the package detail. */
+export type WorkNodeDetailTab = 'subpackages' | 'repositories' | 'info';
+
 export interface TagFilterGroup {
   label: string;
   items: { label: string; value: string }[];
@@ -42,6 +45,8 @@ export class WorkNodeState {
   readonly showArchived = signal(false);
   /** Whether the package tree sidebar is expanded; kept here so it survives navigation. */
   readonly treeOpen = signal(true);
+  /** Tab shown in the package detail; kept when another package is selected. */
+  readonly detailTab = signal<WorkNodeDetailTab>('subpackages');
   readonly filterTagIds = signal<string[]>([]);
   /** Text typed in the sidebar search; matches package names. */
   readonly textQuery = signal('');

@@ -83,6 +83,8 @@ export class CodeLinkSectionComponent {
   /** Package mode: the links of this package (and its sub-tree when the switch is on). */
   readonly workNodeId = input<string | null>(null);
   readonly layout = input<'table' | 'list'>('table');
+  /** Hide the "Repositorios" heading when the host already shows it (e.g. a tab). */
+  readonly showTitle = input(true);
 
   protected readonly isAvailable = this.api.isAvailable;
   protected readonly includeDescendants = signal(true);

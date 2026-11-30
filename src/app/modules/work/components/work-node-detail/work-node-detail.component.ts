@@ -1,12 +1,15 @@
 import { Component, computed, inject, input, output } from '@angular/core';
 import { ButtonDirective } from 'primeng/button';
-import { Tag } from 'primeng/tag';
 import { TreeTableModule } from 'primeng/treetable';
+import { Tab, TabList, TabPanel, TabPanels, Tabs } from 'primeng/tabs';
 import { ConfirmationService, TreeNode } from 'primeng/api';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
   tablerArchive,
   tablerArchiveOff,
+  tablerBinaryTree2,
+  tablerBrandBitbucket,
+  tablerInfoCircle,
   tablerPencil,
   tablerPlus,
   tablerTrash,
@@ -29,16 +32,23 @@ interface SubpackageRow {
 /** Confirmation text by number of descendants: none, one, several. */
 const DELETE_MESSAGE_KEYS = ['work.confirm.delete', 'work.confirm.deleteWithChild', 'work.confirm.deleteWithChildren'];
 
-/** Detail of the selected work package: header with tags and actions, and its sub-packages. */
+/**
+ * Detail of the selected work package as tabs: its sub-tree, the linked repositories (PRs,
+ * branches, commits) and its information (description, tags), with the package actions beside
+ * the tabs. The package name and icon live in the page breadcrumb.
+ */
 @Component({
   selector: 'app-work-node-detail',
   standalone: true,
-  imports: [ButtonDirective, Tag, TreeTableModule, NgIcon, TranslatePipe, TagChipComponent, CodeLinkSectionComponent],
+  imports: [ButtonDirective, TreeTableModule, Tabs, TabList, Tab, TabPanels, TabPanel, NgIcon, TranslatePipe, TagChipComponent, CodeLinkSectionComponent],
   viewProviders: [
     provideIcons({
       ...WORK_NODE_ICON_SET,
       tablerArchive,
       tablerArchiveOff,
+      tablerBinaryTree2,
+      tablerBrandBitbucket,
+      tablerInfoCircle,
       tablerPencil,
       tablerPlus,
       tablerTrash,
