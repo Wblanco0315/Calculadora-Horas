@@ -36,9 +36,11 @@ src-tauri/src/
 │   ├── project.rs          Projects, versions, statuses
 │   ├── report.rs           Time-cost report entries
 │   ├── statistic.rs        Overview time statistics: cached rollup and refresh from OpenProject
+│   ├── tag.rs              Tag catalog: categories and values (custom work packages)
 │   ├── ticket.rs           Ticket info and full ticket context
 │   ├── time_entry.rs       Time entry activities, create/update time entries
 │   ├── window.rs           resize_window, set_window_bounds, set_window_restore_size (mode switch, startup restore, restore size while maximized)
+│   ├── work_node.rs        Custom work packages (tree): get, save, move, archive, delete
 │   └── work_package.rs     Work package form, search, revisions, updates, comments
 ├── service/                Business logic per domain
 │   ├── attachment.rs
@@ -51,10 +53,12 @@ src-tauri/src/
 │   ├── project.rs
 │   ├── report.rs           Paged time-cost report loading (fetch_time_cost_report_entries fails on HTTP errors; the report command keeps returning [])
 │   ├── statistic.rs        Summarises the user's time entries (time-cost report query, user = me) per day/project and refreshes the cache
+│   ├── tag.rs              Tag category and value validation; mutations return the WorkTree
 │   ├── ticket.rs           fetch_ticket_info
 │   ├── ticket_context.rs   fetch_ticket_context (description, comments, attachments)
 │   ├── time_entry.rs
 │   ├── window.rs           Window bounds: target rectangle around the window center inside the monitor work area, applied in one SetWindowPos (Windows); restore rectangle of a maximized window (SetWindowPlacement)
+│   ├── work_node.rs        Work tree: inherited tags, move validation (no cycles), sibling ordering
 │   ├── work_package.rs     Status/version updates, search, revisions, update stream, costs
 │   └── work_package_edit.rs Edit form schema, field updates, comments
 ├── openproject/            OpenProject infrastructure (no business decisions)
@@ -69,10 +73,13 @@ src-tauri/src/
 │   ├── connection.rs       Database path, connection setup, timestamp helper
 │   ├── favorite_ticket.rs  favorite_tickets table
 │   ├── migration.rs        CREATE TABLE + additive ALTER TABLE migrations
-│   └── statistic.rs        time_entry_daily_statistic cache (OpenProject time entries per day/project), unsynced totals, AI counter
+│   ├── statistic.rs        time_entry_daily_statistic cache (OpenProject time entries per day/project), unsynced totals, AI counter
+│   ├── tag.rs              tag_category and tag tables
+│   └── work_node.rs        work_node and work_node_tag tables
 └── model/                  DTOs and records (serde shapes = IPC contract)
     ├── activity.rs  attachment.rs  board.rs  config.rs  connection.rs
-    ├── favorite_ticket.rs  mcp.rs  project.rs  statistic.rs  ticket.rs  time_entry.rs
+    ├── favorite_ticket.rs  mcp.rs  project.rs  statistic.rs  tag.rs  ticket.rs  time_entry.rs
+    ├── work_node.rs
     └── work_package.rs
 ```
 

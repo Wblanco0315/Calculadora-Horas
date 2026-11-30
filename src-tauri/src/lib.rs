@@ -12,7 +12,8 @@ use tauri_plugin_autostart::MacosLauncher;
 
 use crate::command::{
     activity, app as app_command, attachment, board, config, connection, favorite_ticket, mcp,
-    project, report, statistic, ticket, time_entry, window as window_command, work_package,
+    project, report, statistic, tag, ticket, time_entry, window as window_command, work_node,
+    work_package,
 };
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -84,6 +85,15 @@ pub fn run() {
             mcp::get_mcp_contract,
             mcp::get_mcp_status,
             mcp::refresh_mcp_rules,
+            work_node::get_work_tree,
+            work_node::save_work_node,
+            work_node::move_work_node,
+            work_node::set_work_node_archived,
+            work_node::delete_work_node,
+            tag::save_tag_category,
+            tag::delete_tag_category,
+            tag::save_tag,
+            tag::delete_tag,
             app_command::exit_app
         ])
         .run(tauri::generate_context!())

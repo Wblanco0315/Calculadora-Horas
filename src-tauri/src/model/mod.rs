@@ -9,6 +9,8 @@ pub(crate) mod favorite_ticket;
 pub(crate) mod mcp;
 pub(crate) mod project;
 pub(crate) mod statistic;
+pub(crate) mod tag;
 pub(crate) mod ticket;
 pub(crate) mod time_entry;
+pub(crate) mod work_node;
 pub(crate) mod work_package;

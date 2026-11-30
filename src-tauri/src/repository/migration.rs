@@ -77,5 +77,48 @@ pub(crate) fn init_tables(conn: &Connection) -> Result<()> {
         [],
     )?;
 
+    init_work_node_tables(conn)?;
+
     Ok(())
+}
+
+/// Custom work packages (tree of nodes) and the tag catalog (category: value).
+fn init_work_node_tables(conn: &Connection) -> Result<()> {
+    conn.execute_batch(
+        "CREATE TABLE IF NOT EXISTS work_node (
+            id TEXT PRIMARY KEY,
+            parent_id TEXT REFERENCES work_node(id) ON DELETE CASCADE,
+            name TEXT NOT NULL,
+            description TEXT,
+            color TEXT,
+            icon TEXT,
+            sort_order INTEGER NOT NULL DEFAULT 0,
+            archived INTEGER NOT NULL DEFAULT 0,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_work_node_parent ON work_node(parent_id);
+
+        CREATE TABLE IF NOT EXISTS tag_category (
+            id TEXT PRIMARY KEY,
+            name TEXT NOT NULL UNIQUE COLLATE NOCASE,
+            color TEXT,
+            sort_order INTEGER NOT NULL DEFAULT 0,
+            created_at TEXT NOT NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS tag (
+            id TEXT PRIMARY KEY,
+            category_id TEXT NOT NULL REFERENCES tag_category(id) ON DELETE CASCADE,
+            value TEXT NOT NULL COLLATE NOCASE,
+            created_at TEXT NOT NULL,
+            UNIQUE (category_id, value)
+        );
+
+        CREATE TABLE IF NOT EXISTS work_node_tag (
+            node_id TEXT NOT NULL REFERENCES work_node(id) ON DELETE CASCADE,
+            tag_id TEXT NOT NULL REFERENCES tag(id) ON DELETE CASCADE,
+            PRIMARY KEY (node_id, tag_id)
+        );",
+    )
 }
