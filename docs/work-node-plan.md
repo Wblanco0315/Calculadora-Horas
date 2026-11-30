@@ -40,7 +40,7 @@ A work management module inside PocketProject where the user:
 
 ## Phases
 
-### Phase 1 — Tree and tags ✅ (implemented, not committed)
+### Phase 1 — Tree and tags ✅ (committed on `feature/work-node`)
 
 Done:
 
@@ -68,7 +68,7 @@ Tag filter rule: values of the **same** category combine with OR; **different** 
 Pending before closing Phase 1:
 
 1. Try it in the desktop app (`bun run tauri dev`). It was only tested in the browser with a simulated backend (see "Testing" below).
-2. Commit on `feature/work-node`. Leave out `src-tauri/AGENTS.md` and `src-tauri/Cargo.lock` (changes that existed before this work) and `.claude/launch.json` (local dev-server config).
+2. ~~Commit on `feature/work-node`~~ (done; `.claude/launch.json` stays local).
 3. Merge into `develop` following the usual flow (feature → develop → tag → main).
 
 ### Phase 2 — Tickets in packages
