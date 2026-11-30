@@ -39,18 +39,32 @@ pub(crate) struct BitbucketRepository {
     pub full_name: String,
 }
 
-/// A pull request as read from the Bitbucket API.
-#[derive(Debug, Serialize, Clone, PartialEq)]
+/// What a link can point to.
+pub(crate) mod kind {
+    pub(crate) const PULL_REQUEST: &str = "pr";
+    pub(crate) const BRANCH: &str = "branch";
+    pub(crate) const COMMIT: &str = "commit";
+    pub(crate) const ALL: [&str; 3] = [PULL_REQUEST, BRANCH, COMMIT];
+}
+
+/// A pull request, branch or commit as read from the Bitbucket API.
+///
+/// - `pr`: `ref_id` is the PR number, `state` is `OPEN` / `MERGED` / `DECLINED` / `SUPERSEDED`,
+///   `source_branch` and `destination_branch` are set.
+/// - `branch`: `ref_id` is the branch name, `detail` is the summary of its last commit.
+/// - `commit`: `ref_id` is the full hash, `title` is the first line of the message.
+#[derive(Debug, Serialize, Clone, PartialEq, Default)]
 #[serde(rename_all = "camelCase")]
-pub(crate) struct PullRequest {
-    pub id: i64,
+pub(crate) struct CodeRef {
+    pub kind: String,
+    pub ref_id: String,
     pub repo_slug: String,
     pub title: String,
-    /// `OPEN`, `MERGED`, `DECLINED` or `SUPERSEDED`.
+    pub detail: String,
     pub state: String,
     pub author: String,
     pub source_branch: String,
     pub destination_branch: String,
     pub url: String,
-    pub updated_at: String,
+    pub date: String,
 }

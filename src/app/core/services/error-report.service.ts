@@ -52,7 +52,7 @@ export class ErrorReportService {
   private readonly notification = inject(NotificationService);
   private readonly desktop = isTauri();
 
-  /** Logs the failure under `context` (e.g. `pr-link.refresh`) and shows a friendly toast. */
+  /** Logs the failure under `context` (e.g. `code-link.refresh`) and shows a friendly toast. */
   report(context: string, error: unknown, options: ErrorReportOptions = {}): ErrorDescription {
     const description = this.log(context, error);
     const prefix = options.prefix ?? 'work.error.';

@@ -16,10 +16,10 @@ A work management module inside PocketProject where the user:
 | Topic | Decision |
 |---|---|
 | Bitbucket edition | **Bitbucket Cloud** (`api.bitbucket.org/2.0`), Atlassian API token (email + token). App passwords are deprecated. |
-| Scope change (2026-11-30) | The old phase 2 ("tickets inside packages", pending tab) was **dropped**. Phase 2 is now **ticket ↔ pull request links**. |
-| Linking PRs to tickets | **Manual, assisted**: the user picks a PR from the Bitbucket API (search by repo). PRs whose title or source branch contain the ticket number (`12345`, `#12345`, `feature/12345-login`) are shown as suggestions. Nothing is linked automatically. |
-| Where links show | **Both**: a "Pull requests" section in the package detail (links of that package and its sub-tree) and in the ticket detail (all links of that ticket). Both can link and unlink. |
-| PR source | **Bitbucket Cloud API**: PRs are searched and their state (open, merged, declined) is read from the API and cached in SQLite. |
+| Scope change (2026-11-30) | The old phase 2 ("tickets inside packages", pending tab) was **dropped**. Phase 2 is now **ticket ↔ code links**: pull requests first, then (same day) also **branches and specific commits**. |
+| Linking code to tickets | **Manual, assisted**: the user picks a pull request, branch or commit from the Bitbucket API (search per repository). References whose PR title/branch, branch name or commit message contain the ticket number (`12345`, `#12345`, `feature/12345-login`) are shown as suggestions. Nothing is linked automatically. |
+| Where links show | **Both**: a "Repositorios" section in the package detail (links of that package and its sub-tree) and a "Repositorios" tab in the ticket detail (all links of that ticket). Both can link and unlink. |
+| Code source | **Bitbucket Cloud API**: references are searched and read from the API and cached in SQLite. PR states and branch heads are refreshed; commits never change. |
 | Packages | **Local** (SQLite), user-defined tree. Sub-packages (QA, Development, Prod) are **free organization**, not environments bound to branches. |
 | Tags | **Category: value** (categories and their values are user-defined). |
 | Tag inheritance | **Yes**: a sub-package inherits its ancestors' tags (shown dashed in the UI) and can add its own. |
@@ -34,9 +34,9 @@ A work management module inside PocketProject where the user:
 | `tag` | Values per category (`category_id`, `value`, unique per category) | 1 ✅ |
 | `work_node_tag` | Own tags of each node (inherited ones are computed on read) | 1 ✅ |
 | `bitbucket_config` | Single row: `email`, `token` (the legacy `workspace` column is written empty). A separate table instead of `app_config` columns, because `save_app_config` overwrites the whole row and would clear them | 2 ✅ |
-| `pr_link` | Ticket ↔ PR link: `id`, `ticket_id`, `workspace`, `repo_slug`, `pr_id`, `work_node_id` (nullable, `ON DELETE SET NULL`), cached `title`, `state`, `author`, `source_branch`, `destination_branch`, `url`, `pr_updated_at`, `synced_at`, `created_at`. Unique on (`ticket_id`, `workspace`, `repo_slug`, `pr_id`); `id` is an autoincrement integer | 2 ✅ |
+| `code_link` | Ticket ↔ code link: `id`, `kind` (`pr` / `branch` / `commit`), `ticket_id`, `ticket_subject`, `workspace`, `repo_slug`, `ref_id` (PR number, branch name or commit hash), `work_node_id` (nullable, `ON DELETE SET NULL`), cached `title`, `detail`, `state`, `author`, `source_branch`, `destination_branch`, `url`, `ref_date`, `synced_at`, `created_at`. Unique on (`ticket_id`, `workspace`, `repo_slug`, `kind`, `ref_id`). Replaces the first `pr_link` table, whose rows are migrated as `pr` links | 2 ✅ |
 | `work_node_repository` | Default Bitbucket repos per package, inherited downwards (pre-selects the repo in the PR picker) | 3 |
-| Branch / commit cache | Branches and recent commits per ticket, with last sync date | 3 |
+| Commit history per branch | Recent commits of a linked branch, cached with the last sync date | 3 |
 | `work_template` | Saved sub-tree structures (e.g. Development/QA/Prod) | 4 |
 
 ## Phases
@@ -72,53 +72,63 @@ Pending before closing phases 1 and 2:
 2. ~~Commit on `feature/work-node`~~ (done; `.claude/launch.json` stays local).
 3. Merge into `develop` following the usual flow (feature → develop → tag → main).
 
-### Phase 2 — Ticket ↔ pull request links ✅ (committed on `feature/work-node`, not yet tried against a real Bitbucket workspace)
+### Phase 2 — Ticket ↔ code links (PRs, branches, commits) ✅ (committed on `feature/work-node`)
+
+Verified against the real Bitbucket API (WPOSS workspace) for authentication, workspaces, repositories, pull requests, branches and commits; the full flow inside the desktop app is still to be tried.
 
 **Bitbucket connection**
 - New infrastructure layer `src-tauri/src/bitbucket/`, separate from `openproject/`:
   - client with Basic auth (Atlassian email + API token) against `https://api.bitbucket.org/2.0`;
   - URL builders and `next`-link pagination;
-  - error mapping to stable codes (`bitbucket_not_configured`, `bitbucket_unauthorized`, `bitbucket_not_found`, `bitbucket_rate_limited`, `bitbucket_network`).
+  - error mapping to stable codes (`bitbucket_not_configured`, `bitbucket_unauthorized`, `bitbucket_token_without_scopes`, `bitbucket_forbidden`, `bitbucket_not_found`, `bitbucket_rate_limited`, `bitbucket_network`), with Bitbucket's own message in the log.
 - Settings, a new "Bitbucket" section in `modules/setup` (settings panel):
   - email and API token (`pInputPassword`). The login is account-wide: no workspace is configured, each feature picks one of the account's workspaces;
   - the token must be an Atlassian **API token with scopes** (Bitbucket app): `read:workspace:bitbucket`, `read:repository:bitbucket`, `read:pullrequest:bitbucket` (+ optional `read:user:bitbucket`). Classic tokens get `401 "API Token provided has no Bitbucket scopes"`, mapped to `bitbucket_token_without_scopes`; a missing scope (`403`) maps to `bitbucket_forbidden`;
   - "Test connection", which lists the account's workspaces (`GET /user/workspaces`; the old `/workspaces` and `/user/permissions/workspaces` endpoints now answer 404) and reads `GET /user` for the name when the token allows it.
   - The credentials are stored in their own `bitbucket_config` table and saved with the rest of the settings (footer "Guardar").
 
+**Bitbucket endpoints per kind**
+
+| Kind | Search | Single read (link / refresh) |
+|---|---|---|
+| `pr` | `GET …/pullrequests?state=OPEN&state=MERGED&state=DECLINED&q=title ~ "x" OR source.branch.name ~ "x"` (`id = n` too for numbers) | `GET …/pullrequests/{id}` |
+| `branch` | `GET …/refs/branches?sort=-target.date&q=name ~ "x"` | `GET …/refs/branches/{name}` (name percent-encoded) |
+| `commit` | `GET …/commits?pagelen=100`, filtered locally by message, author or hash prefix; a 7–40 char hash not among them is read directly | `GET …/commit/{hash}` |
+
 **Backend (command → service → bitbucket / repository)**
 
 | Command | Purpose |
 |---|---|
+| `get_bitbucket_config` / `save_bitbucket_config` | Saved credentials |
 | `test_bitbucket_connection` | Validates the credentials; returns the account name and how many workspaces it can access |
 | `get_bitbucket_workspaces` | Workspaces the account can access |
-| `get_bitbucket_config` / `save_bitbucket_config` | Saved credentials |
 | `get_bitbucket_repositories(workspace)` | Repos of one workspace (the frontend caches them per workspace for the session) |
-| `search_pull_requests(workspace, repo_slug, query)` | PRs of one repo; `query` matches the title or source branch (Bitbucket `q` filter) |
-| `get_pr_link_suggestions(ticket_id, workspace, repo_slug)` | PRs whose title or source branch contain the ticket number, not yet linked |
-| `get_ticket_pr_links(ticket_id)` | Links of one ticket |
-| `get_work_node_pr_links(work_node_id, include_descendants)` | Links of a package, optionally including its sub-tree |
-| `link_pull_request(ticket_id, workspace, repo_slug, pr_id, work_node_id?)` | Creates the link and caches the PR data |
-| `unlink_pull_request(id)` | Deletes the link |
-| `refresh_pr_links(ids)` | Re-reads the state of the given PRs (`GET /repositories/{ws}/{repo}/pullrequests/{id}`) |
+| `search_code_refs(workspace, repo_slug, kind, query)` | Pull requests, branches or commits of one repo matching `query` (empty = latest) |
+| `get_code_link_suggestions(ticket_id, workspace, repo_slug, kind)` | References of `kind` that mention the ticket number and are not linked yet |
+| `get_ticket_code_links(ticket_id)` | Links of one ticket (PRs, then branches, then commits) |
+| `get_work_node_code_links(work_node_id, include_descendants)` | Links of a package, optionally including its sub-tree |
+| `link_code_ref(link)` | Reads the reference from Bitbucket and creates (or refreshes) the link |
+| `unlink_code_ref(id)` | Deletes the link |
+| `refresh_code_links(ids)` | Re-reads PRs and branches (commits never change); a branch that no longer exists is marked `DELETED` |
 
-The two `get_*_pr_links` commands return the cached data at once. The frontend then calls `refresh_pr_links` for links whose `synced_at` is older than 5 minutes.
+The two `get_*_code_links` commands return the cached data at once. The frontend then calls `refresh_code_links` for PR and branch links whose `synced_at` is older than 5 minutes.
 
 **Frontend**
-- `core/services/bitbucket/bitbucket-api.service.ts`: config, connection test, repositories, PR search, suggestions (used by `setup` and `work`).
+- `core/services/bitbucket/bitbucket-api.service.ts`: config, connection test, workspaces, repositories, `searchRefs` and suggestions (used by `setup` and `work`).
 - `modules/work` owns the feature:
-  - `services/pr-link-api.service.ts` and `interfaces/pr-link.interface.ts`;
-  - `components/pr-link-section` (one component for both layouts: a table in the package, a list in the ticket): a `p-table` with the ticket (`#id` + subject), the PR (`#n` + title, opens in the browser), the repo, the branches (`source → destination`), the state as a `p-tag` (open / merged / declined) and an unlink action;
-  - `modals/pr-link-form`: a ticket field (fixed when opened from a ticket; validated with `WorkPackageApiService` when opened from a package), a workspace `p-select` then a repo `p-select` (repos of that workspace), a PR `p-autocomplete` (search), suggestions for the ticket number, and an optional package `p-select` when opened from a ticket.
-- **Package detail**: a "Pull requests" section under the sub-tree table, using `pr-link-list` with an "only this package / whole sub-tree" switch and a "Vincular PR" button.
-- **Ticket detail** (`modules/board/pages/ticket-detail`): a "Pull requests" tab that imports `pr-link-list` and `pr-link-form` from `modules/work`, with the ticket fixed.
-- Without a Bitbucket connection, both sections show a button that opens Settings → Bitbucket.
+  - `services/code-link-api.service.ts`, `interfaces/code-link.interface.ts`, `utils/code-ref.util.ts` (kind icons, short refs, state tags);
+  - `components/code-link-section`: one component for both layouts (a table in the package, a list in the ticket), with the ticket, the reference (kind icon, `#42` / branch name / short hash, title; opens in Bitbucket), `workspace/repo`, a detail (PR branches, branch last commit, commit author and date), the state (`p-tag`: PR state or deleted branch) and an unlink action;
+  - `modals/code-link-form`: ticket (fixed, or typed and validated), optional package (from a ticket), workspace, repository, kind (`p-selectbutton`: Pull request / Rama / Commit), a `p-autocomplete` search for that kind and suggestions for the ticket number. The last workspace, repository and kind are remembered.
+- **Package detail**: a "Repositorios" section under the sub-tree table, with an "only this package / whole sub-tree" switch and a "Vincular" button.
+- **Ticket detail** (`modules/board/pages/ticket-detail`): a "Repositorios" tab, with the ticket fixed.
+- Without a Bitbucket connection, both show a button that opens Settings → Bitbucket.
 
-**Out of scope for phase 2**: branches, commits, automatic linking and repos per package.
+**Out of scope for phase 2**: automatic linking, commit history of a linked branch and repos per package.
 
 ### Phase 3 — More code context
 
 - Default repos per package (`work_node_repository`), inherited by sub-packages, used to pre-select the repo in the PR picker.
-- Branches and recent commits per ticket, detected by the ticket number in branch names and commit messages (configurable pattern), cached in SQLite with the last sync date. API limits: scan only recent commits per branch.
+- Automatic detection of branches and commits by the ticket number (configurable pattern), and the recent commits of a linked branch, cached in SQLite with the last sync date. API limits: scan only recent commits per branch.
 - Ticket "code status" summary: no branch / in progress / PR open / merged.
 
 ### Phase 4 — Templates (team tab to be revisited)

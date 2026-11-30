@@ -34,7 +34,7 @@ src-tauri/src/
 │   ├── connection.rs       Connection test, current user id
 │   ├── favorite_ticket.rs  Favorite tickets
 │   ├── mcp.rs              MCP client install, AI rules injection, MCP contract/status
-│   ├── pr_link.rs          Ticket ↔ pull request links: per ticket, per package (sub-tree), link, unlink, refresh
+│   ├── code_link.rs        Ticket ↔ code (PR / branch / commit): search, suggestions, links per ticket or package (sub-tree), link, unlink, refresh
 │   ├── project.rs          Projects, versions, statuses
 │   ├── report.rs           Time-cost report entries
 │   ├── statistic.rs        Overview time statistics: cached rollup and refresh from OpenProject
@@ -46,14 +46,15 @@ src-tauri/src/
 │   └── work_package.rs     Work package form, search, revisions, updates, comments
 ├── service/                Business logic per domain
 │   ├── attachment.rs
-│   ├── bitbucket.rs        Bitbucket account credentials (own table, no workspace), connection test, account workspaces (`/user/workspaces`; the old `/workspaces` and `/user/permissions/workspaces` were removed by Atlassian), repositories, PR search (q filter) and ticket-number suggestions per workspace
+│   ├── bitbucket.rs        Bitbucket account credentials (own table, no workspace), connection test, account workspaces (`/user/workspaces`; the old `/workspaces` and `/user/permissions/workspaces` were removed by Atlassian) and repositories
 │   ├── board.rs            Board discovery and column/query loading
 │   ├── board_move.rs       Column move + query order delta (build_query_order_delta)
 │   ├── connection.rs
 │   ├── mcp.rs              MCP config injection into AI clients, versioned AI rules block per project (registered and refreshed on startup), client/rules status
 │   ├── mcp_api.rs          MCP local API: operation dispatch (local first, then OpenProject), lock_version / user_authorized / same-origin guards, interface actions
 │   ├── mcp_contract.rs     App <-> pocketproject-mcp contract: protocol version, min MCP version, package spec, single system prompt (resources/mcp/system-prompt.md)
-│   ├── pr_link.rs          PR links: sub-tree listing, link with PR data read from Bitbucket, refresh of the cached state
+│   ├── code_link.rs        Code links: sub-tree listing, link with data read from Bitbucket, refresh of PRs and branches (deleted branches marked DELETED)
+│   ├── code_ref.rs         PRs, branches and commits of a repo: search per kind, ticket-number suggestions, single reads
 │   ├── project.rs
 │   ├── report.rs           Paged time-cost report loading (fetch_time_cost_report_entries fails on HTTP errors; the report command keeps returning [])
 │   ├── statistic.rs        Summarises the user's time entries (time-cost report query, user = me) per day/project and refreshes the cache
@@ -73,7 +74,7 @@ src-tauri/src/
 │   └── work_package.rs     Work package hierarchy (descendant ids)
 ├── bitbucket/              Bitbucket Cloud infrastructure (no business decisions)
 │   ├── client.rs           Basic auth (email + API token), GET with stable error codes, `next` pagination, path segment encoding
-│   └── parse.rs            Repository / pull request parsing, whole-number ticket matching, q-literal escaping
+│   └── parse.rs            Repository, workspace, pull request, branch and commit parsing, whole-number ticket matching, q-literal escaping
 ├── repository/             SQLite access, one file per table or aggregate
 │   ├── activity.rs         activities table (purge of synced activities older than the retention window)
 │   ├── bitbucket_config.rs bitbucket_config table (single row; kept out of app_config so whole-config saves never clear it)
@@ -81,13 +82,13 @@ src-tauri/src/
 │   ├── connection.rs       Database path, connection setup, timestamp helper
 │   ├── favorite_ticket.rs  favorite_tickets table
 │   ├── migration.rs        CREATE TABLE + additive ALTER TABLE migrations
-│   ├── pr_link.rs          pr_link table (ticket ↔ PR links with cached PR data)
+│   ├── code_link.rs        code_link table (ticket ↔ PR / branch / commit links with cached data; migrates the old pr_link rows)
 │   ├── statistic.rs        time_entry_daily_statistic cache (OpenProject time entries per day/project), unsynced totals, AI counter
 │   ├── tag.rs              tag_category and tag tables
 │   └── work_node.rs        work_node and work_node_tag tables
 └── model/                  DTOs and records (serde shapes = IPC contract)
     ├── activity.rs  attachment.rs  bitbucket.rs  board.rs  config.rs  connection.rs
-    ├── favorite_ticket.rs  mcp.rs  pr_link.rs  project.rs  statistic.rs  tag.rs  ticket.rs  time_entry.rs
+    ├── favorite_ticket.rs  mcp.rs  code_link.rs  project.rs  statistic.rs  tag.rs  ticket.rs  time_entry.rs
     ├── work_node.rs
     └── work_package.rs
 ```

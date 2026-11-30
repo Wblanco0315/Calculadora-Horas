@@ -1,0 +1,247 @@
+<p-dialog
+  [visible]="!!request()"
+  (visibleChange)="!$event && close()"
+  [modal]="true"
+  [draggable]="false"
+  [resizable]="false"
+  [style]="{ width: '92vw', maxWidth: '560px' }"
+  styleClass="p-dialog-rounded"
+>
+  <ng-template #header>
+    <div class="flex items-center gap-2.5">
+      <ng-icon name="tablerBrandBitbucket" size="1.15rem" class="shrink-0" />
+      <h3 class="text-sm sm:text-base font-bold text-slate-900 dark:text-zinc-100">{{ 'work.code.linkTitle' | translate }}</h3>
+    </div>
+  </ng-template>
+
+  <!-- One reference in the search results and suggestions -->
+  <ng-template #refItem let-ref>
+    <div class="flex min-w-0 flex-1 items-center gap-2 text-xs">
+      <ng-icon [name]="iconOf(ref.kind)" size="0.9rem" class="shrink-0 text-slate-400" />
+      @if (ref.kind !== 'branch') {
+        <span class="shrink-0 font-mono text-slate-400">{{ shortRef(ref.kind, ref.refId) }}</span>
+      }
+      <span class="min-w-0 flex-1 truncate text-left" [class.font-mono]="ref.kind === 'branch'">{{ ref.title }}</span>
+      @if (ref.kind === 'pr' && ref.state) {
+        <p-tag [severity]="stateSeverity(ref.state)" [value]="stateKey(ref.state) | translate" class="shrink-0 text-[10px]!" />
+      } @else if (ref.date) {
+        <span class="shrink-0 text-[10px] text-slate-400">{{ ref.date | date: 'dd/MM/yy' }}</span>
+      }
+    </div>
+  </ng-template>
+
+  <form id="code-link-form" class="space-y-3 py-1" (submit)="$event.preventDefault(); save()">
+    <!-- Ticket -->
+    <div>
+      <label for="code-link-ticket" class="mb-1 block text-xs font-semibold text-slate-700 dark:text-zinc-300">
+        {{ 'work.code.ticket' | translate }}
+      </label>
+      @if (ticketFixed()) {
+        <div class="flex min-w-0 items-center gap-2 text-sm text-slate-800 dark:text-zinc-100">
+          <ng-icon name="tablerTicket" size="1rem" class="shrink-0 text-slate-400" />
+          <span class="font-mono text-slate-500 dark:text-zinc-400">#{{ ticketId() }}</span>
+          <span class="truncate">{{ ticketSubject() }}</span>
+        </div>
+      } @else {
+        <p-inputnumber
+          inputId="code-link-ticket"
+          [useGrouping]="false"
+          [min]="1"
+          prefix="#"
+          [ngModel]="ticketId()"
+          [ngModelOptions]="{ standalone: true }"
+          (ngModelChange)="onTicketChange($event)"
+          (onBlur)="lookupTicket()"
+          (keydown.enter)="$event.preventDefault(); lookupTicket()"
+          class="w-full"
+          inputStyleClass="w-full font-mono text-xs"
+        />
+        @switch (ticketLookup()) {
+          @case ('loading') {
+            <small class="mt-1 flex items-center gap-1 text-[11px] text-slate-400">
+              <ng-icon name="tablerLoader2" size="0.8rem" class="animate-spin" />
+            </small>
+          }
+          @case ('found') {
+            <small class="mt-1 block truncate text-[11px] text-slate-500 dark:text-zinc-400">{{ ticketSubject() }}</small>
+          }
+          @case ('missing') {
+            <small class="mt-1 block text-[11px] text-red-600 dark:text-red-400">{{ 'work.code.ticketNotFound' | translate }}</small>
+          }
+        }
+      }
+    </div>
+
+    <!-- Package (only when opened from a ticket) -->
+    @if (nodeSelectable()) {
+      <div>
+        <label for="code-link-node" class="mb-1 block text-xs font-semibold text-slate-700 dark:text-zinc-300">
+          {{ 'work.code.package' | translate }}
+        </label>
+        <p-select
+          inputId="code-link-node"
+          [options]="packageOptions()"
+          optionLabel="label"
+          optionValue="value"
+          [filter]="true"
+          [showClear]="true"
+          [ngModel]="workNodeId()"
+          [ngModelOptions]="{ standalone: true }"
+          (ngModelChange)="workNodeId.set($event ?? null)"
+          [placeholder]="'work.code.noPackage' | translate"
+          appendTo="body"
+          class="w-full text-xs"
+        />
+      </div>
+    }
+
+    <!-- Workspace, then repository -->
+    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <div>
+        <label for="code-link-workspace" class="mb-1 block text-xs font-semibold text-slate-700 dark:text-zinc-300">
+          {{ 'work.code.workspace' | translate }}
+        </label>
+        <p-select
+          inputId="code-link-workspace"
+          [options]="workspaceOptions()"
+          optionLabel="label"
+          optionValue="value"
+          [filter]="workspaceOptions().length > 6"
+          [loading]="workspaces.isLoading()"
+          [ngModel]="workspace()"
+          [ngModelOptions]="{ standalone: true }"
+          (ngModelChange)="onWorkspaceChange($event)"
+          [placeholder]="'work.code.workspacePlaceholder' | translate"
+          appendTo="body"
+          class="w-full text-xs"
+        />
+      </div>
+
+      <div>
+        <label for="code-link-repo" class="mb-1 block text-xs font-semibold text-slate-700 dark:text-zinc-300">
+          {{ 'work.code.repository' | translate }}
+        </label>
+        <p-select
+          inputId="code-link-repo"
+          [options]="repositoryOptions()"
+          optionLabel="label"
+          optionValue="value"
+          [filter]="true"
+          [loading]="repositories.isLoading()"
+          [disabled]="!workspace()"
+          [ngModel]="repoSlug()"
+          [ngModelOptions]="{ standalone: true }"
+          (ngModelChange)="onRepoChange($event)"
+          [placeholder]="'work.code.repositoryPlaceholder' | translate"
+          appendTo="body"
+          class="w-full text-xs"
+        />
+      </div>
+    </div>
+
+    <!-- Kind, then the reference -->
+    <div>
+      <span class="mb-1 block text-xs font-semibold text-slate-700 dark:text-zinc-300">{{ 'work.code.reference' | translate }}</span>
+      <p-selectbutton
+        [options]="kindOptions()"
+        optionValue="kind"
+        [allowEmpty]="false"
+        [ngModel]="kind()"
+        [ngModelOptions]="{ standalone: true }"
+        (ngModelChange)="onKindChange($event)"
+        size="small"
+        class="mb-2"
+      >
+        <ng-template #item let-option>
+          <span class="flex items-center gap-1.5 text-xs">
+            <ng-icon [name]="option.icon" size="0.9rem" />
+            <span>{{ option.text }}</span>
+          </span>
+        </ng-template>
+      </p-selectbutton>
+
+      <p-autocomplete
+        inputId="code-link-ref"
+        [suggestions]="results()"
+        (completeMethod)="search($event)"
+        [dropdown]="true"
+        [forceSelection]="true"
+        [delay]="350"
+        optionLabel="title"
+        [disabled]="!repoSlug()"
+        [ngModel]="selected()"
+        [ngModelOptions]="{ standalone: true }"
+        (ngModelChange)="selected.set($event && $event.refId ? $event : null)"
+        [placeholder]="searchPlaceholder() | translate"
+        appendTo="body"
+        class="w-full"
+        inputStyleClass="w-full text-xs"
+      >
+        <ng-template #item let-ref>
+          <ng-container [ngTemplateOutlet]="refItem" [ngTemplateOutletContext]="{ $implicit: ref }" />
+        </ng-template>
+      </p-autocomplete>
+
+      @if (selected(); as ref) {
+        <small class="mt-1 flex min-w-0 items-center gap-1 text-[11px] text-slate-500 dark:text-zinc-400">
+          @switch (ref.kind) {
+            @case ('pr') {
+              <ng-icon name="tablerGitBranch" size="0.8rem" class="shrink-0" />
+              <span class="truncate font-mono">{{ ref.sourceBranch }} → {{ ref.destinationBranch }}</span>
+            }
+            @case ('branch') {
+              <ng-icon name="tablerGitCommit" size="0.8rem" class="shrink-0" />
+              <span class="truncate">{{ ref.detail }}</span>
+            }
+            @default {
+              <span class="truncate font-mono">{{ ref.refId }}</span>
+              <span class="shrink-0">· {{ ref.author }}</span>
+            }
+          }
+        </small>
+      }
+    </div>
+
+    <!-- Suggestions: references of the chosen kind mentioning the ticket number -->
+    @if (suggestions.hasValue() && suggestions.value().length > 0) {
+      <div>
+        <span class="mb-1 block text-xs font-semibold text-slate-700 dark:text-zinc-300">{{ 'work.code.suggested' | translate }}</span>
+        <div class="flex max-h-48 flex-col gap-1 overflow-y-auto">
+          @for (ref of suggestions.value(); track ref.kind + ref.refId) {
+            <button
+              pButton
+              type="button"
+              variant="outlined"
+              [severity]="selected()?.refId === ref.refId ? 'primary' : 'secondary'"
+              size="small"
+              class="w-full justify-start! text-left"
+              (click)="selected.set(ref)"
+            >
+              <ng-container [ngTemplateOutlet]="refItem" [ngTemplateOutletContext]="{ $implicit: ref }" />
+            </button>
+          }
+        </div>
+      </div>
+    }
+  </form>
+
+  <ng-template #footer>
+    <div class="flex items-center justify-end gap-2 pt-2">
+      <button pButton type="button" variant="outlined" severity="secondary" size="small" class="text-xs" (click)="close()">
+        {{ 'common.cancel' | translate }}
+      </button>
+      <button
+        pButton
+        type="submit"
+        form="code-link-form"
+        size="small"
+        class="text-xs font-semibold"
+        [disabled]="!canSave()"
+        [loading]="isSaving()"
+      >
+        <ng-icon name="tablerLink" size="0.95rem" class="mr-1.5" />
+        <span>{{ 'work.code.link' | translate }}</span>
+      </button>
+    </div>
+  </ng-template>
+</p-dialog>

@@ -53,8 +53,8 @@ import { formatIsoDuration, formatTimeMinutes } from '../../../../shared/format/
 import { TranslatePipe } from '../../../../shared/pipes/translate.pipe';
 import { ActivityFormModalComponent } from '../../../time-entry/modals/activity-form-modal/activity-form-modal.component';
 import { RichTextEditorComponent } from '../../../../shared/components/rich-text-editor/rich-text-editor.component';
-import { PrLinkSectionComponent } from '../../../work/components/pr-link-section/pr-link-section.component';
-import { PrLinkApiService } from '../../../work/services/pr-link-api.service';
+import { CodeLinkSectionComponent } from '../../../work/components/code-link-section/code-link-section.component';
+import { CodeLinkApiService } from '../../../work/services/code-link-api.service';
 
 const ACTIVITY_FILTERS = ['all', 'changes', 'comments'] as const;
 const ACTIVITY_ORDERS = ['oldestFirst', 'newestFirst'] as const;
@@ -103,7 +103,7 @@ function readStoredOption<T extends string>(key: string, allowed: readonly T[], 
     TranslatePipe,
     RichTextEditorComponent,
     ActivityFormModalComponent,
-    PrLinkSectionComponent,
+    CodeLinkSectionComponent,
   ],
   viewProviders: [
     provideIcons({
@@ -184,8 +184,8 @@ export class TicketDetailPage {
     versions: [],
   });
   readonly activeTab = signal<string>('comments');
-  /** Ticket ↔ pull request links (owned by `modules/work`); desktop only. */
-  readonly prLinksAvailable = inject(PrLinkApiService).isAvailable;
+  /** Ticket ↔ code links: pull requests, branches and commits (owned by `modules/work`); desktop only. */
+  readonly codeLinksAvailable = inject(CodeLinkApiService).isAvailable;
 
   // Inline edit state
   readonly isEditingSubject = signal<boolean>(false);

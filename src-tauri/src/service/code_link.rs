@@ -1,0 +1,264 @@
+//! Ticket ↔ code links (pull requests, branches, commits): listing per ticket or per package
+//! (sub-tree), linking with the data read from Bitbucket, unlinking and refreshing the cache.
+
+use std::collections::{HashMap, HashSet};
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use rusqlite::Connection;
+use tauri::AppHandle;
+
+use crate::bitbucket::client::{error as bitbucket_error, BitbucketClient};
+use crate::model::bitbucket::{kind, CodeRef};
+use crate::model::code_link::{CodeLink, CodeLinkInput};
+use crate::repository::connection::open_connection;
+use crate::repository::{code_link, work_node};
+use crate::service::bitbucket::require_config;
+use crate::service::code_ref;
+use crate::service::work_node::error as work_error;
+
+/// State stored for a branch that Bitbucket no longer has.
+pub(crate) const DELETED_STATE: &str = "DELETED";
+
+fn now_millis() -> i64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_millis() as i64)
+        .unwrap_or(0)
+}
+
+pub(crate) fn ticket_links(app: &AppHandle, ticket_id: i64) -> Result<Vec<CodeLink>, String> {
+    let conn = open_connection(app).map_err(|e| e.to_string())?;
+    code_link::find_by_ticket(&conn, ticket_id).map_err(|e| e.to_string())
+}
+
+pub(crate) fn work_node_links(app: &AppHandle, work_node_id: &str, include_descendants: bool) -> Result<Vec<CodeLink>, String> {
+    let conn = open_connection(app).map_err(|e| e.to_string())?;
+    let ids = if include_descendants {
+        subtree_ids(&conn, work_node_id)?
+    } else {
+        vec![work_node_id.to_string()]
+    };
+    code_link::find_by_nodes(&conn, &ids).map_err(|e| e.to_string())
+}
+
+/// Reads the reference from Bitbucket and stores (or refreshes) the link.
+pub(crate) async fn link(app: &AppHandle, input: CodeLinkInput) -> Result<CodeLink, String> {
+    code_ref::validate_kind(&input.kind)?;
+    let config = require_config(app)?;
+    if let Some(node_id) = input.work_node_id.as_deref() {
+        let conn = open_connection(app).map_err(|e| e.to_string())?;
+        if !work_node::exists(&conn, node_id).map_err(|e| e.to_string())? {
+            return Err(work_error::NOT_FOUND.to_string());
+        }
+    }
+
+    let client = BitbucketClient::new(&config)?;
+    let workspace = input.workspace.trim();
+    let reference = code_ref::fetch(&client, workspace, &input.repo_slug, &input.kind, &input.ref_id).await?;
+
+    let conn = open_connection(app).map_err(|e| e.to_string())?;
+    let subject = input.ticket_subject.as_deref().map(str::trim).filter(|s| !s.is_empty());
+    let id = code_link::upsert(
+        &conn,
+        input.ticket_id,
+        subject,
+        workspace,
+        input.work_node_id.as_deref(),
+        &reference,
+        now_millis(),
+    )
+    .map_err(|e| e.to_string())?;
+    code_link::find_by_ids(&conn, &[id])
+        .map_err(|e| e.to_string())?
+        .pop()
+        .ok_or_else(|| work_error::NOT_FOUND.to_string())
+}
+
+pub(crate) fn unlink(app: &AppHandle, id: i64) -> Result<(), String> {
+    let conn = open_connection(app).map_err(|e| e.to_string())?;
+    code_link::delete(&conn, id).map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+/// What a refresh learned about one reference.
+enum Refreshed {
+    Found(String, CodeRef),
+    /// A branch that no longer exists: (workspace, repo, ref).
+    BranchDeleted(String, String, String),
+}
+
+/// Re-reads each distinct pull request and branch behind `ids` (commits never change) and returns
+/// the refreshed links. A deleted branch is marked `DELETED`; a missing PR keeps its cache; any
+/// other Bitbucket error aborts the refresh.
+pub(crate) async fn refresh(app: &AppHandle, ids: Vec<i64>) -> Result<Vec<CodeLink>, String> {
+    let links = {
+        let conn = open_connection(app).map_err(|e| e.to_string())?;
+        code_link::find_by_ids(&conn, &ids).map_err(|e| e.to_string())?
+    };
+    let refreshable: Vec<&CodeLink> = links.iter().filter(|link| link.kind != kind::COMMIT).collect();
+    if refreshable.is_empty() {
+        return Ok(links);
+    }
+    let config = require_config(app)?;
+    let client = BitbucketClient::new(&config)?;
+
+    let mut seen = HashSet::new();
+    let mut results = Vec::new();
+    for link in refreshable {
+        let key = (link.workspace.clone(), link.repo_slug.clone(), link.kind.clone(), link.ref_id.clone());
+        if !seen.insert(key) {
+            continue;
+        }
+        match code_ref::fetch(&client, &link.workspace, &link.repo_slug, &link.kind, &link.ref_id).await {
+            Ok(reference) => results.push(Refreshed::Found(link.workspace.clone(), reference)),
+            Err(code) if code == bitbucket_error::NOT_FOUND && link.kind == kind::BRANCH => results.push(
+                Refreshed::BranchDeleted(link.workspace.clone(), link.repo_slug.clone(), link.ref_id.clone()),
+            ),
+            Err(code) if code == bitbucket_error::NOT_FOUND => continue,
+            Err(code) => return Err(code),
+        }
+    }
+
+    let conn = open_connection(app).map_err(|e| e.to_string())?;
+    let synced_at = now_millis();
+    for result in &results {
+        match result {
+            Refreshed::Found(workspace, reference) => code_link::update_cache(&conn, workspace, reference, synced_at),
+            Refreshed::BranchDeleted(workspace, repo, ref_id) => {
+                code_link::set_state(&conn, workspace, repo, kind::BRANCH, ref_id, DELETED_STATE, synced_at)
+            }
+        }
+        .map_err(|e| e.to_string())?;
+    }
+    code_link::find_by_ids(&conn, &ids).map_err(|e| e.to_string())
+}
+
+/// `root` and every package below it.
+fn subtree_ids(conn: &Connection, root: &str) -> Result<Vec<String>, String> {
+    let rows = work_node::load_work_nodes(conn).map_err(|e| e.to_string())?;
+    let mut children: HashMap<&str, Vec<&str>> = HashMap::new();
+    for row in &rows {
+        if let Some(parent) = row.parent_id.as_deref() {
+            children.entry(parent).or_default().push(row.id.as_str());
+        }
+    }
+    let mut result = vec![root.to_string()];
+    let mut stack = vec![root];
+    let mut visited = HashSet::from([root]);
+    while let Some(current) = stack.pop() {
+        for child in children.get(current).into_iter().flatten() {
+            if visited.insert(child) {
+                result.push(child.to_string());
+                stack.push(child);
+            }
+        }
+    }
+    Ok(result)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::repository::migration;
+
+    fn setup() -> Connection {
+        let conn = Connection::open_in_memory().unwrap();
+        conn.execute_batch("PRAGMA foreign_keys = ON;").unwrap();
+        migration::init_tables(&conn).unwrap();
+        for (id, parent) in [("root", None), ("child", Some("root")), ("grandchild", Some("child")), ("other", None)] {
+            conn.execute(
+                "INSERT INTO work_node (id, parent_id, name, created_at, updated_at) VALUES (?1, ?2, ?1, '0', '0')",
+                rusqlite::params![id, parent],
+            )
+            .unwrap();
+        }
+        conn
+    }
+
+    fn reference(ref_kind: &str, ref_id: &str, state: &str) -> CodeRef {
+        CodeRef {
+            kind: ref_kind.into(),
+            ref_id: ref_id.into(),
+            repo_slug: "api".into(),
+            title: format!("{ref_kind} {ref_id}"),
+            state: state.into(),
+            author: "Ana".into(),
+            url: format!("https://bitbucket.org/ws/api/{ref_id}"),
+            date: "2026-11-30".into(),
+            ..CodeRef::default()
+        }
+    }
+
+    #[test]
+    fn lists_links_by_ticket_and_subtree_with_prs_first() {
+        let conn = setup();
+        code_link::upsert(&conn, 100, Some("Login"), "ws", Some("child"), &reference("commit", "abc1234", ""), 1).unwrap();
+        code_link::upsert(&conn, 100, None, "ws", Some("grandchild"), &reference("pr", "1", "OPEN"), 1).unwrap();
+        code_link::upsert(&conn, 100, None, "ws", None, &reference("branch", "feature/100-x", ""), 1).unwrap();
+        code_link::upsert(&conn, 200, None, "ws", Some("other"), &reference("pr", "3", "OPEN"), 1).unwrap();
+
+        let kinds: Vec<String> = code_link::find_by_ticket(&conn, 100).unwrap().into_iter().map(|l| l.kind).collect();
+        assert_eq!(kinds, vec!["pr", "branch", "commit"]);
+        let subtree = subtree_ids(&conn, "root").unwrap();
+        assert_eq!(subtree.len(), 3);
+        assert_eq!(code_link::find_by_nodes(&conn, &subtree).unwrap().len(), 2);
+    }
+
+    #[test]
+    fn the_same_ref_id_can_be_linked_as_different_kinds() {
+        let conn = setup();
+        let pr = code_link::upsert(&conn, 100, None, "ws", None, &reference("pr", "42", "OPEN"), 1).unwrap();
+        let commit = code_link::upsert(&conn, 100, None, "ws", None, &reference("commit", "42", ""), 1).unwrap();
+        assert_ne!(pr, commit);
+        assert_eq!(code_link::linked_refs(&conn, 100, "ws", "api", "pr").unwrap(), vec!["42".to_string()]);
+    }
+
+    #[test]
+    fn relinking_updates_the_cache_and_keeps_subject_and_package() {
+        let conn = setup();
+        let first = code_link::upsert(&conn, 100, Some("Login"), "ws", Some("child"), &reference("pr", "1", "OPEN"), 1).unwrap();
+        let second = code_link::upsert(&conn, 100, None, "ws", None, &reference("pr", "1", "MERGED"), 2).unwrap();
+        assert_eq!(first, second);
+        let link = code_link::find_by_ids(&conn, &[first]).unwrap().pop().unwrap();
+        assert_eq!(link.state, "MERGED");
+        assert_eq!(link.ticket_subject.as_deref(), Some("Login"));
+        assert_eq!(link.work_node_id.as_deref(), Some("child"));
+    }
+
+    #[test]
+    fn marks_deleted_branches_and_keeps_links_of_deleted_packages() {
+        let conn = setup();
+        let id = code_link::upsert(&conn, 100, None, "ws", Some("grandchild"), &reference("branch", "feature/x", ""), 1).unwrap();
+        code_link::set_state(&conn, "ws", "api", "branch", "feature/x", DELETED_STATE, 5).unwrap();
+        conn.execute("DELETE FROM work_node WHERE id = 'root'", []).unwrap();
+        let link = code_link::find_by_ids(&conn, &[id]).unwrap().pop().unwrap();
+        assert_eq!(link.state, DELETED_STATE);
+        assert_eq!(link.synced_at, 5);
+        assert_eq!(link.work_node_id, None);
+    }
+
+    #[test]
+    fn migrates_pr_links_from_the_first_version() {
+        let conn = Connection::open_in_memory().unwrap();
+        conn.execute_batch(
+            "CREATE TABLE pr_link (
+                id INTEGER PRIMARY KEY AUTOINCREMENT, ticket_id INTEGER NOT NULL, ticket_subject TEXT,
+                workspace TEXT NOT NULL, repo_slug TEXT NOT NULL, pr_id INTEGER NOT NULL, work_node_id TEXT,
+                title TEXT NOT NULL, state TEXT NOT NULL, author TEXT NOT NULL DEFAULT '',
+                source_branch TEXT NOT NULL DEFAULT '', destination_branch TEXT NOT NULL DEFAULT '',
+                url TEXT NOT NULL, pr_updated_at TEXT NOT NULL DEFAULT '', synced_at INTEGER NOT NULL DEFAULT 0,
+                created_at TEXT NOT NULL);
+             INSERT INTO pr_link (ticket_id, workspace, repo_slug, pr_id, title, state, url, created_at)
+             VALUES (100, 'ws', 'api', 42, 'Login', 'OPEN', 'https://x', '1');",
+        )
+        .unwrap();
+        migration::init_tables(&conn).unwrap();
+        let links = code_link::find_by_ticket(&conn, 100).unwrap();
+        assert_eq!(links.len(), 1);
+        assert_eq!((links[0].kind.as_str(), links[0].ref_id.as_str()), ("pr", "42"));
+        let pr_link_left: bool = conn
+            .query_row("SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE name = 'pr_link')", [], |r| r.get(0))
+            .unwrap();
+        assert!(!pr_link_left);
+    }
+}

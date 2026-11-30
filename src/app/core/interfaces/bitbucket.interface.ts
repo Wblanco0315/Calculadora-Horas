@@ -23,19 +23,27 @@ export interface BitbucketRepository {
   fullName: string;
 }
 
-/** Pull request state as reported by Bitbucket. */
-export type PullRequestState = 'OPEN' | 'MERGED' | 'DECLINED' | 'SUPERSEDED';
+/** What a link can point to. */
+export type CodeRefKind = 'pr' | 'branch' | 'commit';
 
-export interface PullRequest {
-  id: number;
+/**
+ * A pull request, branch or commit as read from Bitbucket.
+ * - `pr`: `refId` is the PR number; `state` is `OPEN`, `MERGED`, `DECLINED` or `SUPERSEDED`.
+ * - `branch`: `refId` is the branch name; `detail` is the summary of its last commit.
+ * - `commit`: `refId` is the full hash; `title` is the first line of the message.
+ */
+export interface CodeRef {
+  kind: CodeRefKind;
+  refId: string;
   repoSlug: string;
   title: string;
-  state: PullRequestState | string;
+  detail: string;
+  state: string;
   author: string;
   sourceBranch: string;
   destinationBranch: string;
   url: string;
-  updatedAt: string;
+  date: string;
 }
 
 /** Stable error codes returned by the Bitbucket commands (translated as `work.error.<code>`). */

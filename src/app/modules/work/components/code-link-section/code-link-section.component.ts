@@ -1,4 +1,5 @@
 import { Component, computed, effect, inject, input, resource, signal, untracked } from '@angular/core';
+import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { openUrl } from '@tauri-apps/plugin-opener';
@@ -11,31 +12,36 @@ import { ConfirmDialog } from 'primeng/confirmdialog';
 import { ConfirmationService } from 'primeng/api';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
+  tablerBrandBitbucket,
   tablerExternalLink,
   tablerGitBranch,
+  tablerGitCommit,
   tablerGitPullRequest,
   tablerPlus,
   tablerRefresh,
   tablerSettings,
   tablerUnlink,
 } from '@ng-icons/tabler-icons';
-import { PrLink, PrLinkFormRequest } from '../../interfaces/pr-link.interface';
-import { PR_LINK_STALE_MS, PrLinkApiService } from '../../services/pr-link-api.service';
-import { PrLinkFormComponent } from '../../modals/pr-link-form/pr-link-form.component';
+import { CodeLink, CodeLinkFormRequest } from '../../interfaces/code-link.interface';
+import { CODE_LINK_STALE_MS, CodeLinkApiService } from '../../services/code-link-api.service';
+import { CodeLinkFormComponent } from '../../modals/code-link-form/code-link-form.component';
 import { BitbucketApiService } from '../../../../core/services/bitbucket/bitbucket-api.service';
 import { LanguageService } from '../../../../core/services/language.service';
 import { TranslatePipe } from '../../../../shared/pipes/translate.pipe';
-import { prStateKey, prStateSeverity } from '../../utils/pr-state.util';
+import { codeRefIcon, codeStateKey, codeStateSeverity, shortRef } from '../../utils/code-ref.util';
 
 /**
- * "Pull requests" section: the ticket ↔ PR links of one ticket (ticket detail, `list` layout) or of
- * one package and optionally its sub-tree (package detail, `table` layout). Cached links show at
- * once and those older than `PR_LINK_STALE_MS` are refreshed from Bitbucket in the background.
+ * "Repositorios" section: the pull requests, branches and commits linked to one ticket (ticket
+ * detail, `list` layout) or to one package and optionally its sub-tree (package detail, `table`
+ * layout). Cached links show at once; pull requests and branches older than `CODE_LINK_STALE_MS`
+ * are refreshed from Bitbucket in the background (commits never change).
  */
 @Component({
-  selector: 'app-pr-link-section',
+  selector: 'app-code-link-section',
   standalone: true,
   imports: [
+    DatePipe,
+    NgTemplateOutlet,
     FormsModule,
     ButtonDirective,
     TableModule,
@@ -45,13 +51,15 @@ import { prStateKey, prStateSeverity } from '../../utils/pr-state.util';
     ConfirmDialog,
     NgIcon,
     TranslatePipe,
-    PrLinkFormComponent,
+    CodeLinkFormComponent,
   ],
   providers: [ConfirmationService],
   viewProviders: [
     provideIcons({
+      tablerBrandBitbucket,
       tablerExternalLink,
       tablerGitBranch,
+      tablerGitCommit,
       tablerGitPullRequest,
       tablerPlus,
       tablerRefresh,
@@ -60,10 +68,10 @@ import { prStateKey, prStateSeverity } from '../../utils/pr-state.util';
     }),
   ],
   host: { class: 'block' },
-  templateUrl: './pr-link-section.component.html',
+  templateUrl: './code-link-section.component.html',
 })
-export class PrLinkSectionComponent {
-  private readonly api = inject(PrLinkApiService);
+export class CodeLinkSectionComponent {
+  private readonly api = inject(CodeLinkApiService);
   private readonly bitbucketApi = inject(BitbucketApiService);
   private readonly confirmation = inject(ConfirmationService);
   private readonly languageService = inject(LanguageService);
@@ -78,7 +86,7 @@ export class PrLinkSectionComponent {
 
   protected readonly isAvailable = this.api.isAvailable;
   protected readonly includeDescendants = signal(true);
-  protected readonly formRequest = signal<PrLinkFormRequest | null>(null);
+  protected readonly formRequest = signal<CodeLinkFormRequest | null>(null);
   protected readonly isRefreshing = signal(false);
 
   protected readonly configured = resource({
@@ -105,20 +113,27 @@ export class PrLinkSectionComponent {
   });
 
   protected readonly rows = computed(() => (this.links.hasValue() ? this.links.value() : []));
-  protected readonly stateSeverity = prStateSeverity;
-  protected readonly stateKey = prStateKey;
+  /** Links whose Bitbucket data can change (commits are immutable). */
+  private readonly refreshableIds = computed(() => this.rows().filter((link) => link.kind !== 'commit').map((link) => link.id));
+  protected readonly canRefresh = computed(() => this.refreshableIds().length > 0);
+
+  protected readonly iconOf = codeRefIcon;
+  protected readonly shortRef = shortRef;
+  protected readonly stateSeverity = codeStateSeverity;
+  protected readonly stateKey = codeStateKey;
 
   /** Ids already refreshed in this view, so a failing refresh is not retried in a loop. */
   private readonly refreshedIds = new Set<number>();
 
   constructor() {
-    // Background refresh of stale links once Bitbucket is known to be configured.
+    // Background refresh of stale pull requests and branches once Bitbucket is configured.
     effect(() => {
       const rows = this.rows();
       const configured = this.configured.hasValue() && this.configured.value();
       if (!configured) return;
       const stale = rows
-        .filter((link) => Date.now() - link.syncedAt > PR_LINK_STALE_MS && !this.refreshedIds.has(link.id))
+        .filter((link) => link.kind !== 'commit')
+        .filter((link) => Date.now() - link.syncedAt > CODE_LINK_STALE_MS && !this.refreshedIds.has(link.id))
         .map((link) => link.id);
       if (stale.length > 0) untracked(() => void this.refresh(stale, false));
     });
@@ -144,7 +159,7 @@ export class PrLinkSectionComponent {
     this.links.reload();
   }
 
-  protected async openPr(link: PrLink): Promise<void> {
+  protected async open(link: CodeLink): Promise<void> {
     if (!link.url) return;
     try {
       await openUrl(link.url);
@@ -153,8 +168,8 @@ export class PrLinkSectionComponent {
     }
   }
 
-  /** Re-reads the given links (all of them by default) and merges the result. */
-  protected async refresh(ids = this.rows().map((link) => link.id), notify = true): Promise<void> {
+  /** Re-reads the given links (every pull request and branch by default) and merges the result. */
+  protected async refresh(ids = this.refreshableIds(), notify = true): Promise<void> {
     if (ids.length === 0 || this.isRefreshing()) return;
     ids.forEach((id) => this.refreshedIds.add(id));
     this.isRefreshing.set(true);
@@ -169,11 +184,14 @@ export class PrLinkSectionComponent {
     }
   }
 
-  protected confirmUnlink(link: PrLink): void {
+  protected confirmUnlink(link: CodeLink): void {
     this.confirmation.confirm({
-      header: this.languageService.t('work.pr.unlinkTitle'),
-      message: this.languageService.t('work.pr.unlinkConfirm', { pr: link.prId, ticket: link.ticketId }),
-      acceptLabel: this.languageService.t('work.pr.unlink'),
+      header: this.languageService.t('work.code.unlinkTitle'),
+      message: this.languageService.t('work.code.unlinkConfirm', {
+        ref: shortRef(link.kind, link.refId),
+        ticket: link.ticketId,
+      }),
+      acceptLabel: this.languageService.t('work.code.unlink'),
       rejectLabel: this.languageService.t('common.cancel'),
       acceptButtonProps: { severity: 'danger', size: 'small' },
       rejectButtonProps: { severity: 'secondary', variant: 'outlined', size: 'small' },
@@ -181,7 +199,7 @@ export class PrLinkSectionComponent {
     });
   }
 
-  private async unlink(link: PrLink): Promise<void> {
+  private async unlink(link: CodeLink): Promise<void> {
     try {
       await this.api.unlink(link.id);
       this.links.update((rows) => rows?.filter((row) => row.id !== link.id));

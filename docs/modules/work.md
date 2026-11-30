@@ -13,20 +13,20 @@ modules/work/
 │   ├── work-node-tree/             # Package tree as nested p-sidebar-menu items: selection, expansion, "+" per row, drag and drop
 │   ├── work-tag-filter/            # Filter button (p-overlaybadge with the applied count) + p-popover with tag checkboxes
 │   ├── work-node-detail/           # Selected package: header (tags, actions) + its whole sub-tree in a p-treetable
-│   ├── pr-link-section/            # "Pull requests" section: links of a package (sub-tree switch, table) or a ticket (list); refresh, link, unlink
+│   ├── code-link-section/          # "Repositorios" section: PRs, branches and commits of a package (sub-tree switch, table) or a ticket (list); refresh, link, unlink
 │   ├── tag-chip/                   # `Category: value` chip, dashed when inherited
 │   └── tag-category-editor/        # One category and its values inside the tag manager
 ├── modals/
-│   ├── pr-link-form/               # Link a ticket to a Bitbucket PR: ticket (typed + validated, or fixed), optional package, repo, PR search, suggestions
+│   ├── code-link-form/             # Link a ticket to a PR, branch or commit: ticket, optional package, workspace, repo, kind, search, suggestions
 │   ├── work-node-form/             # Create / edit a package (Signal Forms)
 │   └── tag-manager/                # Tag categories and values
 ├── services/
-│   ├── pr-link-api.service.ts      # PR link commands (desktop only) and translated error toasts
+│   ├── code-link-api.service.ts    # Code link commands (desktop only) and translated error toasts
 │   ├── work-node-api.service.ts    # Tauri invoke wrappers (desktop only)
 │   └── work-node.state.ts          # WorkNodeState: tree, selection, expansion, filters, sidebar state
 ├── interfaces/work-node.interface.ts
 ├── utils/work-node-style.util.ts   # Icon set and color helpers
-├── utils/pr-state.util.ts          # PR state → p-tag severity and translation key
+├── utils/code-ref.util.ts          # Kind icons, short refs (#42 / branch / short hash), state → p-tag severity and translation key
 └── work.routes.ts                  # /dashboard/work
 ```
 
@@ -45,21 +45,23 @@ The dashboard renders `/dashboard/work` full-bleed (`DashboardPage.isFullBleed`:
 
 The trigger only targets `work-tree`, so it never touches the app's main sidebar. Whether the tree is open is kept in `WorkNodeState.treeOpen`, so it survives navigation.
 
-## Pull requests (phase 2)
+## Repositorios: pull requests, branches and commits (phase 2)
 
-Tickets are linked to Bitbucket Cloud pull requests. Bitbucket is set up in Settings → Bitbucket.
+Tickets are linked to Bitbucket Cloud pull requests, branches and specific commits. Bitbucket is set up in Settings → Bitbucket.
 
-- **Package detail**: below the sub-tree table, `pr-link-section` in `table` layout shows the links of the package. A switch ("Incluir subpaquetes", on by default) adds the links of its whole sub-tree.
-  - Columns: ticket, PR (opens in the browser), repository, branches, state (`p-tag`) and unlink.
+- **Package detail**: below the sub-tree table, `code-link-section` in `table` layout shows the links of the package. A switch ("Incluir subpaquetes", on by default) adds the links of its whole sub-tree.
+  - Columns: ticket, reference (kind icon, `#42` / branch name / short hash and title; opens in Bitbucket), `workspace/repo`, detail, state and unlink.
+  - The detail depends on the kind: source → destination branch for a PR, the last commit of a branch, author and date for a commit.
+  - The state is the PR state, or "Eliminada" for a branch that no longer exists.
   - The table uses `table-layout: fixed` so long titles and branches truncate.
-- **Ticket detail**: the same section in `list` layout, as the "Pull requests" tab (see `docs/modules/board.md`).
-- **Linking** (`pr-link-form`):
+- **Ticket detail**: the same section in `list` layout, as the "Repositorios" tab (see `docs/modules/board.md`).
+- **Linking** (`code-link-form`):
   - From a package, the ticket number is typed and validated with `WorkPackageApiService.getTicketInfo`, and the subject is cached with the link. From a ticket, the ticket is fixed and a package can optionally be chosen.
-  - The workspace is chosen first (`get_bitbucket_workspaces` → `GET /user/workspaces`: every workspace the account can access, shown by slug; a single one is preselected), then a repository of that workspace. The last workspace and repository used are remembered in `localStorage` (`pocketproject_last_pr_repo`).
-  - Each link stores its own workspace, so the lists show the repository as `workspace/repo`.
-  - The PR is searched with `p-autocomplete` (title, branch or number).
-  - PRs whose title or branch contain the ticket number are offered under "Sugeridos".
-- **Freshness**: cached links show at once. Links last synced more than 5 minutes ago (`PR_LINK_STALE_MS`) are refreshed in the background once per view, and the refresh button re-reads them all.
+  - The workspace is chosen first (`get_bitbucket_workspaces` → `GET /user/workspaces`, shown by slug; a single one is preselected), then a repository of that workspace.
+  - The kind is picked with a `p-selectbutton` (Pull request / Rama / Commit), and the reference is searched with `p-autocomplete`: PRs by title, branch or number, branches by name, commits by message, author or hash (a pasted hash is read directly).
+  - References of the chosen kind that mention the ticket number are offered under "Sugeridos".
+  - The last workspace, repository and kind used are remembered in `localStorage` (`pocketproject_last_pr_repo`).
+- **Freshness**: cached links show at once. PR and branch links last synced more than 5 minutes ago (`CODE_LINK_STALE_MS`) are refreshed in the background once per view, and the refresh button re-reads them. Commits never change and are not refreshed.
 - **Without Bitbucket**: the section shows "Configurar Bitbucket", which opens Settings on the Bitbucket tab.
 - Backend errors come back as stable codes, translated as `work.error.bitbucket_*`.
 

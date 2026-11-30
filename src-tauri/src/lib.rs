@@ -14,7 +14,7 @@ use tauri_plugin_log::{RotationStrategy, Target, TargetKind};
 
 use crate::command::{
     activity, app as app_command, attachment, bitbucket as bitbucket_command, board, config, connection, favorite_ticket, mcp,
-    pr_link, project, report, statistic, tag, ticket, time_entry, window as window_command, work_node,
+    code_link, project, report, statistic, tag, ticket, time_entry, window as window_command, work_node,
     work_package,
 };
 
@@ -115,13 +115,13 @@ pub fn run() {
             bitbucket_command::test_bitbucket_connection,
             bitbucket_command::get_bitbucket_workspaces,
             bitbucket_command::get_bitbucket_repositories,
-            bitbucket_command::search_pull_requests,
-            bitbucket_command::get_pr_link_suggestions,
-            pr_link::get_ticket_pr_links,
-            pr_link::get_work_node_pr_links,
-            pr_link::link_pull_request,
-            pr_link::unlink_pull_request,
-            pr_link::refresh_pr_links,
+            code_link::search_code_refs,
+            code_link::get_code_link_suggestions,
+            code_link::get_ticket_code_links,
+            code_link::get_work_node_code_links,
+            code_link::link_code_ref,
+            code_link::unlink_code_ref,
+            code_link::refresh_code_links,
             app_command::exit_app
         ])
         .run(tauri::generate_context!())

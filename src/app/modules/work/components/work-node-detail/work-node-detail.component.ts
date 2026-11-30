@@ -14,7 +14,7 @@ import {
 import { ResolvedTag, WorkNode } from '../../interfaces/work-node.interface';
 import { WorkNodeState } from '../../services/work-node.state';
 import { TagChipComponent } from '../tag-chip/tag-chip.component';
-import { PrLinkSectionComponent } from '../pr-link-section/pr-link-section.component';
+import { CodeLinkSectionComponent } from '../code-link-section/code-link-section.component';
 import { TranslatePipe } from '../../../../shared/pipes/translate.pipe';
 import { LanguageService } from '../../../../core/services/language.service';
 import { WORK_NODE_ICON_SET, workNodeColor, workNodeIcon } from '../../utils/work-node-style.util';
@@ -33,7 +33,7 @@ const DELETE_MESSAGE_KEYS = ['work.confirm.delete', 'work.confirm.deleteWithChil
 @Component({
   selector: 'app-work-node-detail',
   standalone: true,
-  imports: [ButtonDirective, Tag, TreeTableModule, NgIcon, TranslatePipe, TagChipComponent, PrLinkSectionComponent],
+  imports: [ButtonDirective, Tag, TreeTableModule, NgIcon, TranslatePipe, TagChipComponent, CodeLinkSectionComponent],
   viewProviders: [
     provideIcons({
       ...WORK_NODE_ICON_SET,

@@ -1,0 +1,187 @@
+@let table = layout() === 'table';
+@let isConfigured = configured.hasValue() && configured.value();
+
+<!-- Header: title, sub-tree switch (package), refresh and link actions -->
+<div class="flex flex-wrap items-center gap-2" [class]="table ? 'px-6 pt-4 pb-2 lg:px-8' : 'pb-3'">
+  <h2 class="flex items-center gap-1.5 text-sm font-semibold text-slate-700 dark:text-zinc-300">
+    <ng-icon name="tablerBrandBitbucket" size="1rem" class="text-slate-400" />
+    {{ 'work.code.title' | translate }}
+  </h2>
+  <div class="ml-auto flex items-center gap-2">
+    @if (workNodeId()) {
+      <label class="flex items-center gap-2 text-xs text-slate-500 dark:text-zinc-400">
+        <span>{{ 'work.code.includeSubpackages' | translate }}</span>
+        <p-toggleswitch [ngModel]="includeDescendants()" (ngModelChange)="includeDescendants.set($event)" />
+      </label>
+    }
+    @if (isConfigured) {
+      @if (canRefresh()) {
+        <button
+          pButton
+          type="button"
+          iconOnly
+          rounded
+          severity="secondary"
+          size="small"
+          [title]="'work.code.refresh' | translate"
+          [disabled]="isRefreshing()"
+          (click)="refresh()"
+        >
+          <ng-icon name="tablerRefresh" size="1rem" [class.animate-spin]="isRefreshing()" />
+        </button>
+      }
+      <button pButton type="button" size="small" class="text-xs font-semibold" (click)="openForm()">
+        <ng-icon name="tablerPlus" size="0.95rem" class="mr-1" />
+        <span>{{ 'work.code.link' | translate }}</span>
+      </button>
+    } @else if (configured.hasValue()) {
+      <button pButton type="button" size="small" variant="outlined" severity="secondary" class="text-xs" (click)="openSettings()">
+        <ng-icon name="tablerSettings" size="0.95rem" class="mr-1" />
+        <span>{{ 'work.code.configure' | translate }}</span>
+      </button>
+    }
+  </div>
+</div>
+
+<!-- One link's reference: icon, short ref and title (opens in Bitbucket) -->
+<ng-template #reference let-link>
+  <button
+    type="button"
+    class="flex min-w-0 max-w-full cursor-pointer items-center gap-1.5 text-left text-sm hover:underline"
+    [class.text-primary-600]="table"
+    [class.dark:text-primary-400]="table"
+    [class.font-medium]="!table"
+    [class.text-slate-800]="!table"
+    [class.dark:text-zinc-100]="!table"
+    [title]="link.title"
+    (click)="open(link)"
+  >
+    <ng-icon [name]="iconOf(link.kind)" size="0.95rem" class="shrink-0 text-slate-400" />
+    @if (link.kind !== 'branch') {
+      <span class="shrink-0 font-mono text-xs text-slate-400">{{ shortRef(link.kind, link.refId) }}</span>
+    }
+    <span class="truncate" [class.font-mono]="link.kind === 'branch'" [class.line-through]="link.state === 'DELETED'">{{ link.title }}</span>
+    <ng-icon name="tablerExternalLink" size="0.8rem" class="shrink-0" />
+  </button>
+</ng-template>
+
+<!-- Secondary line per kind: PR branches, branch last commit, commit author and date -->
+<ng-template #detail let-link>
+  @switch (link.kind) {
+    @case ('pr') {
+      <span class="flex min-w-0 items-center gap-1 font-mono">
+        <ng-icon name="tablerGitBranch" size="0.75rem" class="shrink-0" />
+        <span class="truncate" [title]="link.sourceBranch + ' → ' + link.destinationBranch">{{ link.sourceBranch }} → {{ link.destinationBranch }}</span>
+      </span>
+    }
+    @case ('branch') {
+      <span class="flex min-w-0 items-center gap-1">
+        <ng-icon name="tablerGitCommit" size="0.75rem" class="shrink-0" />
+        <span class="truncate" [title]="link.detail">{{ link.detail }}</span>
+      </span>
+    }
+    @default {
+      <span class="truncate" [title]="link.author">{{ link.author }} · {{ link.refDate | date: 'dd/MM/yy HH:mm' }}</span>
+    }
+  }
+</ng-template>
+
+<!-- State: PR state, deleted branch, nothing for commits -->
+<ng-template #state let-link>
+  @if (link.state && link.state !== 'SUPERSEDED') {
+    <p-tag [severity]="stateSeverity(link.state)" [value]="stateKey(link.state) | translate" />
+  }
+</ng-template>
+
+@if (!isAvailable) {
+  <p class="py-6 text-center text-xs text-slate-400 dark:text-zinc-500">{{ 'work.error.desktop_only' | translate }}</p>
+} @else if (links.isLoading() && !links.hasValue()) {
+  <div class="space-y-2" [class]="table ? 'px-6 lg:px-8' : ''">
+    <p-skeleton height="2rem" />
+    <p-skeleton height="2rem" />
+  </div>
+} @else if (table) {
+  <p-table [value]="rows()" size="small" [rowHover]="true" [tableStyle]="{ 'table-layout': 'fixed', width: '100%' }">
+    <ng-template #header>
+      <tr>
+        <th class="w-[24%] pl-6! lg:pl-8!">{{ 'work.code.ticket' | translate }}</th>
+        <th class="w-[30%]">{{ 'work.code.reference' | translate }}</th>
+        <th class="w-[14%] truncate">{{ 'work.code.repository' | translate }}</th>
+        <th class="w-[22%] truncate">{{ 'work.code.detail' | translate }}</th>
+        <th class="w-28">{{ 'work.code.state' | translate }}</th>
+        <th class="w-16 pr-6! lg:pr-8!"></th>
+      </tr>
+    </ng-template>
+    <ng-template #body let-link>
+      <tr>
+        <td class="pl-6! lg:pl-8!">
+          <div class="flex min-w-0 items-center gap-1.5 text-sm">
+            <span class="font-mono text-xs text-slate-500 dark:text-zinc-400">#{{ link.ticketId }}</span>
+            <span class="truncate text-slate-800 dark:text-zinc-100" [title]="link.ticketSubject ?? ''">{{ link.ticketSubject }}</span>
+          </div>
+        </td>
+        <td><ng-container [ngTemplateOutlet]="reference" [ngTemplateOutletContext]="{ $implicit: link }" /></td>
+        <td class="truncate font-mono text-xs text-slate-500 dark:text-zinc-400" [title]="link.workspace + '/' + link.repoSlug">
+          {{ link.workspace }}/{{ link.repoSlug }}
+        </td>
+        <td class="text-xs text-slate-500 dark:text-zinc-400">
+          <ng-container [ngTemplateOutlet]="detail" [ngTemplateOutletContext]="{ $implicit: link }" />
+        </td>
+        <td><ng-container [ngTemplateOutlet]="state" [ngTemplateOutletContext]="{ $implicit: link }" /></td>
+        <td class="pr-6! text-right lg:pr-8!">
+          <button
+            pButton
+            type="button"
+            iconOnly
+            rounded
+            severity="secondary"
+            size="small"
+            [title]="'work.code.unlink' | translate"
+            (click)="confirmUnlink(link)"
+          >
+            <ng-icon name="tablerUnlink" size="1rem" />
+          </button>
+        </td>
+      </tr>
+    </ng-template>
+    <ng-template #emptymessage>
+      <tr>
+        <td colspan="6" class="py-8 text-center text-sm text-slate-400 dark:text-zinc-500">{{ 'work.code.empty' | translate }}</td>
+      </tr>
+    </ng-template>
+  </p-table>
+} @else {
+  <div class="flex flex-col divide-y divide-slate-100 dark:divide-zinc-800">
+    @for (link of rows(); track link.id) {
+      <div class="flex items-start gap-2 py-2.5">
+        <div class="min-w-0 flex-1">
+          <ng-container [ngTemplateOutlet]="reference" [ngTemplateOutletContext]="{ $implicit: link }" />
+          <div class="mt-1 flex min-w-0 items-center gap-1.5 text-[11px] text-slate-500 dark:text-zinc-400">
+            <span class="max-w-[45%] shrink-0 truncate font-mono" [title]="link.workspace + '/' + link.repoSlug">{{ link.workspace }}/{{ link.repoSlug }}</span>
+            <span class="shrink-0 text-slate-300 dark:text-zinc-600">·</span>
+            <span class="min-w-0 flex-1"><ng-container [ngTemplateOutlet]="detail" [ngTemplateOutletContext]="{ $implicit: link }" /></span>
+          </div>
+        </div>
+        <div class="shrink-0"><ng-container [ngTemplateOutlet]="state" [ngTemplateOutletContext]="{ $implicit: link }" /></div>
+        <button
+          pButton
+          type="button"
+          iconOnly
+          rounded
+          severity="secondary"
+          size="small"
+          class="shrink-0"
+          [title]="'work.code.unlink' | translate"
+          (click)="confirmUnlink(link)"
+        >
+          <ng-icon name="tablerUnlink" size="1rem" />
+        </button>
+      </div>
+    } @empty {
+      <p class="py-8 text-center text-xs text-slate-400 dark:text-zinc-500">{{ 'work.code.empty' | translate }}</p>
+    }
+  </div>
+}
+
+<app-code-link-form [request]="formRequest()" (closed)="formRequest.set(null)" (linked)="onLinked()" />
+<p-confirmdialog styleClass="p-dialog-rounded" [style]="{ width: '92vw', maxWidth: '420px' }" />

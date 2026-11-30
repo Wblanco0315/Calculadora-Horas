@@ -5,12 +5,13 @@ import {
   BitbucketConnectionTest,
   BitbucketRepository,
   BitbucketWorkspace,
-  PullRequest,
+  CodeRef,
+  CodeRefKind,
 } from '../../interfaces/bitbucket.interface';
 
 /**
  * Bitbucket Cloud through the Tauri backend (desktop only): saved credentials, connection test,
- * the account's workspaces, their repositories and pull request search. Errors are the backend's
+ * the account's workspaces, their repositories and the search of pull requests, branches and commits. Errors are the backend's
  * stable codes.
  */
 @Injectable({ providedIn: 'root' })
@@ -57,12 +58,13 @@ export class BitbucketApiService {
     return repositories;
   }
 
-  searchPullRequests(workspace: string, repoSlug: string, query: string): Promise<PullRequest[]> {
-    return invoke<PullRequest[]>('search_pull_requests', { workspace, repoSlug, query });
+  /** Pull requests, branches or commits of a repository matching `query` (empty = latest). */
+  searchRefs(workspace: string, repoSlug: string, kind: CodeRefKind, query: string): Promise<CodeRef[]> {
+    return invoke<CodeRef[]>('search_code_refs', { workspace, repoSlug, kind, query });
   }
 
-  /** PRs of the repo that mention the ticket number and are not linked to it yet. */
-  getSuggestions(ticketId: number, workspace: string, repoSlug: string): Promise<PullRequest[]> {
-    return invoke<PullRequest[]>('get_pr_link_suggestions', { ticketId, workspace, repoSlug });
+  /** References of `kind` that mention the ticket number and are not linked to it yet. */
+  getSuggestions(ticketId: number, workspace: string, repoSlug: string, kind: CodeRefKind): Promise<CodeRef[]> {
+    return invoke<CodeRef[]>('get_code_link_suggestions', { ticketId, workspace, repoSlug, kind });
   }
 }

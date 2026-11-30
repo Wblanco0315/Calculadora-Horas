@@ -430,8 +430,8 @@
             <p-tab value="comments"><span class="text-xs font-semibold uppercase">{{ 'ticketDetail.activity' | translate }}</span></p-tab>
             <p-tab value="attachments"><span class="text-xs font-semibold uppercase">{{ 'ticketContext.attachmentsTab' | translate }}</span></p-tab>
             <p-tab value="relations"><span class="text-xs font-semibold uppercase">{{ 'ticketDetail.relations' | translate }}</span></p-tab>
-            @if (prLinksAvailable) {
-              <p-tab value="pull-requests"><span class="text-xs font-semibold uppercase">{{ 'work.pr.title' | translate }}</span></p-tab>
+            @if (codeLinksAvailable) {
+              <p-tab value="repositories"><span class="text-xs font-semibold uppercase">{{ 'work.code.title' | translate }}</span></p-tab>
             }
           </p-tablist>
           <p-tabpanels class="ticket-detail-panels !flex !min-h-0 !flex-1 !flex-col !overflow-y-auto !px-4 !py-4 sm:!px-5">
@@ -612,10 +612,10 @@
                 </div>
               </div>
             </p-tabpanel>
-            @if (prLinksAvailable) {
-              <p-tabpanel value="pull-requests" class="!p-0">
-                @if (activeTab() === 'pull-requests' && ticketId(); as id) {
-                  <app-pr-link-section [ticketId]="id" [ticketSubject]="ticketData()?.subject ?? null" layout="list" />
+            @if (codeLinksAvailable) {
+              <p-tabpanel value="repositories" class="!p-0">
+                @if (activeTab() === 'repositories' && ticketId(); as id) {
+                  <app-code-link-section [ticketId]="id" [ticketSubject]="ticketData()?.subject ?? null" layout="list" />
                 }
               </p-tabpanel>
             }

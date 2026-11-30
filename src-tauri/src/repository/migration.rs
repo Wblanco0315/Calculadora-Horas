@@ -125,7 +125,7 @@ fn init_work_node_tables(conn: &Connection) -> Result<()> {
 }
 
 /// Bitbucket Cloud credentials (own table, so saving `app_config` never touches them) and the
-/// ticket ↔ pull request links with their cached PR data.
+/// ticket ↔ code links (pull requests, branches, commits) with their cached Bitbucket data.
 fn init_bitbucket_tables(conn: &Connection) -> Result<()> {
     conn.execute_batch(
         "CREATE TABLE IF NOT EXISTS bitbucket_config (
@@ -136,26 +136,54 @@ fn init_bitbucket_tables(conn: &Connection) -> Result<()> {
             updated_at TEXT NOT NULL
         );
 
-        CREATE TABLE IF NOT EXISTS pr_link (
+        CREATE TABLE IF NOT EXISTS code_link (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
+            kind TEXT NOT NULL CHECK (kind IN ('pr', 'branch', 'commit')),
             ticket_id INTEGER NOT NULL,
             ticket_subject TEXT,
             workspace TEXT NOT NULL,
             repo_slug TEXT NOT NULL,
-            pr_id INTEGER NOT NULL,
+            ref_id TEXT NOT NULL,
             work_node_id TEXT REFERENCES work_node(id) ON DELETE SET NULL,
             title TEXT NOT NULL,
-            state TEXT NOT NULL,
+            detail TEXT NOT NULL DEFAULT '',
+            state TEXT NOT NULL DEFAULT '',
             author TEXT NOT NULL DEFAULT '',
             source_branch TEXT NOT NULL DEFAULT '',
             destination_branch TEXT NOT NULL DEFAULT '',
-            url TEXT NOT NULL,
-            pr_updated_at TEXT NOT NULL DEFAULT '',
+            url TEXT NOT NULL DEFAULT '',
+            ref_date TEXT NOT NULL DEFAULT '',
             synced_at INTEGER NOT NULL DEFAULT 0,
             created_at TEXT NOT NULL,
-            UNIQUE (ticket_id, workspace, repo_slug, pr_id)
+            UNIQUE (ticket_id, workspace, repo_slug, kind, ref_id)
         );
-        CREATE INDEX IF NOT EXISTS idx_pr_link_ticket ON pr_link(ticket_id);
-        CREATE INDEX IF NOT EXISTS idx_pr_link_node ON pr_link(work_node_id);",
+        CREATE INDEX IF NOT EXISTS idx_code_link_ticket ON code_link(ticket_id);
+        CREATE INDEX IF NOT EXISTS idx_code_link_node ON code_link(work_node_id);",
+    )?;
+    migrate_pr_links(conn)
+}
+
+/// The first version only linked pull requests (`pr_link`): move those rows into `code_link`.
+fn migrate_pr_links(conn: &Connection) -> Result<()> {
+    let has_pr_link: bool = conn.query_row(
+        "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'pr_link')",
+        [],
+        |row| row.get(0),
+    )?;
+    if !has_pr_link {
+        return Ok(());
+    }
+    conn.execute_batch(
+        "BEGIN;
+        INSERT OR IGNORE INTO code_link (
+            kind, ticket_id, ticket_subject, workspace, repo_slug, ref_id, work_node_id, title,
+            state, author, source_branch, destination_branch, url, ref_date, synced_at, created_at
+        )
+        SELECT 'pr', ticket_id, ticket_subject, workspace, repo_slug, CAST(pr_id AS TEXT), work_node_id,
+               title, state, author, source_branch, destination_branch, url, pr_updated_at, synced_at,
+               created_at
+        FROM pr_link;
+        DROP TABLE pr_link;
+        COMMIT;",
     )
 }
