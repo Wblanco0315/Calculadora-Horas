@@ -100,8 +100,9 @@ export class PrLinkFormComponent {
 
   protected readonly repositories = resource({
     params: () => {
+      // Waits for the workspace list, so a failed login reports one error instead of two.
       const workspace = this.workspace();
-      return this.request() && workspace ? { workspace } : undefined;
+      return this.request() && workspace && this.workspaces.hasValue() ? { workspace } : undefined;
     },
     loader: ({ params }) => this.bitbucketApi.getRepositories(params.workspace),
   });
@@ -163,8 +164,17 @@ export class PrLinkFormComponent {
       untracked(() => this.onWorkspaceChange(available.length === 1 ? available[0].slug : null));
     });
     effect(() => {
-      const error = this.workspaces.error() ?? this.repositories.error() ?? this.suggestions.error();
-      if (error) this.api.notifyError(error);
+      const error = this.workspaces.error();
+      if (error) this.api.notifyError('workspaces', error);
+    });
+    effect(() => {
+      const error = this.repositories.error();
+      if (error) this.api.notifyError('repositories', error);
+    });
+    // Suggestions are a convenience: a failure is only logged.
+    effect(() => {
+      const error = this.suggestions.error();
+      if (error) this.api.logError('suggestions', error);
     });
   }
 
@@ -217,7 +227,7 @@ export class PrLinkFormComponent {
       this.prResults.set(await this.bitbucketApi.searchPullRequests(workspace, repoSlug, event.query ?? ''));
     } catch (error) {
       this.prResults.set([]);
-      this.api.notifyError(error);
+      this.api.notifyError('search', error);
     }
   }
 
@@ -240,7 +250,7 @@ export class PrLinkFormComponent {
       this.linked.emit(link);
       this.close();
     } catch (error) {
-      this.api.notifyError(error);
+      this.api.notifyError('link', error);
     } finally {
       this.isSaving.set(false);
     }

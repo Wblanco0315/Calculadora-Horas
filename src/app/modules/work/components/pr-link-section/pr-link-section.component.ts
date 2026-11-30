@@ -124,7 +124,7 @@ export class PrLinkSectionComponent {
     });
     effect(() => {
       const error = this.links.error();
-      if (error) this.api.notifyError(error);
+      if (error) this.api.notifyError('load', error);
     });
   }
 
@@ -162,7 +162,8 @@ export class PrLinkSectionComponent {
       const updated = new Map((await this.api.refresh(ids)).map((link) => [link.id, link]));
       this.links.update((rows) => rows?.map((link) => updated.get(link.id) ?? link));
     } catch (error) {
-      if (notify) this.api.notifyError(error);
+      if (notify) this.api.notifyError('refresh', error);
+      else this.api.logError('refresh', error);
     } finally {
       this.isRefreshing.set(false);
     }
@@ -185,7 +186,7 @@ export class PrLinkSectionComponent {
       await this.api.unlink(link.id);
       this.links.update((rows) => rows?.filter((row) => row.id !== link.id));
     } catch (error) {
-      this.api.notifyError(error);
+      this.api.notifyError('unlink', error);
     }
   }
 }

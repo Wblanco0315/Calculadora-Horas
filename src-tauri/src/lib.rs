@@ -10,6 +10,7 @@ mod repository;
 mod service;
 
 use tauri_plugin_autostart::MacosLauncher;
+use tauri_plugin_log::{RotationStrategy, Target, TargetKind};
 
 use crate::command::{
     activity, app as app_command, attachment, bitbucket as bitbucket_command, board, config, connection, favorite_ticket, mcp,
@@ -25,6 +26,20 @@ pub fn run() {
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             app::window::show_main_window(app);
         }))
+        // Application log: stdout in development and `pocketproject.log` in the app log folder,
+        // rotated at 2 MB keeping 5 files. The frontend writes to it through @tauri-apps/plugin-log.
+        .plugin(
+            tauri_plugin_log::Builder::new()
+                .clear_targets()
+                .targets([
+                    Target::new(TargetKind::Stdout),
+                    Target::new(TargetKind::LogDir { file_name: Some("pocketproject".into()) }),
+                ])
+                .level(log::LevelFilter::Info)
+                .max_file_size(2_000_000)
+                .rotation_strategy(RotationStrategy::KeepSome(5))
+                .build(),
+        )
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_opener::init())

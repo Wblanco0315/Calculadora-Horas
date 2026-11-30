@@ -1,6 +1,7 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { TreeNode } from 'primeng/api';
 import { NotificationService } from '../../../core/services/notification.service';
+import { ErrorReportService } from '../../../core/services/error-report.service';
 import {
   ResolvedTag,
   Tag,
@@ -31,6 +32,7 @@ export interface TagFilterGroup {
 export class WorkNodeState {
   private readonly api = inject(WorkNodeApiService);
   private readonly notification = inject(NotificationService);
+  private readonly errorReport = inject(ErrorReportService);
 
   readonly isAvailable = this.api.isAvailable;
   readonly tree = signal<WorkTree>({ nodes: [], tagCategories: [] });
@@ -310,12 +312,7 @@ export class WorkNodeState {
       if (successKey) this.notification.success(successKey);
       return true;
     } catch (error) {
-      const code = String(error);
-      if (KNOWN_ERRORS.includes(code)) {
-        this.notification.error(`work.error.${code}`);
-      } else {
-        this.notification.error('work.error.generic', code);
-      }
+      this.errorReport.report('work-node', error, { knownCodes: KNOWN_ERRORS });
       return false;
     }
   }

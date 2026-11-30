@@ -48,6 +48,8 @@ impl BitbucketClient {
         } else {
             format!("{API_BASE}{path_or_url}")
         };
+        // Only the path is logged: the query and headers may carry search text or credentials.
+        let path = url.split('?').next().unwrap_or(&url).trim_start_matches(API_BASE).to_string();
         let response = self
             .http
             .get(&url)
@@ -56,12 +58,19 @@ impl BitbucketClient {
             .query(query)
             .send()
             .await
-            .map_err(|_| error::NETWORK.to_string())?;
+            .map_err(|e| {
+                log::warn!("[bitbucket] GET {path} failed to connect: {e}");
+                error::NETWORK.to_string()
+            })?;
         let status = response.status().as_u16();
         if let Some(code) = status_error(status) {
+            log::warn!("[bitbucket] GET {path} returned HTTP {status} ({code})");
             return Err(code.to_string());
         }
-        response.json::<Value>().await.map_err(|_| error::NETWORK.to_string())
+        response.json::<Value>().await.map_err(|e| {
+            log::warn!("[bitbucket] GET {path} returned an unreadable body: {e}");
+            error::NETWORK.to_string()
+        })
     }
 
     /// Every `values` item of a paginated collection, following `next` up to `MAX_PAGES` pages.

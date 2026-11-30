@@ -92,6 +92,16 @@ src-tauri/src/
     └── work_package.rs
 ```
 
+## Logging
+
+`tauri-plugin-log` is registered in `lib.rs`:
+
+- Targets: stdout, plus `pocketproject.log` in the app log folder.
+- Level: `Info`.
+- Rotation: at 2 MB, keeping 5 files.
+
+Use the `log::` macros (`log::warn!`, `log::error!`) instead of `eprintln!`. Never log credentials, tokens or full URLs with query strings. For example, the Bitbucket client logs only the request path and the HTTP status behind each error code. The frontend writes to the same file through `@tauri-apps/plugin-log` (`log:default` permission in `capabilities/default.json`).
+
 ## Layer responsibilities
 
 - **`command/`**: the IPC boundary. A command declares the exact argument names and return

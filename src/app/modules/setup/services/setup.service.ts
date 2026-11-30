@@ -6,6 +6,7 @@ import { LanguageService } from '../../../core/services/language.service';
 import { ScheduleService } from '../../../core/services/schedule.service';
 import { WindowService } from '../../../core/window/window.service';
 import { BitbucketApiService } from '../../../core/services/bitbucket/bitbucket-api.service';
+import { ErrorReportService } from '../../../core/services/error-report.service';
 import { BITBUCKET_ERRORS, BitbucketConnectionTest } from '../../../core/interfaces/bitbucket.interface';
 import {
   AppConfig,
@@ -38,6 +39,7 @@ export class SetupService {
   private readonly windowService = inject(WindowService);
   private readonly router = inject(Router);
   private readonly bitbucketApi = inject(BitbucketApiService);
+  private readonly errorReport = inject(ErrorReportService);
 
   // Stepper State
   readonly activeStep = signal<number>(1);
@@ -239,7 +241,7 @@ export class SetupService {
       this.bitbucketEmail.set(config?.email ?? '');
       this.bitbucketToken.set(config?.token ?? '');
     } catch (err) {
-      console.error('Error loading the Bitbucket configuration:', err);
+      this.errorReport.log('bitbucket.config', err);
     }
   }
 
@@ -252,7 +254,7 @@ export class SetupService {
       const value = await this.bitbucketApi.testConnection(this.bitbucketDraft());
       this.bitbucketTest.set({ ok: true, value });
     } catch (err) {
-      const code = String(err);
+      const { code } = this.errorReport.log('bitbucket.test', err);
       const key = (BITBUCKET_ERRORS as readonly string[]).includes(code) ? `work.error.${code}` : 'work.error.generic';
       this.bitbucketTest.set({ ok: false, message: this.languageService.t(key) });
     } finally {

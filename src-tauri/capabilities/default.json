@@ -26,6 +26,7 @@
     "core:window:allow-is-visible",
     "core:event:default",
     "autostart:default",
-    "dialog:allow-open"
+    "dialog:allow-open",
+    "log:default"
   ]
 }
