@@ -1,6 +1,7 @@
 //! PocketProject Tauri backend. See `docs/backend.md` for the layer overview.
 
 mod app;
+mod bitbucket;
 mod command;
 mod ipc;
 mod model;
@@ -11,8 +12,8 @@ mod service;
 use tauri_plugin_autostart::MacosLauncher;
 
 use crate::command::{
-    activity, app as app_command, attachment, board, config, connection, favorite_ticket, mcp,
-    project, report, statistic, tag, ticket, time_entry, window as window_command, work_node,
+    activity, app as app_command, attachment, bitbucket as bitbucket_command, board, config, connection, favorite_ticket, mcp,
+    pr_link, project, report, statistic, tag, ticket, time_entry, window as window_command, work_node,
     work_package,
 };
 
@@ -94,6 +95,17 @@ pub fn run() {
             tag::delete_tag_category,
             tag::save_tag,
             tag::delete_tag,
+            bitbucket_command::get_bitbucket_config,
+            bitbucket_command::save_bitbucket_config,
+            bitbucket_command::test_bitbucket_connection,
+            bitbucket_command::get_bitbucket_repositories,
+            bitbucket_command::search_pull_requests,
+            bitbucket_command::get_pr_link_suggestions,
+            pr_link::get_ticket_pr_links,
+            pr_link::get_work_node_pr_links,
+            pr_link::link_pull_request,
+            pr_link::unlink_pull_request,
+            pr_link::refresh_pr_links,
             app_command::exit_app
         ])
         .run(tauri::generate_context!())

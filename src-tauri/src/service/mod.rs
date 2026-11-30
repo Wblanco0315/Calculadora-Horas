@@ -1,6 +1,7 @@
 //! Business logic per domain. Services talk to OpenProject through `crate::openproject`.
 
 pub(crate) mod attachment;
+pub(crate) mod bitbucket;
 pub(crate) mod board;
 pub(crate) mod board_move;
 pub(crate) mod connection;
@@ -8,6 +9,7 @@ pub(crate) mod mcp;
 pub(crate) mod mcp_api;
 pub(crate) mod mcp_contract;
 pub(crate) mod my_ticket;
+pub(crate) mod pr_link;
 pub(crate) mod project;
 pub(crate) mod report;
 pub(crate) mod statistic;

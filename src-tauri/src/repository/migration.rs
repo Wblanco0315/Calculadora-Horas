@@ -78,6 +78,7 @@ pub(crate) fn init_tables(conn: &Connection) -> Result<()> {
     )?;
 
     init_work_node_tables(conn)?;
+    init_bitbucket_tables(conn)?;
 
     Ok(())
 }
@@ -120,5 +121,41 @@ fn init_work_node_tables(conn: &Connection) -> Result<()> {
             tag_id TEXT NOT NULL REFERENCES tag(id) ON DELETE CASCADE,
             PRIMARY KEY (node_id, tag_id)
         );",
+    )
+}
+
+/// Bitbucket Cloud credentials (own table, so saving `app_config` never touches them) and the
+/// ticket ↔ pull request links with their cached PR data.
+fn init_bitbucket_tables(conn: &Connection) -> Result<()> {
+    conn.execute_batch(
+        "CREATE TABLE IF NOT EXISTS bitbucket_config (
+            id INTEGER PRIMARY KEY CHECK (id = 1),
+            email TEXT NOT NULL,
+            token TEXT NOT NULL,
+            workspace TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS pr_link (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            ticket_id INTEGER NOT NULL,
+            ticket_subject TEXT,
+            workspace TEXT NOT NULL,
+            repo_slug TEXT NOT NULL,
+            pr_id INTEGER NOT NULL,
+            work_node_id TEXT REFERENCES work_node(id) ON DELETE SET NULL,
+            title TEXT NOT NULL,
+            state TEXT NOT NULL,
+            author TEXT NOT NULL DEFAULT '',
+            source_branch TEXT NOT NULL DEFAULT '',
+            destination_branch TEXT NOT NULL DEFAULT '',
+            url TEXT NOT NULL,
+            pr_updated_at TEXT NOT NULL DEFAULT '',
+            synced_at INTEGER NOT NULL DEFAULT 0,
+            created_at TEXT NOT NULL,
+            UNIQUE (ticket_id, workspace, repo_slug, pr_id)
+        );
+        CREATE INDEX IF NOT EXISTS idx_pr_link_ticket ON pr_link(ticket_id);
+        CREATE INDEX IF NOT EXISTS idx_pr_link_node ON pr_link(work_node_id);",
     )
 }
