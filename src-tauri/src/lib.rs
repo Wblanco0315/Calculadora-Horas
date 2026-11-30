@@ -117,6 +117,7 @@ pub fn run() {
             bitbucket_command::get_bitbucket_repositories,
             code_link::search_code_refs,
             code_link::get_code_link_suggestions,
+            code_link::get_code_links,
             code_link::get_ticket_code_links,
             code_link::get_work_node_code_links,
             code_link::link_code_ref,

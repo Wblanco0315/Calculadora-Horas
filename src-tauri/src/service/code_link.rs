@@ -26,6 +26,12 @@ fn now_millis() -> i64 {
         .unwrap_or(0)
 }
 
+/// Every link, for the overview of references and the tickets linked to each one.
+pub(crate) fn all_links(app: &AppHandle) -> Result<Vec<CodeLink>, String> {
+    let conn = open_connection(app).map_err(|e| e.to_string())?;
+    code_link::find_all(&conn).map_err(|e| e.to_string())
+}
+
 pub(crate) fn ticket_links(app: &AppHandle, ticket_id: i64) -> Result<Vec<CodeLink>, String> {
     let conn = open_connection(app).map_err(|e| e.to_string())?;
     code_link::find_by_ticket(&conn, ticket_id).map_err(|e| e.to_string())
@@ -202,6 +208,19 @@ mod tests {
         let subtree = subtree_ids(&conn, "root").unwrap();
         assert_eq!(subtree.len(), 3);
         assert_eq!(code_link::find_by_nodes(&conn, &subtree).unwrap().len(), 2);
+    }
+
+    #[test]
+    fn lists_every_link_grouped_by_reference() {
+        let conn = setup();
+        let mut newer = reference("pr", "2", "OPEN");
+        newer.date = "2026-12-01".into();
+        code_link::upsert(&conn, 300, None, "ws", None, &reference("pr", "1", "OPEN"), 1).unwrap();
+        code_link::upsert(&conn, 100, None, "ws", None, &newer, 1).unwrap();
+        code_link::upsert(&conn, 200, None, "ws", None, &reference("pr", "1", "OPEN"), 1).unwrap();
+        let rows: Vec<(String, i64)> =
+            code_link::find_all(&conn).unwrap().into_iter().map(|l| (l.ref_id, l.ticket_id)).collect();
+        assert_eq!(rows, vec![("2".into(), 100), ("1".into(), 200), ("1".into(), 300)]);
     }
 
     #[test]

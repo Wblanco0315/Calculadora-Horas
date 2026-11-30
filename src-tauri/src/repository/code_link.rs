@@ -35,6 +35,17 @@ fn map_row(row: &Row) -> Result<CodeLink> {
 /// Pull requests first, then branches, then commits; newest links first inside each kind.
 const ORDER: &str = "CASE kind WHEN 'pr' THEN 0 WHEN 'branch' THEN 1 ELSE 2 END, created_at DESC, id DESC";
 
+/// Every link, grouped by reference (workspace, repository, kind, ref) and newest reference first.
+pub(crate) fn find_all(conn: &Connection) -> Result<Vec<CodeLink>> {
+    let sql = format!(
+        "SELECT {COLUMNS} FROM code_link
+         ORDER BY ref_date DESC, workspace, repo_slug, kind, ref_id, ticket_id"
+    );
+    let mut stmt = conn.prepare(&sql)?;
+    let rows = stmt.query_map([], map_row)?;
+    rows.collect()
+}
+
 pub(crate) fn find_by_ticket(conn: &Connection, ticket_id: i64) -> Result<Vec<CodeLink>> {
     let sql = format!("SELECT {COLUMNS} FROM code_link WHERE ticket_id = ?1 ORDER BY {ORDER}");
     let mut stmt = conn.prepare(&sql)?;

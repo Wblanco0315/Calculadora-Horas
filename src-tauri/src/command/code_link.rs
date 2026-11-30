@@ -30,6 +30,12 @@ pub(crate) async fn get_code_link_suggestions(
     code_ref::suggestions(&app, ticket_id, &workspace, &repo_slug, &kind).await
 }
 
+/// Every link (overview of references and their tickets).
+#[tauri::command]
+pub(crate) fn get_code_links(app: AppHandle) -> Result<Vec<CodeLink>, String> {
+    code_link::all_links(&app)
+}
+
 #[tauri::command]
 pub(crate) fn get_ticket_code_links(app: AppHandle, ticket_id: i64) -> Result<Vec<CodeLink>, String> {
     code_link::ticket_links(&app, ticket_id)
