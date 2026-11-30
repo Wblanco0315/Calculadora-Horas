@@ -20,7 +20,7 @@ pub(crate) fn repository(value: &Value) -> Option<BitbucketRepository> {
     })
 }
 
-/// A workspace from `/user/permissions/workspaces` (nested under `workspace`) or `/workspaces`.
+/// A workspace from `/user/workspaces` (`workspace_access` items, nested under `workspace`) or a plain workspace object.
 pub(crate) fn workspace(value: &Value) -> Option<BitbucketWorkspace> {
     let value = value.get("workspace").unwrap_or(value);
     let slug = text(value, "/slug");
@@ -108,7 +108,7 @@ mod tests {
 
     #[test]
     fn parses_workspaces_from_both_endpoints() {
-        let nested = json!({ "permission": "member", "workspace": { "slug": "acme", "name": "Acme" } });
+        let nested = json!({ "type": "workspace_access", "administrator": false, "workspace": { "slug": "acme", "name": "Acme" } });
         let flat = json!({ "slug": "solo" });
         assert_eq!(workspace(&nested).unwrap(), BitbucketWorkspace { slug: "acme".into(), name: "Acme".into() });
         assert_eq!(workspace(&flat).unwrap().name, "solo");

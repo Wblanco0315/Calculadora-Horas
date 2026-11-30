@@ -121,14 +121,11 @@ pub(crate) async fn fetch_pull_request(
     parse::pull_request(&value, repo_slug).ok_or_else(|| error::NOT_FOUND.to_string())
 }
 
-/// Uses `/user/permissions/workspaces`; falls back to the older `/workspaces` listing when the
-/// first one is not available, and reports the first error if both fail.
+/// Workspaces from `/user/workspaces` (`workspace_access` items). The older `/workspaces` and
+/// `/user/permissions/workspaces` endpoints were removed by Atlassian and now answer 404.
+/// The items only carry the slug, which is also used as the name.
 async fn list_workspaces(client: &BitbucketClient) -> Result<Vec<BitbucketWorkspace>, String> {
-    let query = [("pagelen", "100".to_string())];
-    let items = match client.get_all("/user/permissions/workspaces", &query).await {
-        Ok(items) => items,
-        Err(first) => client.get_all("/workspaces", &query).await.map_err(|_| first)?,
-    };
+    let items = client.get_all("/user/workspaces", &[("pagelen", "100".to_string())]).await?;
     let mut workspaces: Vec<BitbucketWorkspace> = items.iter().filter_map(parse::workspace).collect();
     workspaces.sort_by_key(|ws| ws.name.to_lowercase());
     workspaces.dedup_by(|a, b| a.slug == b.slug);
