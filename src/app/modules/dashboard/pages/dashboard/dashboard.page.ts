@@ -35,6 +35,7 @@ import {
   tablerTicket,
   tablerLoader2,
   tablerClockHour4,
+  tablerBinaryTree2,
 } from '@ng-icons/tabler-icons';
 import { StorageService } from '../../../../core/services/storage.service';
 import { ThemeService } from '../../../../core/services/theme.service';
@@ -108,6 +109,7 @@ export interface NavGroup {
       tablerTicket,
       tablerLoader2,
       tablerClockHour4,
+      tablerBinaryTree2,
     }),
   ],
   templateUrl: './dashboard.page.html',
@@ -235,7 +237,12 @@ export class DashboardPage implements OnInit, OnDestroy {
 
   readonly isReports = computed(() => this.currentUrl().startsWith('/dashboard/reports'));
 
+  readonly isWork = computed(() => this.currentUrl().startsWith('/dashboard/work'));
+
   readonly isTicketDetail = computed(() => this.currentUrl().includes('/tickets/'));
+
+  /** Child views that fill the content area edge to edge and scroll on their own. */
+  readonly isFullBleed = computed(() => this.isTicketDetail() || this.isWork());
 
   readonly userInitials = computed(() => {
     const name = this.storageService.userName();
@@ -354,6 +361,8 @@ export class DashboardPage implements OnInit, OnDestroy {
       }
     } else if (this.isTimeEntries()) {
       items.push({ label: this.languageService.t('timeEntry.title') });
+    } else if (this.isWork()) {
+      items.push({ label: this.languageService.t('work.title') });
     } else if (this.isReports()) {
       items.push({
         label: this.languageService.t('report.title'),
@@ -401,6 +410,13 @@ export class DashboardPage implements OnInit, OnDestroy {
             label: this.languageService.t('timeEntry.title'),
             isActive: this.isTimeEntries(),
             action: () => this.navigateTo('/dashboard/time-entries'),
+          },
+          {
+            id: 'work',
+            icon: 'tablerBinaryTree2',
+            label: this.languageService.t('work.title'),
+            isActive: this.isWork(),
+            action: () => this.navigateTo('/dashboard/work'),
           },
           {
             id: 'compact',

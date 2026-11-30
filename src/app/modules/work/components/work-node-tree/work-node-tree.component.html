@@ -1,0 +1,85 @@
+<p-sidebar-group>
+  <p-sidebar-group-label
+    [class.bg-primary-50]="dropTarget()?.zone === 'root'"
+    [class.dark:bg-primary-950]="dropTarget()?.zone === 'root'"
+    (dragover)="onRootDragOver($event)"
+    (dragleave)="dropTarget.set(null)"
+    (drop)="onDrop($event)"
+  >
+    {{ 'work.title' | translate }}
+    <span class="ml-1.5 font-mono">{{ state.tree().nodes.length }}</span>
+  </p-sidebar-group-label>
+  <button pSidebarGroupAction type="button" [title]="'work.newPackage' | translate" (click)="addChild.emit(null)">
+    <ng-icon name="tablerPlus" />
+  </button>
+
+  <p-sidebar-group-content>
+    <p-sidebar-menu>
+      <ng-container [ngTemplateOutlet]="branch" [ngTemplateOutletContext]="{ $implicit: state.treeNodes() }" />
+      @if (state.treeNodes().length === 0 && state.tree().nodes.length > 0) {
+        <p-sidebar-menu-item>
+          <span class="block px-2 py-1.5 text-xs text-slate-400 dark:text-zinc-500">{{ 'work.noMatches' | translate }}</span>
+        </p-sidebar-menu-item>
+      }
+    </p-sidebar-menu>
+  </p-sidebar-group-content>
+</p-sidebar-group>
+
+<!-- One level of the tree; sub-packages render through the same template inside a p-sidebar-menu-sub. -->
+<ng-template #branch let-entries>
+  @for (entry of entries; track entry.key) {
+    @let item = entry.data;
+    @let hasChildren = entry.children.length > 0;
+    @let drop = dropTarget()?.id === item.id ? dropTarget()?.zone : null;
+    <p-sidebar-menu-item>
+      <button
+        pSidebarMenuButton
+        type="button"
+        [isActive]="state.selectedId() === item.id"
+        [attr.draggable]="state.canDrag()"
+        [class.opacity-50]="!isMatch(item)"
+        [class.shadow-[inset_0_2px_0_var(--p-primary-color)]]="drop === 'before'"
+        [class.shadow-[inset_0_-2px_0_var(--p-primary-color)]]="drop === 'after'"
+        [class.outline-2]="drop === 'inside'"
+        [class.outline-primary-500]="drop === 'inside'"
+        [class.outline-dashed]="drop === 'inside'"
+        [title]="item.archived ? item.name + ' · ' + ('work.archived' | translate) : item.name"
+        (click)="state.select(item.id)"
+        (dragstart)="onDragStart($event, item)"
+        (dragover)="onDragOver($event, item)"
+        (dragleave)="dropTarget.set(null)"
+        (drop)="onDrop($event)"
+        (dragend)="onDragEnd()"
+      >
+        @if (hasChildren) {
+          <ng-icon
+            name="tablerChevronRight"
+            class="transition-transform duration-200"
+            [class.rotate-90]="entry.expanded"
+            (click)="toggle($event, entry)"
+          />
+        } @else {
+          <ng-icon name="tablerPoint" class="opacity-0" />
+        }
+        <ng-icon [name]="iconOf(item.icon)" class="work-node-icon" [style.--work-node-color]="colorOf(item.color)" />
+        <span [class.line-through]="item.archived">{{ item.name }}</span>
+      </button>
+      @if (!item.archived) {
+        <button
+          pSidebarMenuAction
+          showOnHover
+          type="button"
+          [title]="'work.newSubpackage' | translate"
+          (click)="onAddChild($event, item)"
+        >
+          <ng-icon name="tablerPlus" />
+        </button>
+      }
+      @if (hasChildren && entry.expanded) {
+        <p-sidebar-menu-sub>
+          <ng-container [ngTemplateOutlet]="branch" [ngTemplateOutletContext]="{ $implicit: entry.children }" />
+        </p-sidebar-menu-sub>
+      }
+    </p-sidebar-menu-item>
+  }
+</ng-template>

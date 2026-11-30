@@ -1,0 +1,4 @@
+/* p-sidebar paints every svg inside a menu button with its icon token; package icons keep their own color. */
+:host ::ng-deep .work-node-icon svg {
+  color: var(--work-node-color) !important;
+}

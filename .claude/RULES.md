@@ -126,7 +126,7 @@ src/app/
     └── lang/                     # es/, en/ y primeng-locale.ts
 ```
 
-Módulos actuales: `board` (tableros, listado de tableros y detalle de ticket), `compact` (ventana compacta), `dashboard` (shell), `overview`, `project`, `report`, `setting`, `setup` y `time-entry` (registro de tiempo).
+Módulos actuales: `board` (tableros, listado de tableros y detalle de ticket), `compact` (ventana compacta), `dashboard` (shell), `overview`, `project`, `report`, `setting`, `setup`, `time-entry` (registro de tiempo) y `work` (paquetes de trabajo personalizados en árbol con tags).
 
 ### 4.2. Reglas de Ubicación de Archivos (Frontend)
 
@@ -179,7 +179,7 @@ src-tauri/src/
 ├── command/           # #[tauri::command] delgados, un archivo por dominio
 ├── service/           # Lógica de negocio por dominio (OpenProject, MCP, reportes, tableros...)
 ├── openproject/       # Infraestructura HTTP: cliente, auth, URLs, parseo de esquemas y respuestas
-├── repository/        # SQLite por tabla: connection, migration, activity, config, favorite_ticket, statistic
+├── repository/        # SQLite por tabla: connection, migration, activity, config, favorite_ticket, statistic, tag, work_node
 └── model/             # DTOs y registros (structs serde) por dominio
 ```
 

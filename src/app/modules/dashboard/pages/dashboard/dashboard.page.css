@@ -3,7 +3,8 @@
   width: 100%;
 }
 
-.ticket-detail-shell {
+/* Views that manage their own layout and scrolling (ticket detail, work packages) */
+.full-bleed-shell {
   overflow: hidden;
   padding: 0;
 }

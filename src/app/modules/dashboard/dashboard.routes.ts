@@ -22,6 +22,11 @@ export const dashboardRoutes: Routes = [
           import('../time-entry/time-entry.routes').then((m) => m.timeEntryRoutes),
       },
       {
+        path: 'work',
+        loadChildren: () =>
+          import('../work/work.routes').then((m) => m.workRoutes),
+      },
+      {
         path: 'projects',
         loadChildren: () =>
           import('../project/project.routes').then((m) => m.projectRoutes),
