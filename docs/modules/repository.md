@@ -18,11 +18,9 @@ modules/repository/
 
 The page imports from `modules/work`, which owns the code links:
 
-- `CodeLinkApiService` (`getAllLinks`, `refresh`, error toasts);
+- `CodeLinkApiService` (`getAllLinks`, `refresh`, `setTicketInfo`, error toasts) and `CodeLinkTypeState` with `code-link-type-chip`;
 - `CodeLink`;
-- `WorkNodeState`, for package names;
-- `code-ref.util` (icons, short refs, state tags);
-- `work-node-style.util` (package icons and colors).
+- `code-ref.util` (icons, short refs, state tags).
 
 ## Layout and user flow
 
@@ -32,9 +30,17 @@ The page imports from `modules/work`, which owns the code links:
   - a search over the reference (number, title, branch, repository, author) and its tickets (number, subject). A search that matches a ticket expands its reference to show it;
   - a button that refreshes pull requests and branches from Bitbucket.
 - **Tree table** (`p-treetable`, `table-layout: fixed`):
-  - Reference rows show the kind icon, `#42` / branch name / short hash, the title and an "open in Bitbucket" button. Next to them come `workspace/repo` (with the PR branches, the branch's last commit or the commit author), the state (`p-tag`: PR state or deleted branch), how many tickets are linked and the date of the reference.
+  - Reference rows have these columns:
+    - **Referencia**: toggler, kind icon, and `#42` or the short hash.
+    - **Nombre**: the title (PR title, branch name or commit message) and an "open in Bitbucket" button.
+    - **Rama**: source → destination for a PR, the branch name for a branch, the author for a commit.
+    - **Repositorio**: `workspace/repo`.
+    - **Estado**: `p-tag` with the PR state, or deleted branch.
+    - **Tickets**: how many tickets are linked.
+    - **Actualizado**: the date of the reference.
   - A click on a reference row (or its toggler) shows or hides its tickets.
-  - Ticket rows show `#id`, the subject and the package of the link (icon and name). A click opens the ticket (`/dashboard/tickets/:id`).
+  - Ticket rows show `#id` and the subject, the **OpenProject project** of the ticket and the link type chip. A click opens the ticket (`/dashboard/tickets/:id`).
+- Links created before the project was cached get it once per visit: `WorkPackageApiService.getTicketInfo` for each such ticket, stored with `set_code_link_ticket_info`.
 
 ## State and data
 

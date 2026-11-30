@@ -1,0 +1,77 @@
+<p-dialog
+  [visible]="visible()"
+  (visibleChange)="!$event && closed.emit()"
+  [modal]="true"
+  [draggable]="false"
+  [resizable]="false"
+  [style]="{ width: '92vw', maxWidth: '460px' }"
+  styleClass="p-dialog-rounded"
+  appendTo="body"
+>
+  <ng-template #header>
+    <div class="flex items-center gap-2.5">
+      <ng-icon name="tablerTag" size="1.15rem" class="shrink-0" />
+      <h3 class="text-sm sm:text-base font-bold text-slate-900 dark:text-zinc-100">{{ 'work.linkType.title' | translate }}</h3>
+    </div>
+  </ng-template>
+
+  <div class="flex flex-col gap-3 py-1">
+    <form class="flex items-center gap-2" (submit)="$event.preventDefault(); add()">
+      <input
+        pInputText
+        autocomplete="off"
+        name="new-link-type"
+        [ngModel]="newName()"
+        (ngModelChange)="newName.set($event)"
+        [placeholder]="'work.linkType.newPlaceholder' | translate"
+        class="flex-1 text-xs"
+      />
+      <button pButton type="submit" size="small" class="text-xs font-semibold" [disabled]="!newName().trim()">
+        <ng-icon name="tablerPlus" size="0.95rem" class="mr-1" />
+        <span>{{ 'work.tagManager.addCategory' | translate }}</span>
+      </button>
+    </form>
+
+    @if (state.types().length === 0) {
+      <p class="py-6 text-center text-xs text-slate-400 dark:text-zinc-500">{{ 'work.linkType.empty' | translate }}</p>
+    } @else {
+      <div class="flex max-h-[50vh] flex-col gap-1.5 overflow-y-auto pr-1">
+        @for (type of state.types(); track type.id) {
+          <div class="flex items-center gap-2">
+            <p-colorpicker
+              format="hex"
+              appendTo="body"
+              [ngModel]="colorOf(type.color)"
+              (ngModelChange)="recolor(type, $event)"
+              [title]="'work.form.color' | translate"
+            />
+            <input
+              #name
+              pInputText
+              pSize="small"
+              autocomplete="off"
+              class="flex-1 text-xs font-semibold"
+              [value]="type.name"
+              (blur)="rename(type, name.value)"
+              (keydown.enter)="name.blur()"
+              [attr.aria-label]="'work.linkType.name' | translate"
+            />
+            <button
+              pButton
+              type="button"
+              iconOnly
+              rounded
+              severity="danger"
+              size="small"
+              [title]="'work.delete' | translate"
+              (click)="confirmDelete(type)"
+            >
+              <ng-icon name="tablerTrash" size="1rem" />
+            </button>
+          </div>
+        }
+      </div>
+    }
+  </div>
+</p-dialog>
+<p-confirmdialog styleClass="p-dialog-rounded" [style]="{ width: '92vw', maxWidth: '420px' }" />

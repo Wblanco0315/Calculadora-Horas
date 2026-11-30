@@ -13,15 +13,18 @@ modules/work/
 │   ├── work-node-tree/             # Package tree as nested p-sidebar-menu items: selection, expansion, "+" per row, drag and drop
 │   ├── work-tag-filter/            # Filter button (p-overlaybadge with the applied count) + p-popover with tag checkboxes
 │   ├── work-node-detail/           # Selected package as p-tabs (Información, Subpaquetes, Repositorios) with the package actions beside the tabs
-│   ├── code-link-section/          # "Repositorios" section: PRs, branches and commits of a package (sub-tree switch, table) or a ticket (list); refresh, link, unlink
+│   ├── code-link-section/          # "Repositorios" section: PRs, branches and commits of a package (sub-tree switch, table) or a ticket (list); refresh, link, edit, unlink
+│   ├── code-link-type-chip/        # Link type label tinted with its color
 │   ├── tag-chip/                   # `Category: value` chip, dashed when inherited
 │   └── tag-category-editor/        # One category and its values inside the tag manager
 ├── modals/
-│   ├── code-link-form/             # Link a ticket to a PR, branch or commit: ticket, optional package, workspace, repo, kind, search, suggestions
+│   ├── code-link-form/             # Link a ticket to a PR, branch or commit (ticket, package, link type, workspace, repo, kind, list, suggestions) or edit a link (type, package)
+│   ├── code-link-type-manager/     # User-defined link types: add, rename, recolor, delete
 │   ├── work-node-form/             # Create / edit a package (Signal Forms)
 │   └── tag-manager/                # Tag categories and values
 ├── services/
-│   ├── code-link-api.service.ts    # Code link commands (desktop only) and translated error toasts
+│   ├── code-link-api.service.ts    # Code link and link type commands (desktop only) and translated error toasts
+│   ├── code-link-type.state.ts     # CodeLinkTypeState: link types loaded once and shared (form, lists, overview)
 │   ├── work-node-api.service.ts    # Tauri invoke wrappers (desktop only)
 │   └── work-node.state.ts          # WorkNodeState: tree, selection, expansion, filters, sidebar state
 ├── interfaces/work-node.interface.ts
@@ -69,6 +72,9 @@ Tickets are linked to Bitbucket Cloud pull requests, branches and specific commi
   - The list is recreated on every open, so the previous filter does not linger, and it keeps the selected item while a new search runs (`dataKey="refId"`).
   - References of the chosen kind that mention the ticket number are offered under "Sugeridos".
   - The last workspace, repository and kind used are remembered in `localStorage` (`pocketproject_last_pr_repo`).
+- **Link types**: user-defined ("Hotfix", "QA"...), with a name and color, managed from the gear next to "Tipo de vínculo" in the form (`code-link-type-manager`). A link may have one type, shown as a colored chip next to its state. Deleting a type leaves its links without type.
+- **Editing**: each link has an edit button. The form opens in edit mode (`CodeLinkFormRequest.link`): the reference is read-only, and the type and package can change (`update_code_link`).
+- **Ticket project**: the OpenProject project of the ticket is stored with the link (from the ticket detail, or from the ticket lookup when linking from a package).
 - **Freshness**: cached links show at once. PR and branch links last synced more than 5 minutes ago (`CODE_LINK_STALE_MS`) are refreshed in the background once per view, and the refresh button re-reads them. Commits never change and are not refreshed.
 - **Without Bitbucket**: the section shows "Configurar Bitbucket", which opens Settings on the Bitbucket tab.
 - Backend errors come back as stable codes, translated as `work.error.bitbucket_*`.

@@ -615,7 +615,12 @@
             @if (codeLinksAvailable) {
               <p-tabpanel value="repositories" class="!p-0">
                 @if (activeTab() === 'repositories' && ticketId(); as id) {
-                  <app-code-link-section [ticketId]="id" [ticketSubject]="ticketData()?.subject ?? null" layout="list" />
+                  <app-code-link-section
+                    [ticketId]="id"
+                    [ticketSubject]="ticketData()?.subject ?? null"
+                    [ticketProject]="ticketData()?.project_name ?? null"
+                    layout="list"
+                  />
                 }
               </p-tabpanel>
             }

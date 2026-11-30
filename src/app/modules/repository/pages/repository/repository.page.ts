@@ -17,6 +17,7 @@ import {
   tablerBrandBitbucket,
   tablerDeviceDesktop,
   tablerExternalLink,
+  tablerFolder,
   tablerGitBranch,
   tablerGitCommit,
   tablerGitPullRequest,
@@ -29,8 +30,9 @@ import { LanguageService } from '../../../../core/services/language.service';
 import { TranslatePipe } from '../../../../shared/pipes/translate.pipe';
 import { CodeLink } from '../../../work/interfaces/code-link.interface';
 import { CODE_LINK_STALE_MS, CodeLinkApiService } from '../../../work/services/code-link-api.service';
-import { WorkNodeState } from '../../../work/services/work-node.state';
-import { WORK_NODE_ICON_SET, workNodeColor, workNodeIcon } from '../../../work/utils/work-node-style.util';
+import { CodeLinkTypeState } from '../../../work/services/code-link-type.state';
+import { CodeLinkTypeChipComponent } from '../../../work/components/code-link-type-chip/code-link-type-chip.component';
+import { WorkPackageApiService } from '../../../../core/services/openproject/work-package-api.service';
 import { CODE_REF_KINDS, codeRefIcon, codeStateKey, codeStateSeverity, shortRef } from '../../../work/utils/code-ref.util';
 
 /** A linked reference (PR, branch or commit) with the tickets linked to it. */
@@ -49,9 +51,10 @@ interface TicketRow {
 type Row = ReferenceRow | TicketRow;
 
 /**
- * Overview of everything linked in Bitbucket: one row per pull request, branch or commit, and its
- * linked tickets below it in a tree table. A click on a reference shows or hides its tickets; a
- * click on a ticket opens it.
+ * Overview of everything linked in Bitbucket: one row per pull request, branch or commit (reference,
+ * name, branch, repository, state, tickets, date) and its linked tickets below it (ticket,
+ * OpenProject project, link type) in a tree table. A click on a reference shows or hides its
+ * tickets; a click on a ticket opens it.
  */
 @Component({
   selector: 'app-repository-page',
@@ -69,13 +72,14 @@ type Row = ReferenceRow | TicketRow;
     TreeTableModule,
     NgIcon,
     TranslatePipe,
+    CodeLinkTypeChipComponent,
   ],
   viewProviders: [
     provideIcons({
-      ...WORK_NODE_ICON_SET,
       tablerBrandBitbucket,
       tablerDeviceDesktop,
       tablerExternalLink,
+      tablerFolder,
       tablerGitBranch,
       tablerGitCommit,
       tablerGitPullRequest,
@@ -91,7 +95,8 @@ export class RepositoryPage {
   private readonly api = inject(CodeLinkApiService);
   private readonly router = inject(Router);
   private readonly languageService = inject(LanguageService);
-  private readonly workState = inject(WorkNodeState);
+  private readonly workPackageApi = inject(WorkPackageApiService);
+  protected readonly typeState = inject(CodeLinkTypeState);
 
   protected readonly isAvailable = this.api.isAvailable;
   protected readonly kind = signal<CodeRefKind>('pr');
@@ -160,14 +165,20 @@ export class RepositoryPage {
   protected readonly shortRef = shortRef;
   protected readonly stateSeverity = codeStateSeverity;
   protected readonly stateKey = codeStateKey;
-  protected readonly nodeIconOf = workNodeIcon;
-  protected readonly nodeColorOf = workNodeColor;
 
   private refreshedOnce = false;
+  private projectsFilled = false;
 
   constructor() {
-    // Package names for the ticket rows come from the work tree.
-    if (this.workState.isAvailable && !this.workState.isLoaded()) void this.workState.load();
+    if (this.isAvailable) void this.typeState.ensureLoaded();
+
+    // Links created before the project was cached get it from OpenProject once.
+    effect(() => {
+      if (!this.links.hasValue() || this.projectsFilled) return;
+      this.projectsFilled = true;
+      const missing = [...new Set(this.links.value().filter((link) => !link.ticketProject).map((link) => link.ticketId))];
+      if (missing.length > 0) untracked(() => void this.fillProjects(missing));
+    });
 
     // Stale pull requests and branches are refreshed once in the background.
     effect(() => {
@@ -185,8 +196,28 @@ export class RepositoryPage {
     });
   }
 
-  protected packageOf(link: CodeLink) {
-    return link.workNodeId ? this.workState.nodeById().get(link.workNodeId) ?? null : null;
+  protected typeOf(link: CodeLink) {
+    return link.linkTypeId ? this.typeState.byId().get(link.linkTypeId) ?? null : null;
+  }
+
+  /** Reads the subject and project of each ticket from OpenProject and stores them on its links. */
+  private async fillProjects(ticketIds: number[]): Promise<void> {
+    for (const ticketId of ticketIds) {
+      try {
+        const info = await this.workPackageApi.getTicketInfo(String(ticketId));
+        if (!info.success || !info.project_name) continue;
+        const subject = info.subject ?? null;
+        const project = info.project_name;
+        await this.api.setTicketInfo(ticketId, subject, project);
+        this.links.update((rows) =>
+          rows?.map((link) =>
+            link.ticketId === ticketId ? { ...link, ticketProject: project, ticketSubject: subject ?? link.ticketSubject } : link
+          )
+        );
+      } catch (error) {
+        this.api.logError('ticket-info', error);
+      }
+    }
   }
 
   protected onKindChange(kind: CodeRefKind | null): void {

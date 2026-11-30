@@ -9,8 +9,10 @@
 >
   <ng-template #header>
     <div class="flex items-center gap-2.5">
-      <ng-icon name="tablerBrandBitbucket" size="1.15rem" class="shrink-0" />
-      <h3 class="text-sm sm:text-base font-bold text-slate-900 dark:text-zinc-100">{{ 'work.code.linkTitle' | translate }}</h3>
+      <ng-icon [name]="editing() ? 'tablerPencil' : 'tablerBrandBitbucket'" size="1.15rem" class="shrink-0" />
+      <h3 class="text-sm sm:text-base font-bold text-slate-900 dark:text-zinc-100">
+        {{ (editing() ? 'work.code.editTitle' : 'work.code.linkTitle') | translate }}
+      </h3>
     </div>
   </ng-template>
 
@@ -95,6 +97,60 @@
       </div>
     }
 
+    <!-- Link type (user-defined) -->
+    <div>
+      <div class="mb-1 flex items-center justify-between gap-2">
+        <label for="code-link-type" class="text-xs font-semibold text-slate-700 dark:text-zinc-300">
+          {{ 'work.linkType.label' | translate }}
+        </label>
+        <button
+          pButton
+          type="button"
+          iconOnly
+          rounded
+          severity="secondary"
+          size="small"
+          [title]="'work.linkType.manage' | translate"
+          [attr.aria-label]="'work.linkType.manage' | translate"
+          (click)="showTypeManager.set(true)"
+        >
+          <ng-icon name="tablerSettings" size="1rem" />
+        </button>
+      </div>
+      <p-select
+        inputId="code-link-type"
+        [options]="typeState.types()"
+        optionLabel="name"
+        optionValue="id"
+        [showClear]="true"
+        [filter]="typeState.types().length > 8"
+        [ngModel]="linkTypeId()"
+        [ngModelOptions]="{ standalone: true }"
+        (ngModelChange)="linkTypeId.set($event ?? null)"
+        [placeholder]="'work.linkType.none' | translate"
+        [emptyMessage]="'work.linkType.empty' | translate"
+        appendTo="body"
+        class="w-full text-xs"
+      >
+        <ng-template #selectedItem let-type>
+          <app-code-link-type-chip [type]="type" />
+        </ng-template>
+        <ng-template #item let-type>
+          <app-code-link-type-chip [type]="type" />
+        </ng-template>
+      </p-select>
+    </div>
+
+    @if (editing(); as link) {
+      <!-- Edit mode: the reference cannot change -->
+      <div>
+        <span class="mb-1 block text-xs font-semibold text-slate-700 dark:text-zinc-300">{{ 'work.code.reference' | translate }}</span>
+        <div class="flex min-w-0 items-center gap-2 rounded-xl border border-slate-200 px-3 py-2 dark:border-zinc-800">
+          <ng-container [ngTemplateOutlet]="refItem" [ngTemplateOutletContext]="{ $implicit: { kind: link.kind, refId: link.refId, title: link.title, state: link.state, date: link.refDate } }" />
+        </div>
+        <small class="mt-1 block truncate font-mono text-[11px] text-slate-500 dark:text-zinc-400">{{ link.workspace }}/{{ link.repoSlug }}</small>
+      </div>
+    } @else {
     <!-- Workspace, then repository -->
     <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
       <div>
@@ -226,6 +282,7 @@
         </div>
       </div>
     }
+    }
   </form>
 
   <ng-template #footer>
@@ -242,9 +299,11 @@
         [disabled]="!canSave()"
         [loading]="isSaving()"
       >
-        <ng-icon name="tablerLink" size="0.95rem" class="mr-1.5" />
-        <span>{{ 'work.code.link' | translate }}</span>
+        <ng-icon [name]="editing() ? 'tablerDeviceFloppy' : 'tablerLink'" size="0.95rem" class="mr-1.5" />
+        <span>{{ (editing() ? 'common.save' : 'work.code.link') | translate }}</span>
       </button>
     </div>
   </ng-template>
 </p-dialog>
+
+<app-code-link-type-manager [visible]="showTypeManager()" (closed)="showTypeManager.set(false)" />

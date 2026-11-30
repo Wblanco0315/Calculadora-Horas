@@ -90,9 +90,44 @@
 
 <!-- State: PR state, deleted branch, nothing for commits -->
 <ng-template #state let-link>
-  @if (link.state && link.state !== 'SUPERSEDED') {
-    <p-tag [severity]="stateSeverity(link.state)" [value]="stateKey(link.state) | translate" />
-  }
+  <div class="flex flex-wrap items-center justify-end gap-1">
+    @if (typeOf(link); as type) {
+      <app-code-link-type-chip [type]="type" />
+    }
+    @if (link.state && link.state !== 'SUPERSEDED') {
+      <p-tag [severity]="stateSeverity(link.state)" [value]="stateKey(link.state) | translate" />
+    }
+  </div>
+</ng-template>
+
+<!-- Edit (type, package) and unlink -->
+<ng-template #actions let-link>
+  <div class="flex shrink-0 items-center justify-end gap-1">
+    <button
+      pButton
+      type="button"
+      iconOnly
+      rounded
+      severity="secondary"
+      size="small"
+      [title]="'work.code.edit' | translate"
+      (click)="editLink(link)"
+    >
+      <ng-icon name="tablerPencil" size="1rem" />
+    </button>
+    <button
+      pButton
+      type="button"
+      iconOnly
+      rounded
+      severity="secondary"
+      size="small"
+      [title]="'work.code.unlink' | translate"
+      (click)="confirmUnlink(link)"
+    >
+      <ng-icon name="tablerUnlink" size="1rem" />
+    </button>
+  </div>
 </ng-template>
 
 @if (!isAvailable) {
@@ -106,12 +141,12 @@
   <p-table [value]="rows()" size="small" [rowHover]="true" [tableStyle]="{ 'table-layout': 'fixed', width: '100%' }">
     <ng-template #header>
       <tr>
-        <th class="w-[24%] pl-6! lg:pl-8!">{{ 'work.code.ticket' | translate }}</th>
+        <th class="w-[22%] pl-6! lg:pl-8!">{{ 'work.code.ticket' | translate }}</th>
         <th class="w-[30%]">{{ 'work.code.reference' | translate }}</th>
         <th class="w-[14%] truncate">{{ 'work.code.repository' | translate }}</th>
         <th class="w-[22%] truncate">{{ 'work.code.detail' | translate }}</th>
-        <th class="w-28">{{ 'work.code.state' | translate }}</th>
-        <th class="w-16 pr-6! lg:pr-8!"></th>
+        <th class="w-44">{{ 'work.code.state' | translate }}</th>
+        <th class="w-24 pr-6! lg:pr-8!"></th>
       </tr>
     </ng-template>
     <ng-template #body let-link>
@@ -130,20 +165,7 @@
           <ng-container [ngTemplateOutlet]="detail" [ngTemplateOutletContext]="{ $implicit: link }" />
         </td>
         <td><ng-container [ngTemplateOutlet]="state" [ngTemplateOutletContext]="{ $implicit: link }" /></td>
-        <td class="pr-6! text-right lg:pr-8!">
-          <button
-            pButton
-            type="button"
-            iconOnly
-            rounded
-            severity="secondary"
-            size="small"
-            [title]="'work.code.unlink' | translate"
-            (click)="confirmUnlink(link)"
-          >
-            <ng-icon name="tablerUnlink" size="1rem" />
-          </button>
-        </td>
+        <td class="pr-6! lg:pr-8!"><ng-container [ngTemplateOutlet]="actions" [ngTemplateOutletContext]="{ $implicit: link }" /></td>
       </tr>
     </ng-template>
     <ng-template #emptymessage>
@@ -164,20 +186,8 @@
             <span class="min-w-0 flex-1"><ng-container [ngTemplateOutlet]="detail" [ngTemplateOutletContext]="{ $implicit: link }" /></span>
           </div>
         </div>
-        <div class="shrink-0"><ng-container [ngTemplateOutlet]="state" [ngTemplateOutletContext]="{ $implicit: link }" /></div>
-        <button
-          pButton
-          type="button"
-          iconOnly
-          rounded
-          severity="secondary"
-          size="small"
-          class="shrink-0"
-          [title]="'work.code.unlink' | translate"
-          (click)="confirmUnlink(link)"
-        >
-          <ng-icon name="tablerUnlink" size="1rem" />
-        </button>
+        <div class="max-w-[40%] shrink-0"><ng-container [ngTemplateOutlet]="state" [ngTemplateOutletContext]="{ $implicit: link }" /></div>
+        <ng-container [ngTemplateOutlet]="actions" [ngTemplateOutletContext]="{ $implicit: link }" />
       </div>
     } @empty {
       <p class="py-8 text-center text-xs text-slate-400 dark:text-zinc-500">{{ 'work.code.empty' | translate }}</p>

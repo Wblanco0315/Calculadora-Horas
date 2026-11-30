@@ -17,6 +17,7 @@ import {
   tablerGitBranch,
   tablerGitCommit,
   tablerGitPullRequest,
+  tablerPencil,
   tablerPlus,
   tablerRefresh,
   tablerSettings,
@@ -25,6 +26,8 @@ import {
 import { CodeLink, CodeLinkFormRequest } from '../../interfaces/code-link.interface';
 import { CODE_LINK_STALE_MS, CodeLinkApiService } from '../../services/code-link-api.service';
 import { CodeLinkFormComponent } from '../../modals/code-link-form/code-link-form.component';
+import { CodeLinkTypeState } from '../../services/code-link-type.state';
+import { CodeLinkTypeChipComponent } from '../code-link-type-chip/code-link-type-chip.component';
 import { BitbucketApiService } from '../../../../core/services/bitbucket/bitbucket-api.service';
 import { LanguageService } from '../../../../core/services/language.service';
 import { TranslatePipe } from '../../../../shared/pipes/translate.pipe';
@@ -52,6 +55,7 @@ import { codeRefIcon, codeStateKey, codeStateSeverity, shortRef } from '../../ut
     NgIcon,
     TranslatePipe,
     CodeLinkFormComponent,
+    CodeLinkTypeChipComponent,
   ],
   providers: [ConfirmationService],
   viewProviders: [
@@ -61,6 +65,7 @@ import { codeRefIcon, codeStateKey, codeStateSeverity, shortRef } from '../../ut
       tablerGitBranch,
       tablerGitCommit,
       tablerGitPullRequest,
+      tablerPencil,
       tablerPlus,
       tablerRefresh,
       tablerSettings,
@@ -76,10 +81,13 @@ export class CodeLinkSectionComponent {
   private readonly confirmation = inject(ConfirmationService);
   private readonly languageService = inject(LanguageService);
   private readonly router = inject(Router);
+  protected readonly typeState = inject(CodeLinkTypeState);
 
   /** Ticket mode: the links of this ticket. */
   readonly ticketId = input<number | null>(null);
   readonly ticketSubject = input<string | null>(null);
+  /** OpenProject project of the ticket, stored with new links. */
+  readonly ticketProject = input<string | null>(null);
   /** Package mode: the links of this package (and its sub-tree when the switch is on). */
   readonly workNodeId = input<string | null>(null);
   readonly layout = input<'table' | 'list'>('table');
@@ -128,6 +136,7 @@ export class CodeLinkSectionComponent {
   private readonly refreshedIds = new Set<number>();
 
   constructor() {
+    if (this.isAvailable) void this.typeState.ensureLoaded();
     // Background refresh of stale pull requests and branches once Bitbucket is configured.
     effect(() => {
       const rows = this.rows();
@@ -149,8 +158,18 @@ export class CodeLinkSectionComponent {
     this.formRequest.set({
       ticketId: this.ticketId(),
       ticketSubject: this.ticketSubject(),
+      ticketProject: this.ticketProject(),
       workNodeId: this.workNodeId(),
     });
+  }
+
+  /** Opens the form on an existing link to change its type or package. */
+  protected editLink(link: CodeLink): void {
+    this.formRequest.set({ ticketId: link.ticketId, ticketSubject: link.ticketSubject, workNodeId: link.workNodeId, link });
+  }
+
+  protected typeOf(link: CodeLink) {
+    return link.linkTypeId ? this.typeState.byId().get(link.linkTypeId) ?? null : null;
   }
 
   protected openSettings(): void {
