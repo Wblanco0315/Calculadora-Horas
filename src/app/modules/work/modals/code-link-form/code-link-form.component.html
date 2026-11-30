@@ -160,27 +160,30 @@
         </ng-template>
       </p-selectbutton>
 
-      <p-autocomplete
-        inputId="code-link-ref"
-        [suggestions]="results()"
-        (completeMethod)="search($event)"
-        [dropdown]="true"
-        [forceSelection]="true"
-        [delay]="350"
-        optionLabel="title"
-        [disabled]="!repoSlug()"
-        [ngModel]="selected()"
-        [ngModelOptions]="{ standalone: true }"
-        (ngModelChange)="selected.set($event && $event.refId ? $event : null)"
-        [placeholder]="searchPlaceholder() | translate"
-        appendTo="body"
-        class="w-full"
-        inputStyleClass="w-full text-xs"
-      >
-        <ng-template #item let-ref>
-          <ng-container [ngTemplateOutlet]="refItem" [ngTemplateOutletContext]="{ $implicit: ref }" />
-        </ng-template>
-      </p-autocomplete>
+      <!-- Recreated on every open so the filter text of the previous link does not linger -->
+      @if (request()) {
+        <p-listbox
+          [options]="refOptions()"
+          optionLabel="title"
+          dataKey="refId"
+          [filter]="true"
+          filterBy="title,refId,sourceBranch,author,detail"
+          [filterPlaceHolder]="searchPlaceholder()"
+          [emptyMessage]="(refs.isLoading() ? 'work.code.loading' : 'work.code.noResults') | translate"
+          [emptyFilterMessage]="(refs.isLoading() ? 'work.code.loading' : 'work.code.noResults') | translate"
+          [disabled]="!repoSlug()"
+          [ngModel]="selected()"
+          [ngModelOptions]="{ standalone: true }"
+          (ngModelChange)="selected.set($event ?? null)"
+          (onFilter)="onFilter($event)"
+          scrollHeight="14rem"
+          class="w-full"
+        >
+          <ng-template #item let-ref>
+            <ng-container [ngTemplateOutlet]="refItem" [ngTemplateOutletContext]="{ $implicit: ref }" />
+          </ng-template>
+        </p-listbox>
+      }
 
       @if (selected(); as ref) {
         <small class="mt-1 flex min-w-0 items-center gap-1 text-[11px] text-slate-500 dark:text-zinc-400">

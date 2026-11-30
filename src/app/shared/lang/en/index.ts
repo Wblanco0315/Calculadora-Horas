@@ -720,6 +720,8 @@ export const en = {
         commit: 'Search by message, author or hash',
       },
       suggested: 'Suggested',
+      loading: 'Loading…',
+      noResults: 'No results',
       state: 'State',
       empty: 'No linked pull requests, branches or commits',
       unlink: 'Unlink',

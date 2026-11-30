@@ -118,7 +118,7 @@ The two `get_*_code_links` commands return the cached data at once. The frontend
 - `modules/work` owns the feature:
   - `services/code-link-api.service.ts`, `interfaces/code-link.interface.ts`, `utils/code-ref.util.ts` (kind icons, short refs, state tags);
   - `components/code-link-section`: one component for both layouts (a table in the package, a list in the ticket), with the ticket, the reference (kind icon, `#42` / branch name / short hash, title; opens in Bitbucket), `workspace/repo`, a detail (PR branches, branch last commit, commit author and date), the state (`p-tag`: PR state or deleted branch) and an unlink action;
-  - `modals/code-link-form`: ticket (fixed, or typed and validated), optional package (from a ticket), workspace, repository, kind (`p-selectbutton`: Pull request / Rama / Commit), a `p-autocomplete` search for that kind and suggestions for the ticket number. The last workspace, repository and kind are remembered.
+  - `modals/code-link-form`: ticket (fixed, or typed and validated), optional package (from a ticket), workspace, repository, kind (`p-selectbutton`: Pull request / Rama / Commit), a `p-listbox` that lists the latest references of that kind at once (its filter also searches Bitbucket) and suggestions for the ticket number. The last workspace, repository and kind are remembered.
 - **Package detail**: a "Repositorios" section under the sub-tree table, with an "only this package / whole sub-tree" switch and a "Vincular" button.
 - **Ticket detail** (`modules/board/pages/ticket-detail`): a "Repositorios" tab, with the ticket fixed.
 - Without a Bitbucket connection, both show a button that opens Settings → Bitbucket.

@@ -58,7 +58,10 @@ Tickets are linked to Bitbucket Cloud pull requests, branches and specific commi
 - **Linking** (`code-link-form`):
   - From a package, the ticket number is typed and validated with `WorkPackageApiService.getTicketInfo`, and the subject is cached with the link. From a ticket, the ticket is fixed and a package can optionally be chosen.
   - The workspace is chosen first (`get_bitbucket_workspaces` → `GET /user/workspaces`, shown by slug; a single one is preselected), then a repository of that workspace.
-  - The kind is picked with a `p-selectbutton` (Pull request / Rama / Commit), and the reference is searched with `p-autocomplete`: PRs by title, branch or number, branches by name, commits by message, author or hash (a pasted hash is read directly).
+  - The kind is picked with a `p-selectbutton` (Pull request / Rama / Commit).
+  - The latest references of that kind are listed right away in a `p-listbox` (`search_code_refs` with an empty query): PRs by last update, branches by last commit, the 100 latest commits.
+  - Its filter narrows the loaded items at once and, after a 400 ms pause, searches Bitbucket: PRs by title, branch or number, branches by name, commits by message, author or hash (a pasted hash is read directly).
+  - The list is recreated on every open, so the previous filter does not linger, and it keeps the selected item while a new search runs (`dataKey="refId"`).
   - References of the chosen kind that mention the ticket number are offered under "Sugeridos".
   - The last workspace, repository and kind used are remembered in `localStorage` (`pocketproject_last_pr_repo`).
 - **Freshness**: cached links show at once. PR and branch links last synced more than 5 minutes ago (`CODE_LINK_STALE_MS`) are refreshed in the background once per view, and the refresh button re-reads them. Commits never change and are not refreshed.

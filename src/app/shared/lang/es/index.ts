@@ -719,6 +719,8 @@ export const es = {
         commit: 'Busca por mensaje, autor o hash',
       },
       suggested: 'Sugeridos',
+      loading: 'Cargando…',
+      noResults: 'Sin resultados',
       state: 'Estado',
       empty: 'Sin pull requests, ramas ni commits vinculados',
       unlink: 'Desvincular',

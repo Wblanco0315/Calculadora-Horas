@@ -6,7 +6,7 @@ import { ButtonDirective } from 'primeng/button';
 import { InputNumber } from 'primeng/inputnumber';
 import { Select } from 'primeng/select';
 import { SelectButton } from 'primeng/selectbutton';
-import { AutoComplete, AutoCompleteCompleteEvent } from 'primeng/autocomplete';
+import { Listbox, ListboxFilterEvent } from 'primeng/listbox';
 import { Tag } from 'primeng/tag';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
@@ -56,8 +56,9 @@ type TicketLookup = 'idle' | 'loading' | 'found' | 'missing';
 /**
  * Links a ticket to a Bitbucket pull request, branch or commit. Opened from a package (ticket
  * typed, package fixed) or from a ticket (ticket fixed, package optional). The workspace is picked
- * first, then the repository and the kind; references are searched per repository and those that
- * mention the ticket number are offered as suggestions.
+ * first, then the repository and the kind. The latest references of that kind are listed at once
+ * (`p-listbox`); its filter also searches Bitbucket, and those that mention the ticket number are
+ * offered as suggestions.
  */
 @Component({
   selector: 'app-code-link-form',
@@ -71,7 +72,7 @@ type TicketLookup = 'idle' | 'loading' | 'found' | 'missing';
     InputNumber,
     Select,
     SelectButton,
-    AutoComplete,
+    Listbox,
     Tag,
     NgIcon,
     TranslatePipe,
@@ -126,15 +127,23 @@ export class CodeLinkFormComponent {
     source: this.request,
     computation: () => null,
   });
-  protected readonly results = signal<CodeRef[]>([]);
+  /** Text typed in the list filter, sent to Bitbucket after a short pause. */
+  protected readonly query = linkedSignal<CodeLinkFormRequest | null, string>({
+    source: this.request,
+    computation: () => '',
+  });
   protected readonly isSaving = signal(false);
+  private queryTimer: ReturnType<typeof setTimeout> | undefined;
 
   protected readonly kindOptions = computed(() => {
     this.languageService.currentLang();
     return CODE_REF_KINDS.map((item) => ({ ...item, text: this.languageService.t(item.label) }));
   });
 
-  protected readonly searchPlaceholder = computed(() => `work.code.searchPlaceholder.${this.kind()}`);
+  protected readonly searchPlaceholder = computed(() => {
+    this.languageService.currentLang();
+    return this.languageService.t(`work.code.searchPlaceholder.${this.kind()}`);
+  });
 
   protected readonly workspaces = resource({
     params: () => (this.request() ? true : undefined),
@@ -157,6 +166,25 @@ export class CodeLinkFormComponent {
   protected readonly repositoryOptions = computed(() =>
     (this.repositories.hasValue() ? this.repositories.value() : []).map((repo) => ({ label: repo.name, value: repo.slug }))
   );
+
+  /** Latest references of the chosen kind in the repository, narrowed by the filter text. */
+  protected readonly refs = resource({
+    params: () => {
+      const workspace = this.workspace();
+      const repoSlug = this.repoSlug();
+      return this.request() && workspace && repoSlug && this.repositories.hasValue()
+        ? { workspace, repoSlug, kind: this.kind(), query: this.query() }
+        : undefined;
+    },
+    loader: ({ params }) => this.bitbucketApi.searchRefs(params.workspace, params.repoSlug, params.kind, params.query),
+  });
+
+  /** The list keeps the selected reference even when a new search no longer returns it. */
+  protected readonly refOptions = computed(() => {
+    const found = this.refs.hasValue() ? this.refs.value() : [];
+    const selected = this.selected();
+    return selected && !found.some((ref) => ref.refId === selected.refId) ? [selected, ...found] : found;
+  });
 
   /** References of the chosen kind that mention the ticket number and are not linked yet. */
   protected readonly suggestions = resource({
@@ -222,6 +250,10 @@ export class CodeLinkFormComponent {
       const error = this.repositories.error();
       if (error) this.api.notifyError('repositories', error);
     });
+    effect(() => {
+      const error = this.refs.error();
+      if (error) this.api.notifyError('search', error);
+    });
     // Suggestions are a convenience: a failure is only logged.
     effect(() => {
       const error = this.suggestions.error();
@@ -230,8 +262,15 @@ export class CodeLinkFormComponent {
   }
 
   protected close(): void {
-    this.results.set([]);
+    clearTimeout(this.queryTimer);
     this.closed.emit();
+  }
+
+  /** The list filter narrows the loaded items at once and asks Bitbucket after a short pause. */
+  protected onFilter(event: ListboxFilterEvent): void {
+    clearTimeout(this.queryTimer);
+    const text = (event.filter ?? '').trim();
+    this.queryTimer = setTimeout(() => this.query.set(text), 400);
   }
 
   protected onTicketChange(value: number | null): void {
@@ -273,20 +312,6 @@ export class CodeLinkFormComponent {
     this.resetSelection();
   }
 
-  protected async search(event: AutoCompleteCompleteEvent): Promise<void> {
-    const workspace = this.workspace();
-    const repoSlug = this.repoSlug();
-    if (!workspace || !repoSlug) return;
-    const kind = this.kind();
-    try {
-      const found = await this.bitbucketApi.searchRefs(workspace, repoSlug, kind, event.query ?? '');
-      if (kind === this.kind()) this.results.set(found);
-    } catch (error) {
-      this.results.set([]);
-      this.api.notifyError('search', error);
-    }
-  }
-
   protected async save(): Promise<void> {
     const ticketId = this.ticketId();
     const workspace = this.workspace();
@@ -315,7 +340,8 @@ export class CodeLinkFormComponent {
 
   private resetSelection(): void {
     this.selected.set(null);
-    this.results.set([]);
+    clearTimeout(this.queryTimer);
+    this.query.set('');
     const workspace = this.workspace();
     if (workspace) storeLastChoice({ workspace, repoSlug: this.repoSlug(), kind: this.kind() });
   }
