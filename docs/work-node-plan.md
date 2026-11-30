@@ -57,7 +57,7 @@ Done:
   - `pages/work` — full-bleed layout: the package tree in its own collapsible `p-sidebar`, built only from sidebar parts (search with a filter button + popover showing the applied tag count, "Paquetes" group, "show archived") and the selected package filling the rest (toolbar with sidebar trigger + path breadcrumb). See `docs/modules/work.md`.
   - `components/work-node-tree` — nested `p-sidebar-menu` items with native drag and drop (before, after or inside a row, or to the root) and "+" per row to add a sub-package.
   - `components/work-tag-filter` — filter button with `p-overlaybadge` (applied count) opening a `p-popover` with tag checkboxes per category.
-  - `components/work-node-detail` — `p-tabs` (Subpaquetes: the whole sub-tree as a `p-treetable` with expansion shared with the sidebar tree; Repositorios; Información: description and own/inherited tags) with the actions beside the tabs (new sub-package, edit, archive, delete with confirmation). The package name and colored icon are shown in the page breadcrumb.
+  - `components/work-node-detail` — `p-tabs` (Información, the default: description and own/inherited tags; Subpaquetes: the whole sub-tree as a `p-treetable` with expansion shared with the sidebar tree; Repositorios) with the actions beside the tabs (new sub-package, edit, archive, delete with confirmation). The package name and colored icon are shown in the page breadcrumb.
   - `components/tag-chip`, `components/tag-category-editor`.
   - `modals/work-node-form` (Signal Forms: name, description, icon, color, tags), `modals/tag-manager`.
   - `services/work-node-api.service.ts` (Tauri only), `services/work-node.state.ts` (signals: tree, selection, expansion, filters).

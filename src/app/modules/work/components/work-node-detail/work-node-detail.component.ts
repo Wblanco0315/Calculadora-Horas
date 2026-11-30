@@ -33,8 +33,8 @@ interface SubpackageRow {
 const DELETE_MESSAGE_KEYS = ['work.confirm.delete', 'work.confirm.deleteWithChild', 'work.confirm.deleteWithChildren'];
 
 /**
- * Detail of the selected work package as tabs: its sub-tree, the linked repositories (PRs,
- * branches, commits) and its information (description, tags), with the package actions beside
+ * Detail of the selected work package as tabs: its information (description, tags, the default
+ * tab), its sub-tree and the linked repositories (PRs, branches, commits), with the package actions beside
  * the tabs. The package name and icon live in the page breadcrumb.
  */
 @Component({

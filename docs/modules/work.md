@@ -12,7 +12,7 @@ modules/work/
 ├── components/
 │   ├── work-node-tree/             # Package tree as nested p-sidebar-menu items: selection, expansion, "+" per row, drag and drop
 │   ├── work-tag-filter/            # Filter button (p-overlaybadge with the applied count) + p-popover with tag checkboxes
-│   ├── work-node-detail/           # Selected package as p-tabs (Subpaquetes, Repositorios, Información) with the package actions beside the tabs
+│   ├── work-node-detail/           # Selected package as p-tabs (Información, Subpaquetes, Repositorios) with the package actions beside the tabs
 │   ├── code-link-section/          # "Repositorios" section: PRs, branches and commits of a package (sub-tree switch, table) or a ticket (list); refresh, link, unlink
 │   ├── tag-chip/                   # `Category: value` chip, dashed when inherited
 │   └── tag-category-editor/        # One category and its values inside the tag manager
@@ -42,9 +42,9 @@ The dashboard renders `/dashboard/work` full-bleed (`DashboardPage.isFullBleed`:
 - **Right, `p-sidebar-main`**:
   - toolbar with the `pSidebarTrigger` (shows or hides the tree) and a `p-breadcrumb` with the selected package's path: every package shows its colored icon, ancestors are clickable, and the current package also shows "Archivado" when archived;
   - below it, the package detail as `p-tabs`, which uses all the remaining width and scrolls on its own:
+    - **Información** (first, the default): description and tags (own and inherited);
     - **Subpaquetes**: the whole sub-tree in a `p-treetable` (name, own tags, descendant count; expansion shared with the sidebar tree);
-    - **Repositorios**: `code-link-section` (see below), created only while the tab is active;
-    - **Información**: description and tags (own and inherited).
+    - **Repositorios**: `code-link-section` (see below), created only while the tab is active.
   - The actions (Nuevo subpaquete, Editar, Archivar/Restaurar, Eliminar) sit at the right of the tab bar.
   - The selected tab is kept in `WorkNodeState.detailTab`, so it stays when another package is selected.
 

@@ -23,7 +23,7 @@ function normalize(text: string): string {
 }
 
 /** Views of the package detail. */
-export type WorkNodeDetailTab = 'subpackages' | 'repositories' | 'info';
+export type WorkNodeDetailTab = 'info' | 'subpackages' | 'repositories';
 
 export interface TagFilterGroup {
   label: string;
@@ -46,7 +46,7 @@ export class WorkNodeState {
   /** Whether the package tree sidebar is expanded; kept here so it survives navigation. */
   readonly treeOpen = signal(true);
   /** Tab shown in the package detail; kept when another package is selected. */
-  readonly detailTab = signal<WorkNodeDetailTab>('subpackages');
+  readonly detailTab = signal<WorkNodeDetailTab>('info');
   readonly filterTagIds = signal<string[]>([]);
   /** Text typed in the sidebar search; matches package names. */
   readonly textQuery = signal('');
