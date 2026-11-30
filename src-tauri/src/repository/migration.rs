@@ -158,8 +158,23 @@ fn init_bitbucket_tables(conn: &Connection) -> Result<()> {
             UNIQUE (ticket_id, workspace, repo_slug, kind, ref_id)
         );
         CREATE INDEX IF NOT EXISTS idx_code_link_ticket ON code_link(ticket_id);
-        CREATE INDEX IF NOT EXISTS idx_code_link_node ON code_link(work_node_id);",
+        CREATE INDEX IF NOT EXISTS idx_code_link_node ON code_link(work_node_id);
+
+        CREATE TABLE IF NOT EXISTS code_link_type (
+            id TEXT PRIMARY KEY,
+            name TEXT NOT NULL UNIQUE COLLATE NOCASE,
+            color TEXT,
+            sort_order INTEGER NOT NULL DEFAULT 0,
+            created_at TEXT NOT NULL
+        );",
     )?;
+    // Additive columns (ignored when they already exist): the user-defined link type and the
+    // OpenProject project of the ticket.
+    let _ = conn.execute(
+        "ALTER TABLE code_link ADD COLUMN link_type_id TEXT REFERENCES code_link_type(id) ON DELETE SET NULL",
+        [],
+    );
+    let _ = conn.execute("ALTER TABLE code_link ADD COLUMN ticket_project TEXT", []);
     migrate_pr_links(conn)
 }
 

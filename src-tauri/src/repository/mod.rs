@@ -3,6 +3,7 @@
 pub(crate) mod activity;
 pub(crate) mod bitbucket_config;
 pub(crate) mod code_link;
+pub(crate) mod code_link_type;
 pub(crate) mod config;
 pub(crate) mod connection;
 pub(crate) mod favorite_ticket;

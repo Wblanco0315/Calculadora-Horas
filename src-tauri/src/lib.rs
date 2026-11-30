@@ -121,6 +121,11 @@ pub fn run() {
             code_link::get_ticket_code_links,
             code_link::get_work_node_code_links,
             code_link::link_code_ref,
+            code_link::update_code_link,
+            code_link::set_code_link_ticket_info,
+            code_link::get_code_link_types,
+            code_link::save_code_link_type,
+            code_link::delete_code_link_type,
             code_link::unlink_code_ref,
             code_link::refresh_code_links,
             app_command::exit_app

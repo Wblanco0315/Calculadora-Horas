@@ -9,9 +9,10 @@ use tauri::AppHandle;
 
 use crate::bitbucket::client::{error as bitbucket_error, BitbucketClient};
 use crate::model::bitbucket::{kind, CodeRef};
-use crate::model::code_link::{CodeLink, CodeLinkInput};
+use crate::model::code_link::{CodeLink, CodeLinkInput, CodeLinkUpdate};
 use crate::repository::connection::open_connection;
-use crate::repository::{code_link, work_node};
+use crate::repository::code_link::LinkMeta;
+use crate::repository::{code_link, code_link_type, work_node};
 use crate::service::bitbucket::require_config;
 use crate::service::code_ref;
 use crate::service::work_node::error as work_error;
@@ -51,11 +52,9 @@ pub(crate) fn work_node_links(app: &AppHandle, work_node_id: &str, include_desce
 pub(crate) async fn link(app: &AppHandle, input: CodeLinkInput) -> Result<CodeLink, String> {
     code_ref::validate_kind(&input.kind)?;
     let config = require_config(app)?;
-    if let Some(node_id) = input.work_node_id.as_deref() {
+    {
         let conn = open_connection(app).map_err(|e| e.to_string())?;
-        if !work_node::exists(&conn, node_id).map_err(|e| e.to_string())? {
-            return Err(work_error::NOT_FOUND.to_string());
-        }
+        validate_references(&conn, input.work_node_id.as_deref(), input.link_type_id.as_deref())?;
     }
 
     let client = BitbucketClient::new(&config)?;
@@ -63,21 +62,61 @@ pub(crate) async fn link(app: &AppHandle, input: CodeLinkInput) -> Result<CodeLi
     let reference = code_ref::fetch(&client, workspace, &input.repo_slug, &input.kind, &input.ref_id).await?;
 
     let conn = open_connection(app).map_err(|e| e.to_string())?;
-    let subject = input.ticket_subject.as_deref().map(str::trim).filter(|s| !s.is_empty());
-    let id = code_link::upsert(
-        &conn,
-        input.ticket_id,
-        subject,
-        workspace,
-        input.work_node_id.as_deref(),
-        &reference,
-        now_millis(),
-    )
-    .map_err(|e| e.to_string())?;
+    let meta = LinkMeta {
+        ticket_subject: non_empty(input.ticket_subject.as_deref()),
+        ticket_project: non_empty(input.ticket_project.as_deref()),
+        work_node_id: input.work_node_id.as_deref(),
+        link_type_id: input.link_type_id.as_deref(),
+    };
+    let id = code_link::upsert(&conn, input.ticket_id, workspace, &meta, &reference, now_millis())
+        .map_err(|e| e.to_string())?;
     code_link::find_by_ids(&conn, &[id])
         .map_err(|e| e.to_string())?
         .pop()
         .ok_or_else(|| work_error::NOT_FOUND.to_string())
+}
+
+/// Changes the type and package of a link; the reference itself cannot change.
+pub(crate) fn update(app: &AppHandle, update: CodeLinkUpdate) -> Result<CodeLink, String> {
+    let conn = open_connection(app).map_err(|e| e.to_string())?;
+    validate_references(&conn, update.work_node_id.as_deref(), update.link_type_id.as_deref())?;
+    let changed = code_link::update_link(&conn, update.id, update.link_type_id.as_deref(), update.work_node_id.as_deref())
+        .map_err(|e| e.to_string())?;
+    if changed == 0 {
+        return Err(work_error::NOT_FOUND.to_string());
+    }
+    code_link::find_by_ids(&conn, &[update.id])
+        .map_err(|e| e.to_string())?
+        .pop()
+        .ok_or_else(|| work_error::NOT_FOUND.to_string())
+}
+
+/// Stores the ticket subject and OpenProject project on every link of the ticket (used to fill
+/// links created before the project was cached).
+pub(crate) fn set_ticket_info(app: &AppHandle, ticket_id: i64, subject: Option<String>, project: Option<String>) -> Result<(), String> {
+    let conn = open_connection(app).map_err(|e| e.to_string())?;
+    code_link::set_ticket_info(&conn, ticket_id, non_empty(subject.as_deref()), non_empty(project.as_deref()))
+        .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+fn non_empty(value: Option<&str>) -> Option<&str> {
+    value.map(str::trim).filter(|s| !s.is_empty())
+}
+
+/// The package and link type, when given, must exist.
+fn validate_references(conn: &Connection, work_node_id: Option<&str>, link_type_id: Option<&str>) -> Result<(), String> {
+    if let Some(node_id) = work_node_id {
+        if !work_node::exists(conn, node_id).map_err(|e| e.to_string())? {
+            return Err(work_error::NOT_FOUND.to_string());
+        }
+    }
+    if let Some(type_id) = link_type_id {
+        if !code_link_type::exists(conn, type_id).map_err(|e| e.to_string())? {
+            return Err(work_error::NOT_FOUND.to_string());
+        }
+    }
+    Ok(())
 }
 
 pub(crate) fn unlink(app: &AppHandle, id: i64) -> Result<(), String> {
@@ -181,6 +220,18 @@ mod tests {
         conn
     }
 
+    fn upsert_test(
+        conn: &Connection,
+        ticket_id: i64,
+        subject: Option<&str>,
+        node: Option<&str>,
+        code_ref: &CodeRef,
+        synced_at: i64,
+    ) -> rusqlite::Result<i64> {
+        let meta = LinkMeta { ticket_subject: subject, work_node_id: node, ..LinkMeta::default() };
+        code_link::upsert(conn, ticket_id, "ws", &meta, code_ref, synced_at)
+    }
+
     fn reference(ref_kind: &str, ref_id: &str, state: &str) -> CodeRef {
         CodeRef {
             kind: ref_kind.into(),
@@ -198,10 +249,10 @@ mod tests {
     #[test]
     fn lists_links_by_ticket_and_subtree_with_prs_first() {
         let conn = setup();
-        code_link::upsert(&conn, 100, Some("Login"), "ws", Some("child"), &reference("commit", "abc1234", ""), 1).unwrap();
-        code_link::upsert(&conn, 100, None, "ws", Some("grandchild"), &reference("pr", "1", "OPEN"), 1).unwrap();
-        code_link::upsert(&conn, 100, None, "ws", None, &reference("branch", "feature/100-x", ""), 1).unwrap();
-        code_link::upsert(&conn, 200, None, "ws", Some("other"), &reference("pr", "3", "OPEN"), 1).unwrap();
+        upsert_test(&conn, 100, Some("Login"), Some("child"), &reference("commit", "abc1234", ""), 1).unwrap();
+        upsert_test(&conn, 100, None, Some("grandchild"), &reference("pr", "1", "OPEN"), 1).unwrap();
+        upsert_test(&conn, 100, None, None, &reference("branch", "feature/100-x", ""), 1).unwrap();
+        upsert_test(&conn, 200, None, Some("other"), &reference("pr", "3", "OPEN"), 1).unwrap();
 
         let kinds: Vec<String> = code_link::find_by_ticket(&conn, 100).unwrap().into_iter().map(|l| l.kind).collect();
         assert_eq!(kinds, vec!["pr", "branch", "commit"]);
@@ -215,9 +266,9 @@ mod tests {
         let conn = setup();
         let mut newer = reference("pr", "2", "OPEN");
         newer.date = "2026-12-01".into();
-        code_link::upsert(&conn, 300, None, "ws", None, &reference("pr", "1", "OPEN"), 1).unwrap();
-        code_link::upsert(&conn, 100, None, "ws", None, &newer, 1).unwrap();
-        code_link::upsert(&conn, 200, None, "ws", None, &reference("pr", "1", "OPEN"), 1).unwrap();
+        upsert_test(&conn, 300, None, None, &reference("pr", "1", "OPEN"), 1).unwrap();
+        upsert_test(&conn, 100, None, None, &newer, 1).unwrap();
+        upsert_test(&conn, 200, None, None, &reference("pr", "1", "OPEN"), 1).unwrap();
         let rows: Vec<(String, i64)> =
             code_link::find_all(&conn).unwrap().into_iter().map(|l| (l.ref_id, l.ticket_id)).collect();
         assert_eq!(rows, vec![("2".into(), 100), ("1".into(), 200), ("1".into(), 300)]);
@@ -226,8 +277,8 @@ mod tests {
     #[test]
     fn the_same_ref_id_can_be_linked_as_different_kinds() {
         let conn = setup();
-        let pr = code_link::upsert(&conn, 100, None, "ws", None, &reference("pr", "42", "OPEN"), 1).unwrap();
-        let commit = code_link::upsert(&conn, 100, None, "ws", None, &reference("commit", "42", ""), 1).unwrap();
+        let pr = upsert_test(&conn, 100, None, None, &reference("pr", "42", "OPEN"), 1).unwrap();
+        let commit = upsert_test(&conn, 100, None, None, &reference("commit", "42", ""), 1).unwrap();
         assert_ne!(pr, commit);
         assert_eq!(code_link::linked_refs(&conn, 100, "ws", "api", "pr").unwrap(), vec!["42".to_string()]);
     }
@@ -235,8 +286,8 @@ mod tests {
     #[test]
     fn relinking_updates_the_cache_and_keeps_subject_and_package() {
         let conn = setup();
-        let first = code_link::upsert(&conn, 100, Some("Login"), "ws", Some("child"), &reference("pr", "1", "OPEN"), 1).unwrap();
-        let second = code_link::upsert(&conn, 100, None, "ws", None, &reference("pr", "1", "MERGED"), 2).unwrap();
+        let first = upsert_test(&conn, 100, Some("Login"), Some("child"), &reference("pr", "1", "OPEN"), 1).unwrap();
+        let second = upsert_test(&conn, 100, None, None, &reference("pr", "1", "MERGED"), 2).unwrap();
         assert_eq!(first, second);
         let link = code_link::find_by_ids(&conn, &[first]).unwrap().pop().unwrap();
         assert_eq!(link.state, "MERGED");
@@ -247,13 +298,38 @@ mod tests {
     #[test]
     fn marks_deleted_branches_and_keeps_links_of_deleted_packages() {
         let conn = setup();
-        let id = code_link::upsert(&conn, 100, None, "ws", Some("grandchild"), &reference("branch", "feature/x", ""), 1).unwrap();
+        let id = upsert_test(&conn, 100, None, Some("grandchild"), &reference("branch", "feature/x", ""), 1).unwrap();
         code_link::set_state(&conn, "ws", "api", "branch", "feature/x", DELETED_STATE, 5).unwrap();
         conn.execute("DELETE FROM work_node WHERE id = 'root'", []).unwrap();
         let link = code_link::find_by_ids(&conn, &[id]).unwrap().pop().unwrap();
         assert_eq!(link.state, DELETED_STATE);
         assert_eq!(link.synced_at, 5);
         assert_eq!(link.work_node_id, None);
+    }
+
+    #[test]
+    fn edits_type_and_package_and_fills_ticket_info() {
+        let conn = setup();
+        conn.execute(
+            "INSERT INTO code_link_type (id, name, sort_order, created_at) VALUES ('hotfix', 'Hotfix', 0, '0')",
+            [],
+        )
+        .unwrap();
+        let id = upsert_test(&conn, 100, None, Some("child"), &reference("pr", "1", "OPEN"), 1).unwrap();
+        upsert_test(&conn, 100, None, None, &reference("branch", "feature/x", ""), 1).unwrap();
+
+        assert_eq!(code_link::update_link(&conn, id, Some("hotfix"), None).unwrap(), 1);
+        code_link::set_ticket_info(&conn, 100, Some("Login"), Some("Banco X")).unwrap();
+        let links = code_link::find_by_ticket(&conn, 100).unwrap();
+        let pr = links.iter().find(|l| l.id == id).unwrap();
+        assert_eq!(pr.link_type_id.as_deref(), Some("hotfix"));
+        assert_eq!(pr.work_node_id, None);
+        assert!(links.iter().all(|l| l.ticket_project.as_deref() == Some("Banco X")));
+
+        // Deleting the type leaves the link without type.
+        conn.execute("DELETE FROM code_link_type WHERE id = 'hotfix'", []).unwrap();
+        let pr = code_link::find_by_ids(&conn, &[id]).unwrap().pop().unwrap();
+        assert_eq!(pr.link_type_id, None);
     }
 
     #[test]
