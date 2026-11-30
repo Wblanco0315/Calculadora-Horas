@@ -22,6 +22,7 @@ export interface PrLink {
 export interface PrLinkInput {
   ticketId: number;
   ticketSubject: string | null;
+  workspace: string;
   repoSlug: string;
   prId: number;
   workNodeId: string | null;

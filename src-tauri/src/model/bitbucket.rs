@@ -2,18 +2,18 @@
 
 use serde::{Deserialize, Serialize};
 
-/// Bitbucket Cloud credentials: Atlassian account email + API token, and the workspace to use.
+/// Bitbucket Cloud credentials: Atlassian account email + API token. They are not tied to a
+/// workspace: every feature picks one of the workspaces the account can access.
 #[derive(Debug, Serialize, Deserialize, Clone, Default)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct BitbucketConfig {
     pub email: String,
     pub token: String,
-    pub workspace: String,
 }
 
 impl BitbucketConfig {
     pub(crate) fn is_complete(&self) -> bool {
-        !self.email.trim().is_empty() && !self.token.trim().is_empty() && !self.workspace.trim().is_empty()
+        !self.email.trim().is_empty() && !self.token.trim().is_empty()
     }
 }
 
@@ -21,7 +21,14 @@ impl BitbucketConfig {
 #[serde(rename_all = "camelCase")]
 pub(crate) struct BitbucketConnectionTest {
     pub display_name: String,
-    pub workspace_name: String,
+    pub workspace_count: usize,
+}
+
+#[derive(Debug, Serialize, Clone, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct BitbucketWorkspace {
+    pub slug: String,
+    pub name: String,
 }
 
 #[derive(Debug, Serialize, Clone)]

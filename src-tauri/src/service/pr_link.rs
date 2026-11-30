@@ -47,7 +47,8 @@ pub(crate) async fn link(app: &AppHandle, input: PrLinkInput) -> Result<PrLink, 
     }
 
     let client = BitbucketClient::new(&config)?;
-    let pr = bitbucket::fetch_pull_request(&client, &config.workspace, &input.repo_slug, input.pr_id).await?;
+    let workspace = input.workspace.trim();
+    let pr = bitbucket::fetch_pull_request(&client, workspace, &input.repo_slug, input.pr_id).await?;
 
     let conn = open_connection(app).map_err(|e| e.to_string())?;
     let subject = input.ticket_subject.as_deref().map(str::trim).filter(|s| !s.is_empty());
@@ -55,7 +56,7 @@ pub(crate) async fn link(app: &AppHandle, input: PrLinkInput) -> Result<PrLink, 
         &conn,
         input.ticket_id,
         subject,
-        config.workspace.trim(),
+        workspace,
         input.work_node_id.as_deref(),
         &pr,
         now_millis(),

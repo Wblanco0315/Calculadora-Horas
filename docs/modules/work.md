@@ -55,7 +55,8 @@ Tickets are linked to Bitbucket Cloud pull requests. Bitbucket is set up in Sett
 - **Ticket detail**: the same section in `list` layout, as the "Pull requests" tab (see `docs/modules/board.md`).
 - **Linking** (`pr-link-form`):
   - From a package, the ticket number is typed and validated with `WorkPackageApiService.getTicketInfo`, and the subject is cached with the link. From a ticket, the ticket is fixed and a package can optionally be chosen.
-  - The repository list comes from the workspace; the last one used is remembered in `localStorage`.
+  - The workspace is chosen first (`get_bitbucket_workspaces`: every workspace the account can access; a single one is preselected), then a repository of that workspace. The last workspace and repository used are remembered in `localStorage` (`pocketproject_last_pr_repo`).
+  - Each link stores its own workspace, so the lists show the repository as `workspace/repo`.
   - The PR is searched with `p-autocomplete` (title, branch or number).
   - PRs whose title or branch contain the ticket number are offered under "Sugeridos".
 - **Freshness**: cached links show at once. Links last synced more than 5 minutes ago (`PR_LINK_STALE_MS`) are refreshed in the background once per view, and the refresh button re-reads them all.

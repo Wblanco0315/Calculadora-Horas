@@ -31,6 +31,7 @@ pub(crate) struct PrLink {
 pub(crate) struct PrLinkInput {
     pub ticket_id: i64,
     pub ticket_subject: Option<String>,
+    pub workspace: String,
     pub repo_slug: String,
     pub pr_id: i64,
     pub work_node_id: Option<String>,

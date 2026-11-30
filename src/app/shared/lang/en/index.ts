@@ -140,11 +140,9 @@ export const en = {
     bitbucket: {
       title: 'Bitbucket Cloud connection',
       email: 'Atlassian account email',
-      workspace: 'Workspace',
-      workspacePlaceholder: 'workspace-slug',
       token: 'API token',
       createToken: 'Create API token',
-      connected: 'Connected as {name} · {workspace}',
+      connected: 'Connected as {name} · {count} workspaces',
     },
     openproject: {
       title: 'OpenProject Connection',
@@ -705,6 +703,8 @@ export const en = {
       ticketNotFound: 'Ticket not found in OpenProject',
       package: 'Package',
       noPackage: 'No package',
+      workspace: 'Workspace',
+      workspacePlaceholder: 'Select a workspace',
       repository: 'Repository',
       repositoryPlaceholder: 'Select a repository',
       pullRequest: 'Pull request',

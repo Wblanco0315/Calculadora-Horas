@@ -2,7 +2,7 @@
 
 use serde_json::Value;
 
-use crate::model::bitbucket::{BitbucketRepository, PullRequest};
+use crate::model::bitbucket::{BitbucketRepository, BitbucketWorkspace, PullRequest};
 
 fn text(value: &Value, pointer: &str) -> String {
     value.pointer(pointer).and_then(Value::as_str).unwrap_or_default().to_string()
@@ -16,6 +16,19 @@ pub(crate) fn repository(value: &Value) -> Option<BitbucketRepository> {
     Some(BitbucketRepository {
         name: Some(text(value, "/name")).filter(|n| !n.is_empty()).unwrap_or_else(|| slug.clone()),
         full_name: text(value, "/full_name"),
+        slug,
+    })
+}
+
+/// A workspace from `/user/permissions/workspaces` (nested under `workspace`) or `/workspaces`.
+pub(crate) fn workspace(value: &Value) -> Option<BitbucketWorkspace> {
+    let value = value.get("workspace").unwrap_or(value);
+    let slug = text(value, "/slug");
+    if slug.is_empty() {
+        return None;
+    }
+    Some(BitbucketWorkspace {
+        name: Some(text(value, "/name")).filter(|n| !n.is_empty()).unwrap_or_else(|| slug.clone()),
         slug,
     })
 }
@@ -91,6 +104,15 @@ mod tests {
         let repo = repository(&json!({ "slug": "api", "full_name": "ws/api" })).unwrap();
         assert_eq!(repo.name, "api");
         assert!(repository(&json!({})).is_none());
+    }
+
+    #[test]
+    fn parses_workspaces_from_both_endpoints() {
+        let nested = json!({ "permission": "member", "workspace": { "slug": "acme", "name": "Acme" } });
+        let flat = json!({ "slug": "solo" });
+        assert_eq!(workspace(&nested).unwrap(), BitbucketWorkspace { slug: "acme".into(), name: "Acme".into() });
+        assert_eq!(workspace(&flat).unwrap().name, "solo");
+        assert!(workspace(&json!({ "workspace": {} })).is_none());
     }
 
     #[test]

@@ -85,7 +85,7 @@ export class PrLinkSectionComponent {
     params: () => (this.isAvailable ? true : undefined),
     loader: async () => {
       const config = await this.bitbucketApi.getConfig();
-      return !!config && !!config.email.trim() && !!config.token.trim() && !!config.workspace.trim();
+      return !!config && !!config.email.trim() && !!config.token.trim();
     },
   });
 

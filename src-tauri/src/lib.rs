@@ -98,6 +98,7 @@ pub fn run() {
             bitbucket_command::get_bitbucket_config,
             bitbucket_command::save_bitbucket_config,
             bitbucket_command::test_bitbucket_connection,
+            bitbucket_command::get_bitbucket_workspaces,
             bitbucket_command::get_bitbucket_repositories,
             bitbucket_command::search_pull_requests,
             bitbucket_command::get_pr_link_suggestions,

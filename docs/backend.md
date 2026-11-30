@@ -46,7 +46,7 @@ src-tauri/src/
 │   └── work_package.rs     Work package form, search, revisions, updates, comments
 ├── service/                Business logic per domain
 │   ├── attachment.rs
-│   ├── bitbucket.rs        Bitbucket config (own table), connection test, repositories, PR search (q filter) and ticket-number suggestions
+│   ├── bitbucket.rs        Bitbucket account credentials (own table, no workspace), connection test, account workspaces (/user/permissions/workspaces, fallback /workspaces), repositories, PR search (q filter) and ticket-number suggestions per workspace
 │   ├── board.rs            Board discovery and column/query loading
 │   ├── board_move.rs       Column move + query order delta (build_query_order_delta)
 │   ├── connection.rs

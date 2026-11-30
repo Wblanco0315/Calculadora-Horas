@@ -98,11 +98,10 @@ export class SetupService {
   readonly bitbucketAvailable = this.bitbucketApi.isAvailable;
   readonly bitbucketEmail = signal<string>('');
   readonly bitbucketToken = signal<string>('');
-  readonly bitbucketWorkspace = signal<string>('');
   readonly isTestingBitbucket = signal<boolean>(false);
   readonly bitbucketTest = signal<BitbucketTestResult | null>(null);
   readonly canTestBitbucket = computed(
-    () => !!this.bitbucketEmail().trim() && !!this.bitbucketToken().trim() && !!this.bitbucketWorkspace().trim()
+    () => !!this.bitbucketEmail().trim() && !!this.bitbucketToken().trim()
   );
 
   // General State
@@ -239,7 +238,6 @@ export class SetupService {
       const config = await this.bitbucketApi.getConfig();
       this.bitbucketEmail.set(config?.email ?? '');
       this.bitbucketToken.set(config?.token ?? '');
-      this.bitbucketWorkspace.set(config?.workspace ?? '');
     } catch (err) {
       console.error('Error loading the Bitbucket configuration:', err);
     }
@@ -266,7 +264,6 @@ export class SetupService {
     return {
       email: this.bitbucketEmail().trim(),
       token: this.bitbucketToken().trim(),
-      workspace: this.bitbucketWorkspace().trim(),
     };
   }
 

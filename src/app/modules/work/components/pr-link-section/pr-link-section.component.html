@@ -82,7 +82,7 @@
             <ng-icon name="tablerExternalLink" size="0.8rem" class="shrink-0" />
           </button>
         </td>
-        <td class="truncate font-mono text-xs text-slate-500 dark:text-zinc-400" [title]="link.repoSlug">{{ link.repoSlug }}</td>
+        <td class="truncate font-mono text-xs text-slate-500 dark:text-zinc-400" [title]="link.workspace + '/' + link.repoSlug">{{ link.workspace }}/{{ link.repoSlug }}</td>
         <td>
           <span class="flex min-w-0 items-center gap-1 font-mono text-xs text-slate-500 dark:text-zinc-400">
             <ng-icon name="tablerGitBranch" size="0.8rem" class="shrink-0" />
@@ -128,7 +128,7 @@
             <ng-icon name="tablerExternalLink" size="0.8rem" class="shrink-0" />
           </button>
           <div class="mt-1 flex min-w-0 items-center gap-1.5 font-mono text-[11px] text-slate-500 dark:text-zinc-400">
-            <span class="shrink-0">{{ link.repoSlug }}</span>
+            <span class="max-w-[45%] shrink-0 truncate" [title]="link.workspace + '/' + link.repoSlug">{{ link.workspace }}/{{ link.repoSlug }}</span>
             <ng-icon name="tablerGitBranch" size="0.75rem" class="shrink-0" />
             <span class="truncate" [title]="link.sourceBranch + ' → ' + link.destinationBranch">{{ link.sourceBranch }} → {{ link.destinationBranch }}</span>
           </div>

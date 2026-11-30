@@ -127,7 +127,7 @@ mod tests {
 
     #[test]
     fn refuses_incomplete_config() {
-        let config = BitbucketConfig { email: "a@b.c".into(), token: String::new(), workspace: "ws".into() };
+        let config = BitbucketConfig { email: "a@b.c".into(), token: String::new() };
         assert_eq!(BitbucketClient::new(&config).err().as_deref(), Some(error::NOT_CONFIGURED));
     }
 }

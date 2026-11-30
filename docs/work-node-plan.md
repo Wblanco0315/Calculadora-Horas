@@ -33,7 +33,7 @@ A work management module inside PocketProject where the user:
 | `tag_category` | Categories: `name` (unique, case-insensitive), `color`, `sort_order` | 1 ✅ |
 | `tag` | Values per category (`category_id`, `value`, unique per category) | 1 ✅ |
 | `work_node_tag` | Own tags of each node (inherited ones are computed on read) | 1 ✅ |
-| `bitbucket_config` | Single row: `email`, `token`, `workspace`. A separate table instead of `app_config` columns, because `save_app_config` overwrites the whole row and would clear them | 2 ✅ |
+| `bitbucket_config` | Single row: `email`, `token` (the legacy `workspace` column is written empty). A separate table instead of `app_config` columns, because `save_app_config` overwrites the whole row and would clear them | 2 ✅ |
 | `pr_link` | Ticket ↔ PR link: `id`, `ticket_id`, `workspace`, `repo_slug`, `pr_id`, `work_node_id` (nullable, `ON DELETE SET NULL`), cached `title`, `state`, `author`, `source_branch`, `destination_branch`, `url`, `pr_updated_at`, `synced_at`, `created_at`. Unique on (`ticket_id`, `workspace`, `repo_slug`, `pr_id`); `id` is an autoincrement integer | 2 ✅ |
 | `work_node_repository` | Default Bitbucket repos per package, inherited downwards (pre-selects the repo in the PR picker) | 3 |
 | Branch / commit cache | Branches and recent commits per ticket, with last sync date | 3 |
@@ -80,22 +80,23 @@ Pending before closing phases 1 and 2:
   - URL builders and `next`-link pagination;
   - error mapping to stable codes (`bitbucket_not_configured`, `bitbucket_unauthorized`, `bitbucket_not_found`, `bitbucket_rate_limited`, `bitbucket_network`).
 - Settings, a new "Bitbucket" section in `modules/setup` (settings panel):
-  - email, API token (`pInputPassword`) and workspace;
-  - "Test connection", which calls `GET /user` and then `GET /repositories/{workspace}?pagelen=1`.
+  - email and API token (`pInputPassword`). The login is account-wide: no workspace is configured, each feature picks one of the account's workspaces;
+  - "Test connection", which lists the account's workspaces (`GET /user/permissions/workspaces`, fallback `GET /workspaces`) and reads `GET /user` for the name when the token allows it.
   - The credentials are stored in their own `bitbucket_config` table and saved with the rest of the settings (footer "Guardar").
 
 **Backend (command → service → bitbucket / repository)**
 
 | Command | Purpose |
 |---|---|
-| `test_bitbucket_connection` | Validates credentials and workspace access |
+| `test_bitbucket_connection` | Validates the credentials; returns the account name and how many workspaces it can access |
+| `get_bitbucket_workspaces` | Workspaces the account can access |
 | `get_bitbucket_config` / `save_bitbucket_config` | Saved credentials |
-| `get_bitbucket_repositories` | Repos of the workspace (the frontend caches them for the session) |
-| `search_pull_requests(repo_slug, query, state)` | PRs of one repo; `query` matches the title or source branch (Bitbucket `q` filter) |
-| `get_pr_link_suggestions(ticket_id, repo_slug)` | PRs whose title or source branch contain the ticket number, not yet linked |
+| `get_bitbucket_repositories(workspace)` | Repos of one workspace (the frontend caches them per workspace for the session) |
+| `search_pull_requests(workspace, repo_slug, query)` | PRs of one repo; `query` matches the title or source branch (Bitbucket `q` filter) |
+| `get_pr_link_suggestions(ticket_id, workspace, repo_slug)` | PRs whose title or source branch contain the ticket number, not yet linked |
 | `get_ticket_pr_links(ticket_id)` | Links of one ticket |
 | `get_work_node_pr_links(work_node_id, include_descendants)` | Links of a package, optionally including its sub-tree |
-| `link_pull_request(ticket_id, repo_slug, pr_id, work_node_id?)` | Creates the link and caches the PR data |
+| `link_pull_request(ticket_id, workspace, repo_slug, pr_id, work_node_id?)` | Creates the link and caches the PR data |
 | `unlink_pull_request(id)` | Deletes the link |
 | `refresh_pr_links(ids)` | Re-reads the state of the given PRs (`GET /repositories/{ws}/{repo}/pullrequests/{id}`) |
 
@@ -106,7 +107,7 @@ The two `get_*_pr_links` commands return the cached data at once. The frontend t
 - `modules/work` owns the feature:
   - `services/pr-link-api.service.ts` and `interfaces/pr-link.interface.ts`;
   - `components/pr-link-section` (one component for both layouts: a table in the package, a list in the ticket): a `p-table` with the ticket (`#id` + subject), the PR (`#n` + title, opens in the browser), the repo, the branches (`source → destination`), the state as a `p-tag` (open / merged / declined) and an unlink action;
-  - `modals/pr-link-form`: a ticket field (fixed when opened from a ticket; validated with `WorkPackageApiService` when opened from a package), a repo `p-select` (workspace repos), a PR `p-autocomplete` (search), suggestions for the ticket number, and an optional package `p-select` when opened from a ticket.
+  - `modals/pr-link-form`: a ticket field (fixed when opened from a ticket; validated with `WorkPackageApiService` when opened from a package), a workspace `p-select` then a repo `p-select` (repos of that workspace), a PR `p-autocomplete` (search), suggestions for the ticket number, and an optional package `p-select` when opened from a ticket.
 - **Package detail**: a "Pull requests" section under the sub-tree table, using `pr-link-list` with an "only this package / whole sub-tree" switch and a "Vincular PR" button.
 - **Ticket detail** (`modules/board/pages/ticket-detail`): a "Pull requests" tab that imports `pr-link-list` and `pr-link-form` from `modules/work`, with the ticket fixed.
 - Without a Bitbucket connection, both sections show a button that opens Settings → Bitbucket.

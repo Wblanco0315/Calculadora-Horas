@@ -2,7 +2,9 @@
 
 use tauri::AppHandle;
 
-use crate::model::bitbucket::{BitbucketConfig, BitbucketConnectionTest, BitbucketRepository, PullRequest};
+use crate::model::bitbucket::{
+    BitbucketConfig, BitbucketConnectionTest, BitbucketRepository, BitbucketWorkspace, PullRequest,
+};
 use crate::service::bitbucket;
 
 #[tauri::command]
@@ -21,25 +23,36 @@ pub(crate) async fn test_bitbucket_connection(config: BitbucketConfig) -> Result
     bitbucket::test_connection(&config).await
 }
 
+/// Workspaces the saved account can access.
 #[tauri::command]
-pub(crate) async fn get_bitbucket_repositories(app: AppHandle) -> Result<Vec<BitbucketRepository>, String> {
-    bitbucket::repositories(&app).await
+pub(crate) async fn get_bitbucket_workspaces(app: AppHandle) -> Result<Vec<BitbucketWorkspace>, String> {
+    bitbucket::workspaces(&app).await
+}
+
+#[tauri::command]
+pub(crate) async fn get_bitbucket_repositories(
+    app: AppHandle,
+    workspace: String,
+) -> Result<Vec<BitbucketRepository>, String> {
+    bitbucket::repositories(&app, &workspace).await
 }
 
 #[tauri::command]
 pub(crate) async fn search_pull_requests(
     app: AppHandle,
+    workspace: String,
     repo_slug: String,
     query: String,
 ) -> Result<Vec<PullRequest>, String> {
-    bitbucket::search_pull_requests(&app, &repo_slug, &query).await
+    bitbucket::search_pull_requests(&app, &workspace, &repo_slug, &query).await
 }
 
 #[tauri::command]
 pub(crate) async fn get_pr_link_suggestions(
     app: AppHandle,
     ticket_id: i64,
+    workspace: String,
     repo_slug: String,
 ) -> Result<Vec<PullRequest>, String> {
-    bitbucket::suggestions(&app, ticket_id, &repo_slug).await
+    bitbucket::suggestions(&app, ticket_id, &workspace, &repo_slug).await
 }

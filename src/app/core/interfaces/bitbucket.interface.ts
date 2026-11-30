@@ -1,13 +1,20 @@
-/** Bitbucket Cloud credentials: Atlassian account email + API token, and the workspace slug. */
+/**
+ * Bitbucket Cloud credentials: Atlassian account email + API token. They are account-wide; each
+ * feature picks one of the workspaces the account can access.
+ */
 export interface BitbucketConfig {
   email: string;
   token: string;
-  workspace: string;
 }
 
 export interface BitbucketConnectionTest {
   displayName: string;
-  workspaceName: string;
+  workspaceCount: number;
+}
+
+export interface BitbucketWorkspace {
+  slug: string;
+  name: string;
 }
 
 export interface BitbucketRepository {

@@ -79,7 +79,28 @@
       </div>
     }
 
-    <!-- Repository -->
+    <!-- Workspace, then repository -->
+    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+    <div>
+      <label for="pr-link-workspace" class="mb-1 block text-xs font-semibold text-slate-700 dark:text-zinc-300">
+        {{ 'work.pr.workspace' | translate }}
+      </label>
+      <p-select
+        inputId="pr-link-workspace"
+        [options]="workspaceOptions()"
+        optionLabel="label"
+        optionValue="value"
+        [filter]="workspaceOptions().length > 6"
+        [loading]="workspaces.isLoading()"
+        [ngModel]="workspace()"
+        [ngModelOptions]="{ standalone: true }"
+        (ngModelChange)="onWorkspaceChange($event)"
+        [placeholder]="'work.pr.workspacePlaceholder' | translate"
+        appendTo="body"
+        class="w-full text-xs"
+      />
+    </div>
+
     <div>
       <label for="pr-link-repo" class="mb-1 block text-xs font-semibold text-slate-700 dark:text-zinc-300">
         {{ 'work.pr.repository' | translate }}
@@ -91,6 +112,7 @@
         optionValue="value"
         [filter]="true"
         [loading]="repositories.isLoading()"
+        [disabled]="!workspace()"
         [ngModel]="repoSlug()"
         [ngModelOptions]="{ standalone: true }"
         (ngModelChange)="onRepoChange($event)"
@@ -98,6 +120,7 @@
         appendTo="body"
         class="w-full text-xs"
       />
+    </div>
     </div>
 
     <!-- Pull request -->

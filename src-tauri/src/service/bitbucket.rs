@@ -1,14 +1,17 @@
-//! Bitbucket Cloud settings, connection test, repositories and pull request search.
+//! Bitbucket Cloud settings, connection test, workspaces, repositories and pull request search.
 //!
-//! SQLite is read first and the connection dropped before any HTTP call. Errors are the stable
-//! codes of `bitbucket::client::error`.
+//! Credentials are account-wide (email + API token); every call that needs a workspace receives
+//! it from the caller. SQLite is read first and the connection dropped before any HTTP call.
+//! Errors are the stable codes of `bitbucket::client::error`.
 
 use serde_json::Value;
 use tauri::AppHandle;
 
 use crate::bitbucket::client::{error, segment, BitbucketClient};
 use crate::bitbucket::parse;
-use crate::model::bitbucket::{BitbucketConfig, BitbucketConnectionTest, BitbucketRepository, PullRequest};
+use crate::model::bitbucket::{
+    BitbucketConfig, BitbucketConnectionTest, BitbucketRepository, BitbucketWorkspace, PullRequest,
+};
 use crate::repository::connection::open_connection;
 use crate::repository::{bitbucket_config, pr_link};
 
@@ -26,40 +29,41 @@ pub(crate) fn save_config(app: &AppHandle, config: &BitbucketConfig) -> Result<(
     bitbucket_config::save(&conn, config).map_err(|e| e.to_string())
 }
 
-/// Saved configuration, or `bitbucket_not_configured` when missing or incomplete.
+/// Saved credentials, or `bitbucket_not_configured` when missing or incomplete.
 pub(crate) fn require_config(app: &AppHandle) -> Result<BitbucketConfig, String> {
     get_config(app)?
         .filter(BitbucketConfig::is_complete)
         .ok_or_else(|| error::NOT_CONFIGURED.to_string())
 }
 
-/// Checks the given (possibly unsaved) credentials: workspace access is required; the user name
-/// is optional because API tokens without the account scope cannot read `/user`.
+/// Checks the given (possibly unsaved) credentials by listing the account's workspaces. The user
+/// name is optional because API tokens without the account scope cannot read `/user`.
 pub(crate) async fn test_connection(config: &BitbucketConfig) -> Result<BitbucketConnectionTest, String> {
     let client = BitbucketClient::new(config)?;
-    let workspace = segment(&config.workspace);
-    client.get(&format!("/repositories/{workspace}"), &[("pagelen", "1".to_string())]).await?;
-
+    let workspaces = list_workspaces(&client).await?;
     let display_name = match client.get("/user", &[]).await {
         Ok(user) => user.get("display_name").and_then(Value::as_str).map(str::to_string),
         Err(_) => None,
     };
-    let workspace_name = match client.get(&format!("/workspaces/{workspace}"), &[]).await {
-        Ok(ws) => ws.get("name").and_then(Value::as_str).map(str::to_string),
-        Err(_) => None,
-    };
     Ok(BitbucketConnectionTest {
         display_name: display_name.unwrap_or_else(|| config.email.trim().to_string()),
-        workspace_name: workspace_name.unwrap_or_else(|| config.workspace.trim().to_string()),
+        workspace_count: workspaces.len(),
     })
 }
 
-pub(crate) async fn repositories(app: &AppHandle) -> Result<Vec<BitbucketRepository>, String> {
+/// Workspaces the account can access, sorted by name.
+pub(crate) async fn workspaces(app: &AppHandle) -> Result<Vec<BitbucketWorkspace>, String> {
+    let config = require_config(app)?;
+    let client = BitbucketClient::new(&config)?;
+    list_workspaces(&client).await
+}
+
+pub(crate) async fn repositories(app: &AppHandle, workspace: &str) -> Result<Vec<BitbucketRepository>, String> {
     let config = require_config(app)?;
     let client = BitbucketClient::new(&config)?;
     let items = client
         .get_all(
-            &format!("/repositories/{}", segment(&config.workspace)),
+            &format!("/repositories/{}", segment(workspace)),
             &[
                 ("pagelen", "100".to_string()),
                 ("sort", "slug".to_string()),
@@ -74,24 +78,30 @@ pub(crate) async fn repositories(app: &AppHandle) -> Result<Vec<BitbucketReposit
 /// also matches the PR id.
 pub(crate) async fn search_pull_requests(
     app: &AppHandle,
+    workspace: &str,
     repo_slug: &str,
     query: &str,
 ) -> Result<Vec<PullRequest>, String> {
     let config = require_config(app)?;
     let client = BitbucketClient::new(&config)?;
-    search(&client, &config.workspace, repo_slug, query).await
+    search(&client, workspace, repo_slug, query).await
 }
 
-/// PRs of `repo_slug` that mention the ticket number in their title or source branch and are not
-/// linked to that ticket yet.
-pub(crate) async fn suggestions(app: &AppHandle, ticket_id: i64, repo_slug: &str) -> Result<Vec<PullRequest>, String> {
+/// PRs of the repository that mention the ticket number in their title or source branch and are
+/// not linked to that ticket yet.
+pub(crate) async fn suggestions(
+    app: &AppHandle,
+    ticket_id: i64,
+    workspace: &str,
+    repo_slug: &str,
+) -> Result<Vec<PullRequest>, String> {
     let config = require_config(app)?;
     let linked = {
         let conn = open_connection(app).map_err(|e| e.to_string())?;
-        pr_link::linked_pr_ids(&conn, ticket_id, config.workspace.trim(), repo_slug).map_err(|e| e.to_string())?
+        pr_link::linked_pr_ids(&conn, ticket_id, workspace.trim(), repo_slug).map_err(|e| e.to_string())?
     };
     let client = BitbucketClient::new(&config)?;
-    let found = search(&client, &config.workspace, repo_slug, &ticket_id.to_string()).await?;
+    let found = search(&client, workspace, repo_slug, &ticket_id.to_string()).await?;
     Ok(found
         .into_iter()
         .filter(|pr| !linked.contains(&pr.id))
@@ -109,6 +119,20 @@ pub(crate) async fn fetch_pull_request(
         .get(&format!("/repositories/{}/{}/pullrequests/{pr_id}", segment(workspace), segment(repo_slug)), &[])
         .await?;
     parse::pull_request(&value, repo_slug).ok_or_else(|| error::NOT_FOUND.to_string())
+}
+
+/// Uses `/user/permissions/workspaces`; falls back to the older `/workspaces` listing when the
+/// first one is not available, and reports the first error if both fail.
+async fn list_workspaces(client: &BitbucketClient) -> Result<Vec<BitbucketWorkspace>, String> {
+    let query = [("pagelen", "100".to_string())];
+    let items = match client.get_all("/user/permissions/workspaces", &query).await {
+        Ok(items) => items,
+        Err(first) => client.get_all("/workspaces", &query).await.map_err(|_| first)?,
+    };
+    let mut workspaces: Vec<BitbucketWorkspace> = items.iter().filter_map(parse::workspace).collect();
+    workspaces.sort_by_key(|ws| ws.name.to_lowercase());
+    workspaces.dedup_by(|a, b| a.slug == b.slug);
+    Ok(workspaces)
 }
 
 async fn search(client: &BitbucketClient, workspace: &str, repo_slug: &str, query: &str) -> Result<Vec<PullRequest>, String> {

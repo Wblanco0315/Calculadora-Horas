@@ -1,4 +1,4 @@
-import { Component, computed, effect, inject, input, linkedSignal, output, resource, signal } from '@angular/core';
+import { Component, computed, effect, inject, input, linkedSignal, output, resource, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Dialog } from 'primeng/dialog';
 import { ButtonDirective } from 'primeng/button';
@@ -17,15 +17,35 @@ import { PullRequest } from '../../../../core/interfaces/bitbucket.interface';
 import { TranslatePipe } from '../../../../shared/pipes/translate.pipe';
 import { prStateSeverity } from '../../utils/pr-state.util';
 
+/** Last workspace and repository used (`{ workspace, repoSlug }`), to start the next link there. */
 const LAST_REPO_KEY = 'pocketproject_last_pr_repo';
+
+interface LastRepository {
+  workspace: string;
+  repoSlug: string | null;
+}
+
+function readLastRepository(): LastRepository | null {
+  try {
+    const value = JSON.parse(localStorage.getItem(LAST_REPO_KEY) ?? 'null');
+    return value && typeof value.workspace === 'string' ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+function storeLastRepository(value: LastRepository): void {
+  localStorage.setItem(LAST_REPO_KEY, JSON.stringify(value));
+}
 
 /** Ticket lookup when the ticket is typed (form opened from a package). */
 type TicketLookup = 'idle' | 'loading' | 'found' | 'missing';
 
 /**
  * Links a ticket to a Bitbucket pull request. Opened from a package (ticket typed, package fixed)
- * or from a ticket (ticket fixed, package optional). PRs are searched per repository and those
- * mentioning the ticket number are offered as suggestions.
+ * or from a ticket (ticket fixed, package optional). The workspace is picked first (the account can
+ * access several), then the repository; PRs are searched per repository and those mentioning the
+ * ticket number are offered as suggestions.
  */
 @Component({
   selector: 'app-pr-link-form',
@@ -53,10 +73,14 @@ export class PrLinkFormComponent {
   protected readonly ticketSubject = linkedSignal<string | null>(() => this.request()?.ticketSubject ?? null);
   protected readonly ticketLookup = linkedSignal<TicketLookup>(() => (this.request()?.ticketId != null ? 'found' : 'idle'));
   protected readonly workNodeId = linkedSignal<string | null>(() => this.request()?.workNodeId ?? null);
-  /** Starts on the last repository used. */
+  /** Starts on the last workspace and repository used. */
+  protected readonly workspace = linkedSignal<PrLinkFormRequest | null, string | null>({
+    source: this.request,
+    computation: (request) => (request ? readLastRepository()?.workspace ?? null : null),
+  });
   protected readonly repoSlug = linkedSignal<PrLinkFormRequest | null, string | null>({
     source: this.request,
-    computation: (request) => (request ? localStorage.getItem(LAST_REPO_KEY) : null),
+    computation: (request) => (request ? readLastRepository()?.repoSlug ?? null : null),
   });
   protected readonly selectedPr = linkedSignal<PrLinkFormRequest | null, PullRequest | null>({
     source: this.request,
@@ -65,9 +89,21 @@ export class PrLinkFormComponent {
   protected readonly prResults = signal<PullRequest[]>([]);
   protected readonly isSaving = signal(false);
 
-  protected readonly repositories = resource({
+  protected readonly workspaces = resource({
     params: () => (this.request() ? true : undefined),
-    loader: () => this.bitbucketApi.getRepositories(),
+    loader: () => this.bitbucketApi.getWorkspaces(),
+  });
+
+  protected readonly workspaceOptions = computed(() =>
+    (this.workspaces.hasValue() ? this.workspaces.value() : []).map((ws) => ({ label: ws.name, value: ws.slug }))
+  );
+
+  protected readonly repositories = resource({
+    params: () => {
+      const workspace = this.workspace();
+      return this.request() && workspace ? { workspace } : undefined;
+    },
+    loader: ({ params }) => this.bitbucketApi.getRepositories(params.workspace),
   });
 
   protected readonly repositoryOptions = computed(() =>
@@ -78,10 +114,13 @@ export class PrLinkFormComponent {
   protected readonly suggestions = resource({
     params: () => {
       const ticketId = this.ticketId();
+      const workspace = this.workspace();
       const repoSlug = this.repoSlug();
-      return this.request() && ticketId && repoSlug && this.ticketLookup() === 'found' ? { ticketId, repoSlug } : undefined;
+      return this.request() && ticketId && workspace && repoSlug && this.ticketLookup() === 'found'
+        ? { ticketId, workspace, repoSlug }
+        : undefined;
     },
-    loader: ({ params }) => this.bitbucketApi.getSuggestions(params.ticketId, params.repoSlug),
+    loader: ({ params }) => this.bitbucketApi.getSuggestions(params.ticketId, params.workspace, params.repoSlug),
   });
 
   /** Packages as `Parent / Child` paths for the optional package selector. */
@@ -97,7 +136,13 @@ export class PrLinkFormComponent {
   );
 
   protected readonly canSave = computed(
-    () => !!this.ticketId() && this.ticketLookup() === 'found' && !!this.repoSlug() && !!this.selectedPr() && !this.isSaving()
+    () =>
+      !!this.ticketId() &&
+      this.ticketLookup() === 'found' &&
+      !!this.workspace() &&
+      !!this.repoSlug() &&
+      !!this.selectedPr() &&
+      !this.isSaving()
   );
 
   protected readonly stateSeverity = prStateSeverity;
@@ -109,8 +154,16 @@ export class PrLinkFormComponent {
         void this.workState.load();
       }
     });
+    // Keep the remembered workspace only if the account still has it; a single one is picked.
     effect(() => {
-      const error = this.repositories.error() ?? this.suggestions.error();
+      if (!this.workspaces.hasValue()) return;
+      const available = this.workspaces.value();
+      const current = untracked(this.workspace);
+      if (current && available.some((ws) => ws.slug === current)) return;
+      untracked(() => this.onWorkspaceChange(available.length === 1 ? available[0].slug : null));
+    });
+    effect(() => {
+      const error = this.workspaces.error() ?? this.repositories.error() ?? this.suggestions.error();
       if (error) this.api.notifyError(error);
     });
   }
@@ -142,18 +195,26 @@ export class PrLinkFormComponent {
     }
   }
 
+  protected onWorkspaceChange(workspace: string | null): void {
+    if (workspace === this.workspace()) return;
+    this.workspace.set(workspace);
+    this.onRepoChange(null);
+  }
+
   protected onRepoChange(slug: string | null): void {
     this.repoSlug.set(slug);
     this.selectedPr.set(null);
     this.prResults.set([]);
-    if (slug) localStorage.setItem(LAST_REPO_KEY, slug);
+    const workspace = this.workspace();
+    if (workspace) storeLastRepository({ workspace, repoSlug: slug });
   }
 
   protected async searchPullRequests(event: AutoCompleteCompleteEvent): Promise<void> {
+    const workspace = this.workspace();
     const repoSlug = this.repoSlug();
-    if (!repoSlug) return;
+    if (!workspace || !repoSlug) return;
     try {
-      this.prResults.set(await this.bitbucketApi.searchPullRequests(repoSlug, event.query ?? ''));
+      this.prResults.set(await this.bitbucketApi.searchPullRequests(workspace, repoSlug, event.query ?? ''));
     } catch (error) {
       this.prResults.set([]);
       this.api.notifyError(error);
@@ -162,14 +223,16 @@ export class PrLinkFormComponent {
 
   protected async save(): Promise<void> {
     const ticketId = this.ticketId();
+    const workspace = this.workspace();
     const repoSlug = this.repoSlug();
     const pr = this.selectedPr();
-    if (!this.canSave() || !ticketId || !repoSlug || !pr) return;
+    if (!this.canSave() || !ticketId || !workspace || !repoSlug || !pr) return;
     this.isSaving.set(true);
     try {
       const link = await this.api.link({
         ticketId,
         ticketSubject: this.ticketSubject(),
+        workspace,
         repoSlug,
         prId: pr.id,
         workNodeId: this.workNodeId(),
