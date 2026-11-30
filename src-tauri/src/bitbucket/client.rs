@@ -15,6 +15,10 @@ pub(crate) const API_BASE: &str = "https://api.bitbucket.org/2.0";
 pub(crate) mod error {
     pub(crate) const NOT_CONFIGURED: &str = "bitbucket_not_configured";
     pub(crate) const UNAUTHORIZED: &str = "bitbucket_unauthorized";
+    /// Classic (unscoped) Atlassian API token: Bitbucket only accepts tokens created with scopes.
+    pub(crate) const TOKEN_WITHOUT_SCOPES: &str = "bitbucket_token_without_scopes";
+    /// Valid token missing a scope the call needs (HTTP 403).
+    pub(crate) const FORBIDDEN: &str = "bitbucket_forbidden";
     pub(crate) const NOT_FOUND: &str = "bitbucket_not_found";
     pub(crate) const RATE_LIMITED: &str = "bitbucket_rate_limited";
     pub(crate) const NETWORK: &str = "bitbucket_network";
@@ -64,7 +68,15 @@ impl BitbucketClient {
             })?;
         let status = response.status().as_u16();
         if let Some(code) = status_error(status) {
-            log::warn!("[bitbucket] GET {path} returned HTTP {status} ({code})");
+            // Bitbucket explains auth failures in the body (`{"error": {"message": ...}}`).
+            let message = response
+                .json::<Value>()
+                .await
+                .ok()
+                .and_then(|body| body.pointer("/error/message").and_then(Value::as_str).map(str::to_string))
+                .unwrap_or_default();
+            let code = refine_error(code, &message);
+            log::warn!("[bitbucket] GET {path} returned HTTP {status} ({code}): {message}");
             return Err(code.to_string());
         }
         response.json::<Value>().await.map_err(|e| {
@@ -95,10 +107,20 @@ impl BitbucketClient {
 pub(crate) fn status_error(status: u16) -> Option<&'static str> {
     match status {
         200..=299 => None,
-        401 | 403 => Some(error::UNAUTHORIZED),
+        401 => Some(error::UNAUTHORIZED),
+        403 => Some(error::FORBIDDEN),
         404 => Some(error::NOT_FOUND),
         429 => Some(error::RATE_LIMITED),
         _ => Some(error::NETWORK),
+    }
+}
+
+/// Narrows a status-based code with Bitbucket's error message.
+pub(crate) fn refine_error(code: &'static str, message: &str) -> &'static str {
+    if message.to_lowercase().contains("no bitbucket scopes") {
+        error::TOKEN_WITHOUT_SCOPES
+    } else {
+        code
     }
 }
 
@@ -122,10 +144,20 @@ mod tests {
     fn maps_statuses_to_codes() {
         assert_eq!(status_error(200), None);
         assert_eq!(status_error(401), Some(error::UNAUTHORIZED));
-        assert_eq!(status_error(403), Some(error::UNAUTHORIZED));
+        assert_eq!(status_error(403), Some(error::FORBIDDEN));
         assert_eq!(status_error(404), Some(error::NOT_FOUND));
         assert_eq!(status_error(429), Some(error::RATE_LIMITED));
         assert_eq!(status_error(500), Some(error::NETWORK));
+    }
+
+    #[test]
+    fn detects_tokens_without_bitbucket_scopes() {
+        assert_eq!(
+            refine_error(error::UNAUTHORIZED, "API Token provided has no Bitbucket scopes."),
+            error::TOKEN_WITHOUT_SCOPES
+        );
+        assert_eq!(refine_error(error::UNAUTHORIZED, "Invalid credentials"), error::UNAUTHORIZED);
+        assert_eq!(refine_error(error::FORBIDDEN, ""), error::FORBIDDEN);
     }
 
     #[test]

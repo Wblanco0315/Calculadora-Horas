@@ -42,6 +42,8 @@ export interface PullRequest {
 export const BITBUCKET_ERRORS = [
   'bitbucket_not_configured',
   'bitbucket_unauthorized',
+  'bitbucket_token_without_scopes',
+  'bitbucket_forbidden',
   'bitbucket_not_found',
   'bitbucket_rate_limited',
   'bitbucket_network',

@@ -141,7 +141,7 @@ export const en = {
       title: 'Bitbucket Cloud connection',
       email: 'Atlassian account email',
       token: 'API token',
-      createToken: 'Create API token',
+      createToken: 'Create API token with scopes',
       connected: 'Connected as {name} · {count} workspaces',
     },
     openproject: {
@@ -768,6 +768,8 @@ export const en = {
       duplicate_name: 'One with that name already exists',
       bitbucket_not_configured: 'Connect your Bitbucket account in Settings to continue',
       bitbucket_unauthorized: "We couldn't sign in to Bitbucket. Check your email and API token in Settings",
+      bitbucket_token_without_scopes: 'Your API token has no Bitbucket permissions. Create a new one with "Create API token with scopes", pick Bitbucket and select read access to workspaces, repositories and pull requests',
+      bitbucket_forbidden: 'Your API token is not allowed to do this. Add read access to workspaces, repositories and pull requests',
       bitbucket_not_found: "We couldn't find that in Bitbucket. It may no longer exist or you may not have access",
       bitbucket_rate_limited: 'Bitbucket is busy right now. Wait a moment and try again',
       bitbucket_network: "We couldn't reach Bitbucket. Check your connection and try again",

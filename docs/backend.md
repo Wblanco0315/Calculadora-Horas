@@ -100,7 +100,7 @@ src-tauri/src/
 - Level: `Info`.
 - Rotation: at 2 MB, keeping 5 files.
 
-Use the `log::` macros (`log::warn!`, `log::error!`) instead of `eprintln!`. Never log credentials, tokens or full URLs with query strings. For example, the Bitbucket client logs only the request path and the HTTP status behind each error code. The frontend writes to the same file through `@tauri-apps/plugin-log` (`log:default` permission in `capabilities/default.json`).
+Use the `log::` macros (`log::warn!`, `log::error!`) instead of `eprintln!`. Never log credentials, tokens or full URLs with query strings. For example, the Bitbucket client logs only the request path, the HTTP status and Bitbucket's own error message behind each error code. The frontend writes to the same file through `@tauri-apps/plugin-log` (`log:default` permission in `capabilities/default.json`).
 
 ## Layer responsibilities
 

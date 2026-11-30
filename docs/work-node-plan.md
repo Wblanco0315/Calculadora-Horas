@@ -81,6 +81,7 @@ Pending before closing phases 1 and 2:
   - error mapping to stable codes (`bitbucket_not_configured`, `bitbucket_unauthorized`, `bitbucket_not_found`, `bitbucket_rate_limited`, `bitbucket_network`).
 - Settings, a new "Bitbucket" section in `modules/setup` (settings panel):
   - email and API token (`pInputPassword`). The login is account-wide: no workspace is configured, each feature picks one of the account's workspaces;
+  - the token must be an Atlassian **API token with scopes** (Bitbucket app): `read:workspace:bitbucket`, `read:repository:bitbucket`, `read:pullrequest:bitbucket` (+ optional `read:user:bitbucket`). Classic tokens get `401 "API Token provided has no Bitbucket scopes"`, mapped to `bitbucket_token_without_scopes`; a missing scope (`403`) maps to `bitbucket_forbidden`;
   - "Test connection", which lists the account's workspaces (`GET /user/permissions/workspaces`, fallback `GET /workspaces`) and reads `GET /user` for the name when the token allows it.
   - The credentials are stored in their own `bitbucket_config` table and saved with the rest of the settings (footer "Guardar").
 

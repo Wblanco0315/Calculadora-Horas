@@ -70,6 +70,9 @@ Los pasos usan los mismos números que las pestañas del panel de configuración
 
 ### Pestaña 7: Bitbucket (`BitbucketSectionComponent`, solo en Configuración)
 - **Credenciales**: email de la cuenta Atlassian y API token (`pInputPassword`, con enlace para crearlo en id.atlassian.com). Son de la cuenta, no de un workspace: cada funcionalidad elige uno de los workspaces a los que la cuenta tiene acceso.
+- **Token con scopes obligatorio**: Bitbucket Cloud rechaza los API tokens clásicos de Atlassian con `401` ("API Token provided has no Bitbucket scopes").
+  - El token se crea con **Create API token with scopes**, eligiendo la app Bitbucket y los scopes de lectura `read:workspace:bitbucket`, `read:repository:bitbucket` y `read:pullrequest:bitbucket`. `read:user:bitbucket` es opcional y solo sirve para mostrar el nombre.
+  - El backend reconoce ese mensaje y devuelve `bitbucket_token_without_scopes`; un scope faltante (`403`) devuelve `bitbucket_forbidden`. Ambos tienen su propio mensaje.
 - **Prueba de conexión**: `SetupService.testBitbucketConnection()` prueba lo escrito sin guardarlo (`test_bitbucket_connection`) y muestra la cuenta y cuántos workspaces puede ver en un `p-message`, o el error traducido (`work.error.bitbucket_*`).
 - **Persistencia**: el borrador vive en `SetupService` (`bitbucketEmail`, `bitbucketToken`) y `saveSettings()` lo guarda con `BitbucketApiService.saveConfig` en la tabla `bitbucket_config`, separada de `app_config`. No forma parte del onboarding (`ONBOARDING_STEPS` no incluye el 7).
 
