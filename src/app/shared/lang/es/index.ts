@@ -663,6 +663,21 @@ export const es = {
     discardAndRefresh: 'Descartar cambios y actualizar',
     changeCheckUnavailable: 'No se pudo verificar la versión del ticket. No se guardó ningún cambio; intenta actualizar y vuelve a probar.'
   },
+  repository: {
+    title: 'Repositorios',
+    search: 'Buscar por título, número, rama, repositorio o ticket',
+    reference: 'Referencia',
+    tickets: 'Tickets',
+    updated: 'Actualizado',
+    openInBitbucket: 'Abrir en Bitbucket',
+    empty: 'Aún no hay tickets vinculados',
+    noMatches: 'Nada coincide con la búsqueda',
+    kind: {
+      pr: 'Pull requests',
+      branch: 'Ramas',
+      commit: 'Commits',
+    },
+  },
   work: {
     title: 'Paquetes',
     newPackage: 'Nuevo paquete',

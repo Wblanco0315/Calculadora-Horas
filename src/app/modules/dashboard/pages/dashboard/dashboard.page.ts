@@ -36,6 +36,7 @@ import {
   tablerLoader2,
   tablerClockHour4,
   tablerBinaryTree2,
+  tablerBrandBitbucket,
 } from '@ng-icons/tabler-icons';
 import { StorageService } from '../../../../core/services/storage.service';
 import { ThemeService } from '../../../../core/services/theme.service';
@@ -110,6 +111,7 @@ export interface NavGroup {
       tablerLoader2,
       tablerClockHour4,
       tablerBinaryTree2,
+      tablerBrandBitbucket,
     }),
   ],
   templateUrl: './dashboard.page.html',
@@ -239,10 +241,12 @@ export class DashboardPage implements OnInit, OnDestroy {
 
   readonly isWork = computed(() => this.currentUrl().startsWith('/dashboard/work'));
 
+  readonly isRepositories = computed(() => this.currentUrl().startsWith('/dashboard/repositories'));
+
   readonly isTicketDetail = computed(() => this.currentUrl().includes('/tickets/'));
 
   /** Child views that fill the content area edge to edge and scroll on their own. */
-  readonly isFullBleed = computed(() => this.isTicketDetail() || this.isWork());
+  readonly isFullBleed = computed(() => this.isTicketDetail() || this.isWork() || this.isRepositories());
 
   readonly userInitials = computed(() => {
     const name = this.storageService.userName();
@@ -363,6 +367,8 @@ export class DashboardPage implements OnInit, OnDestroy {
       items.push({ label: this.languageService.t('timeEntry.title') });
     } else if (this.isWork()) {
       items.push({ label: this.languageService.t('work.title') });
+    } else if (this.isRepositories()) {
+      items.push({ label: this.languageService.t('repository.title') });
     } else if (this.isReports()) {
       items.push({
         label: this.languageService.t('report.title'),
@@ -417,6 +423,13 @@ export class DashboardPage implements OnInit, OnDestroy {
             label: this.languageService.t('work.title'),
             isActive: this.isWork(),
             action: () => this.navigateTo('/dashboard/work'),
+          },
+          {
+            id: 'repositories',
+            icon: 'tablerBrandBitbucket',
+            label: this.languageService.t('repository.title'),
+            isActive: this.isRepositories(),
+            action: () => this.navigateTo('/dashboard/repositories'),
           },
           {
             id: 'compact',

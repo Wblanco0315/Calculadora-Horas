@@ -27,6 +27,11 @@ export const dashboardRoutes: Routes = [
           import('../work/work.routes').then((m) => m.workRoutes),
       },
       {
+        path: 'repositories',
+        loadChildren: () =>
+          import('../repository/repository.routes').then((m) => m.repositoryRoutes),
+      },
+      {
         path: 'projects',
         loadChildren: () =>
           import('../project/project.routes').then((m) => m.projectRoutes),

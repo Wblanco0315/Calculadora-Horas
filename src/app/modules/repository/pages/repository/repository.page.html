@@ -1,0 +1,178 @@
+@if (!isAvailable) {
+  <div class="flex flex-1 flex-col items-center justify-center gap-2 p-8 text-center">
+    <ng-icon name="tablerDeviceDesktop" size="2rem" class="text-slate-400 dark:text-zinc-500" />
+    <p class="text-sm font-medium text-slate-600 dark:text-zinc-400">{{ 'work.error.desktop_only' | translate }}</p>
+  </div>
+} @else {
+  <div class="animate-fadeIn flex min-h-0 w-full flex-1 flex-col bg-slate-50 dark:bg-zinc-950">
+    <!-- Toolbar: kind, search and refresh -->
+    <div class="flex shrink-0 flex-wrap items-center gap-3 border-b border-slate-200 bg-white px-6 py-2.5 dark:border-zinc-800 dark:bg-zinc-900 lg:px-8">
+      <p-selectbutton
+        [options]="kindOptions()"
+        optionValue="kind"
+        [allowEmpty]="false"
+        [ngModel]="kind()"
+        (ngModelChange)="onKindChange($event)"
+        size="small"
+      >
+        <ng-template #item let-option>
+          <span class="flex items-center gap-1.5 text-xs">
+            <ng-icon [name]="option.icon" size="0.9rem" />
+            <span>{{ option.text }}</span>
+            <span class="font-mono text-[10px] opacity-60">{{ option.count }}</span>
+          </span>
+        </ng-template>
+      </p-selectbutton>
+
+      <p-iconfield class="min-w-[14rem] flex-1 sm:max-w-sm">
+        <p-inputicon>
+          <ng-icon name="tablerSearch" size="0.9rem" />
+        </p-inputicon>
+        <input
+          #search
+          pInputText
+          type="search"
+          pSize="small"
+          class="w-full text-xs"
+          [value]="query()"
+          (input)="query.set(search.value)"
+          (keydown.escape)="query.set('')"
+          [placeholder]="'repository.search' | translate"
+          [attr.aria-label]="'repository.search' | translate"
+        />
+      </p-iconfield>
+
+      @if (canRefresh()) {
+        <button
+          pButton
+          type="button"
+          iconOnly
+          rounded
+          severity="secondary"
+          size="small"
+          class="ml-auto"
+          [title]="'work.code.refresh' | translate"
+          [disabled]="isRefreshing()"
+          (click)="refresh()"
+        >
+          <ng-icon name="tablerRefresh" size="1rem" [class.animate-spin]="isRefreshing()" />
+        </button>
+      }
+    </div>
+
+    <div class="min-h-0 flex-1 overflow-y-auto">
+      @if (links.isLoading() && !links.hasValue()) {
+        <div class="space-y-2 px-6 py-5 lg:px-8">
+          @for (i of [1, 2, 3, 4]; track i) {
+            <p-skeleton height="2.25rem" />
+          }
+        </div>
+      } @else {
+        <p-treetable [value]="nodes()" size="small" [rowHover]="true" [tableStyle]="{ 'table-layout': 'fixed', width: '100%' }">
+          <ng-template #header>
+            <tr>
+              <th class="w-[44%] pl-6! lg:pl-8!">{{ 'repository.reference' | translate }}</th>
+              <th class="w-[24%]">{{ 'work.code.repository' | translate }}</th>
+              <th class="w-28">{{ 'work.code.state' | translate }}</th>
+              <th class="w-24 text-right">{{ 'repository.tickets' | translate }}</th>
+              <th class="w-32 pr-6! text-right lg:pr-8!">{{ 'repository.updated' | translate }}</th>
+            </tr>
+          </ng-template>
+
+          <ng-template #body let-rowNode let-row="rowData">
+            <tr [ttRow]="rowNode" class="cursor-pointer" (click)="onRowClick(rowNode.node)">
+              @if (row.type === 'reference') {
+                @let link = row.link;
+                <td class="pl-6! lg:pl-8!">
+                  <div class="flex min-w-0 items-center gap-2">
+                    <span class="flex shrink-0" (click)="$event.stopPropagation(); toggle(rowNode.node.key)">
+                      <p-treetable-toggler [rowNode]="rowNode" />
+                    </span>
+                    <ng-icon [name]="iconOf(link.kind)" size="1rem" class="shrink-0 text-slate-400" />
+                    @if (link.kind !== 'branch') {
+                      <span class="shrink-0 font-mono text-xs text-slate-400">{{ shortRef(link.kind, link.refId) }}</span>
+                    }
+                    <span
+                      class="truncate text-sm font-medium text-slate-800 dark:text-zinc-100"
+                      [class.font-mono]="link.kind === 'branch'"
+                      [class.line-through]="link.state === 'DELETED'"
+                      [title]="link.title"
+                    >
+                      {{ link.title }}
+                    </span>
+                    <button
+                      pButton
+                      type="button"
+                      iconOnly
+                      rounded
+                      severity="secondary"
+                      size="small"
+                      class="size-7! shrink-0"
+                      [title]="'repository.openInBitbucket' | translate"
+                      (click)="open(link, $event)"
+                    >
+                      <ng-icon name="tablerExternalLink" size="0.85rem" />
+                    </button>
+                  </div>
+                </td>
+                <td>
+                  <div class="flex min-w-0 flex-col">
+                    <span class="truncate font-mono text-xs text-slate-600 dark:text-zinc-300" [title]="link.workspace + '/' + link.repoSlug">
+                      {{ link.workspace }}/{{ link.repoSlug }}
+                    </span>
+                    @if (link.kind === 'pr') {
+                      <span class="truncate font-mono text-[11px] text-slate-400" [title]="link.sourceBranch + ' → ' + link.destinationBranch">
+                        {{ link.sourceBranch }} → {{ link.destinationBranch }}
+                      </span>
+                    } @else if (link.kind === 'branch' && link.detail) {
+                      <span class="truncate text-[11px] text-slate-400" [title]="link.detail">{{ link.detail }}</span>
+                    } @else if (link.kind === 'commit') {
+                      <span class="truncate text-[11px] text-slate-400">{{ link.author }}</span>
+                    }
+                  </div>
+                </td>
+                <td>
+                  @if (link.state && link.state !== 'SUPERSEDED') {
+                    <p-tag [severity]="stateSeverity(link.state)" [value]="stateKey(link.state) | translate" />
+                  }
+                </td>
+                <td class="text-right font-mono text-xs text-slate-600 dark:text-zinc-300">{{ row.ticketCount }}</td>
+                <td class="pr-6! text-right text-xs text-slate-500 dark:text-zinc-400 lg:pr-8!">
+                  {{ link.refDate | date: 'dd/MM/yy' }}
+                </td>
+              } @else {
+                @let link = row.link;
+                @let pkg = packageOf(link);
+                <td class="pl-6! lg:pl-8!">
+                  <div class="flex min-w-0 items-center gap-2 pl-9">
+                    <ng-icon name="tablerTicket" size="0.95rem" class="shrink-0 text-slate-400" />
+                    <span class="shrink-0 font-mono text-xs text-primary-600 dark:text-primary-400">#{{ link.ticketId }}</span>
+                    <span class="truncate text-sm text-slate-700 dark:text-zinc-300" [title]="link.ticketSubject ?? ''">
+                      {{ link.ticketSubject }}
+                    </span>
+                  </div>
+                </td>
+                <td colspan="4" class="pr-6! lg:pr-8!">
+                  @if (pkg) {
+                    <span class="flex min-w-0 items-center gap-1.5 text-xs text-slate-500 dark:text-zinc-400" [title]="pkg.name">
+                      <ng-icon [name]="nodeIconOf(pkg.icon)" size="0.9rem" class="shrink-0" [style.color]="nodeColorOf(pkg.color)" />
+                      <span class="truncate">{{ pkg.name }}</span>
+                    </span>
+                  }
+                </td>
+              }
+            </tr>
+          </ng-template>
+
+          <ng-template #emptymessage>
+            <tr>
+              <td colspan="5" class="py-10 text-center text-sm text-slate-400 dark:text-zinc-500">
+                {{ (query().trim() ? 'repository.noMatches' : 'repository.empty') | translate }}
+              </td>
+            </tr>
+          </ng-template>
+        </p-treetable>
+      }
+    </div>
+  </div>
+}

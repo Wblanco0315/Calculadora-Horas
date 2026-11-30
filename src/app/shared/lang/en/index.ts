@@ -664,6 +664,21 @@ export const en = {
     discardAndRefresh: 'Discard changes and refresh',
     changeCheckUnavailable: 'Could not verify the ticket version. No changes were saved; refresh and try again.'
   },
+  repository: {
+    title: 'Repositories',
+    search: 'Search by title, number, branch, repository or ticket',
+    reference: 'Reference',
+    tickets: 'Tickets',
+    updated: 'Updated',
+    openInBitbucket: 'Open in Bitbucket',
+    empty: 'No linked tickets yet',
+    noMatches: 'Nothing matches the search',
+    kind: {
+      pr: 'Pull requests',
+      branch: 'Branches',
+      commit: 'Commits',
+    },
+  },
   work: {
     title: 'Packages',
     newPackage: 'New package',

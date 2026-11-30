@@ -16,6 +16,11 @@ export class CodeLinkApiService {
 
   readonly isAvailable = isTauri();
 
+  /** Every link, ordered by reference (newest first) and ticket. */
+  getAllLinks(): Promise<CodeLink[]> {
+    return invoke<CodeLink[]>('get_code_links');
+  }
+
   getTicketLinks(ticketId: number): Promise<CodeLink[]> {
     return invoke<CodeLink[]>('get_ticket_code_links', { ticketId });
   }

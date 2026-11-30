@@ -123,6 +123,8 @@ The two `get_*_code_links` commands return the cached data at once. The frontend
 - **Ticket detail** (`modules/board/pages/ticket-detail`): a "Repositorios" tab, with the ticket fixed.
 - Without a Bitbucket connection, both show a button that opens Settings → Bitbucket.
 
+- **Repositorios module** (`modules/repository`, `/dashboard/repositories`, see `docs/modules/repository.md`): a general view of every linked pull request (or branch / commit) as a `p-treetable` whose rows expand to the tickets linked to it; a ticket row opens the ticket. Backed by `get_code_links`.
+
 **Out of scope for phase 2**: automatic linking, commit history of a linked branch and repos per package.
 
 ### Phase 3 — More code context

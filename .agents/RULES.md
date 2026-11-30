@@ -126,7 +126,7 @@ src/app/
     └── lang/                     # es/, en/ y primeng-locale.ts
 ```
 
-Módulos actuales: `board` (tableros, listado de tableros y detalle de ticket), `compact` (ventana compacta), `dashboard` (shell), `overview`, `project`, `report`, `setting`, `setup`, `time-entry` (registro de tiempo) y `work` (paquetes de trabajo personalizados en árbol con tags).
+Módulos actuales: `board` (tableros, listado de tableros y detalle de ticket), `compact` (ventana compacta), `dashboard` (shell), `overview`, `project`, `report`, `setting`, `setup`, `time-entry` (registro de tiempo), `work` (paquetes de trabajo personalizados en árbol con tags y vínculos ticket ↔ código) y `repository` (vista general de PRs, ramas y commits con sus tickets vinculados).
 
 ### 4.2. Reglas de Ubicación de Archivos (Frontend)
 
