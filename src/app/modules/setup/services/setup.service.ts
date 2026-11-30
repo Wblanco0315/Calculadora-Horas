@@ -5,6 +5,8 @@ import { ThemeService } from '../../../core/services/theme.service';
 import { LanguageService } from '../../../core/services/language.service';
 import { ScheduleService } from '../../../core/services/schedule.service';
 import { WindowService } from '../../../core/window/window.service';
+import { BitbucketApiService } from '../../../core/services/bitbucket/bitbucket-api.service';
+import { BITBUCKET_ERRORS, BitbucketConnectionTest } from '../../../core/interfaces/bitbucket.interface';
 import {
   AppConfig,
   AppLanguage,
@@ -22,6 +24,9 @@ import {
 } from '../../../core/interfaces/config.interface';
 import { ColorOption, DayMeta, ScheduleModeOption } from '../interfaces/setup.interface';
 
+/** Result of the last Bitbucket connection test: the account and workspace, or a translated error. */
+export type BitbucketTestResult = { ok: true; value: BitbucketConnectionTest } | { ok: false; message: string };
+
 @Injectable({
   providedIn: 'root',
 })
@@ -32,6 +37,7 @@ export class SetupService {
   readonly scheduleService = inject(ScheduleService);
   private readonly windowService = inject(WindowService);
   private readonly router = inject(Router);
+  private readonly bitbucketApi = inject(BitbucketApiService);
 
   // Stepper State
   readonly activeStep = signal<number>(1);
@@ -87,6 +93,17 @@ export class SetupService {
   readonly showToken = signal<boolean>(false);
   readonly isTestingConnection = signal<boolean>(false);
   readonly testResult = signal<ConnectionTestResult | null>(null);
+
+  // Bitbucket Cloud (desktop only; saved in its own table, not in app_config)
+  readonly bitbucketAvailable = this.bitbucketApi.isAvailable;
+  readonly bitbucketEmail = signal<string>('');
+  readonly bitbucketToken = signal<string>('');
+  readonly bitbucketWorkspace = signal<string>('');
+  readonly isTestingBitbucket = signal<boolean>(false);
+  readonly bitbucketTest = signal<BitbucketTestResult | null>(null);
+  readonly canTestBitbucket = computed(
+    () => !!this.bitbucketEmail().trim() && !!this.bitbucketToken().trim() && !!this.bitbucketWorkspace().trim()
+  );
 
   // General State
   readonly isSaving = signal<boolean>(false);
@@ -212,6 +229,45 @@ export class SetupService {
       this.scheduleService.initFromConfig(null);
       this.syncScheduleDays();
     }
+    await this.loadBitbucketConfig();
+  }
+
+  private async loadBitbucketConfig(): Promise<void> {
+    this.bitbucketTest.set(null);
+    if (!this.bitbucketAvailable) return;
+    try {
+      const config = await this.bitbucketApi.getConfig();
+      this.bitbucketEmail.set(config?.email ?? '');
+      this.bitbucketToken.set(config?.token ?? '');
+      this.bitbucketWorkspace.set(config?.workspace ?? '');
+    } catch (err) {
+      console.error('Error loading the Bitbucket configuration:', err);
+    }
+  }
+
+  /** Tests the Bitbucket credentials currently typed (not saved yet). */
+  async testBitbucketConnection(): Promise<void> {
+    if (!this.canTestBitbucket()) return;
+    this.isTestingBitbucket.set(true);
+    this.bitbucketTest.set(null);
+    try {
+      const value = await this.bitbucketApi.testConnection(this.bitbucketDraft());
+      this.bitbucketTest.set({ ok: true, value });
+    } catch (err) {
+      const code = String(err);
+      const key = (BITBUCKET_ERRORS as readonly string[]).includes(code) ? `work.error.${code}` : 'work.error.generic';
+      this.bitbucketTest.set({ ok: false, message: this.languageService.t(key) });
+    } finally {
+      this.isTestingBitbucket.set(false);
+    }
+  }
+
+  private bitbucketDraft() {
+    return {
+      email: this.bitbucketEmail().trim(),
+      token: this.bitbucketToken().trim(),
+      workspace: this.bitbucketWorkspace().trim(),
+    };
   }
 
   async saveSchedule(): Promise<void> {
@@ -462,6 +518,9 @@ export class SetupService {
 
     try {
       await this.storageService.saveConfig(configToSave);
+      if (this.bitbucketAvailable) {
+        await this.bitbucketApi.saveConfig(this.bitbucketDraft());
+      }
       this.themeService.setTheme(configToSave.theme_mode);
       this.themeService.setPrimaryColor(configToSave.primary_color);
       return true;
