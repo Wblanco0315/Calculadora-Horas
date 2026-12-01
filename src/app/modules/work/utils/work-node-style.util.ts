@@ -2,15 +2,11 @@ import {
   tablerBriefcase,
   tablerBug,
   tablerBuildingBank,
-  tablerCalendar,
-  tablerChecklist,
   tablerCode,
   tablerCube,
   tablerDeviceDesktop,
   tablerFlag,
   tablerFolder,
-  tablerLayoutKanban,
-  tablerNotes,
   tablerPackage,
   tablerRocket,
   tablerServer,
@@ -40,10 +36,6 @@ export const WORK_NODE_ICON_SET = {
   tablerWorld,
   tablerFlag,
   tablerStar,
-  tablerLayoutKanban,
-  tablerCalendar,
-  tablerChecklist,
-  tablerNotes,
 };
 
 export const WORK_NODE_ICONS = Object.keys(WORK_NODE_ICON_SET);

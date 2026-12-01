@@ -35,9 +35,6 @@ A work management module inside PocketProject where the user:
 | `work_node_tag` | Own tags of each node (inherited ones are computed on read) | 1 ✅ |
 | `bitbucket_config` | Single row: `email`, `token` (the legacy `workspace` column is written empty). A separate table instead of `app_config` columns, because `save_app_config` overwrites the whole row and would clear them | 2 ✅ |
 | `code_link` | Ticket ↔ code link: `id`, `kind` (`pr` / `branch` / `commit`), `ticket_id`, `ticket_subject`, `workspace`, `repo_slug`, `ref_id` (PR number, branch name or commit hash), `work_node_id` (nullable, `ON DELETE SET NULL`), cached `title`, `detail`, `state`, `author`, `source_branch`, `destination_branch`, `url`, `ref_date`, `synced_at`, `created_at`. Unique on (`ticket_id`, `workspace`, `repo_slug`, `kind`, `ref_id`). Also `ticket_project`. Replaces the first `pr_link` table, whose rows are migrated as `pr` links | 2 ✅ |
-| `work_section` | Tabs of a node: `kind` (`info` / `subpackages` / `repositories` / `page` / `kanban` / `todo` / `calendar`), `title` (empty for built-in tabs), `content` (page Markdown), `sort_order`. Cascade with the node; existing nodes get the three built-in tabs on migration | ✅ |
-| `work_kanban_column` / `work_item` / `work_event` | Kanban columns, items (cards with `column_id`, to-do tasks without it: `done`, `due_date`, `ticket_id`) and calendar events (`start_at`, `end_at`, `all_day`, `color`, `ticket_id`), cascading with their section | ✅ |
-| `work_template` | User templates: `name` (unique), `icon`, `color`, `sections` (JSON list of kind, title and kanban columns) | ✅ |
 | `work_node_repository` | Default Bitbucket repos per package, inherited downwards (pre-selects the repo in the PR picker) | 3 |
 | Commit history per branch | Recent commits of a linked branch, cached with the last sync date | 3 |
 | `work_template` | Saved sub-tree structures (e.g. Development/QA/Prod) | 4 |

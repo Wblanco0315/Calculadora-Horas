@@ -1,5 +1,4 @@
-import { Component, computed, effect, inject, input, linkedSignal, output, signal } from '@angular/core';
-import { ConfirmationService } from 'primeng/api';
+import { Component, computed, inject, input, linkedSignal, output, signal } from '@angular/core';
 import { FormField, form, maxLength, required, submit } from '@angular/forms/signals';
 import { Dialog } from 'primeng/dialog';
 import { ButtonDirective } from 'primeng/button';
@@ -8,13 +7,9 @@ import { Select } from 'primeng/select';
 import { MultiSelect } from 'primeng/multiselect';
 import { ColorPicker } from 'primeng/colorpicker';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { tablerCheck, tablerDeviceFloppy, tablerFolderPlus, tablerPencil, tablerSettings, tablerTrash } from '@ng-icons/tabler-icons';
+import { tablerCheck, tablerDeviceFloppy, tablerFolderPlus, tablerPencil, tablerSettings } from '@ng-icons/tabler-icons';
 import { WorkNodeFormRequest } from '../../interfaces/work-node.interface';
 import { WorkNodeState } from '../../services/work-node.state';
-import { WorkTemplateState } from '../../services/work-template.state';
-import { WorkTemplate } from '../../interfaces/work-section.interface';
-import { LanguageService } from '../../../../core/services/language.service';
-import { SECTION_ICON_SET, sectionKindMeta } from '../../utils/work-section.util';
 import { TranslatePipe } from '../../../../shared/pipes/translate.pipe';
 import { TagChipComponent } from '../../components/tag-chip/tag-chip.component';
 import {
@@ -52,15 +47,12 @@ const NAME_MAX_LENGTH = 120;
     TranslatePipe,
   ],
   viewProviders: [
-    provideIcons({ ...WORK_NODE_ICON_SET, ...SECTION_ICON_SET, tablerCheck, tablerDeviceFloppy, tablerFolderPlus, tablerPencil, tablerSettings, tablerTrash }),
+    provideIcons({ ...WORK_NODE_ICON_SET, tablerCheck, tablerDeviceFloppy, tablerFolderPlus, tablerPencil, tablerSettings }),
   ],
   templateUrl: './work-node-form.component.html',
 })
 export class WorkNodeFormComponent {
   protected readonly state = inject(WorkNodeState);
-  protected readonly templateState = inject(WorkTemplateState);
-  private readonly confirmation = inject(ConfirmationService);
-  private readonly languageService = inject(LanguageService);
 
   /** Open request; the dialog is visible while it is set. */
   readonly request = input<WorkNodeFormRequest | null>(null);
@@ -112,48 +104,6 @@ export class WorkNodeFormComponent {
 
   protected readonly selectedColor = computed(() => normalizeHexColor(this.model().color));
 
-  /** Template of a new package (its tabs); the blank one by default. */
-  protected readonly templateId = linkedSignal(() => {
-    this.request();
-    return 'builtin:blank';
-  });
-  protected readonly template = computed(
-    () => this.templateState.templates().find((template) => template.id === this.templateId()) ?? this.templateState.builtIn()[0]
-  );
-  protected readonly sectionMeta = sectionKindMeta;
-
-  constructor() {
-    effect(() => {
-      if (this.request() && !this.request()?.node) void this.templateState.ensureLoaded();
-    });
-  }
-
-  /** Picks a template and takes its icon and color. */
-  protected pickTemplate(template: WorkTemplate): void {
-    this.templateId.set(template.id);
-    this.model.update((value) => ({
-      ...value,
-      icon: template.icon ?? value.icon,
-      color: template.color ?? value.color,
-    }));
-  }
-
-  protected confirmDeleteTemplate(template: WorkTemplate, event: Event): void {
-    event.stopPropagation();
-    this.confirmation.confirm({
-      header: this.languageService.t('work.templates.deleteTitle'),
-      message: this.languageService.t('work.templates.deleteConfirm', { name: template.name }),
-      acceptLabel: this.languageService.t('work.delete'),
-      rejectLabel: this.languageService.t('common.cancel'),
-      acceptButtonProps: { severity: 'danger', size: 'small' },
-      rejectButtonProps: { severity: 'secondary', variant: 'outlined', size: 'small' },
-      accept: () => {
-        void this.templateState.remove(template.id);
-        if (this.templateId() === template.id) this.templateId.set('builtin:blank');
-      },
-    });
-  }
-
   protected pickColor(color: string): void {
     this.model.update((value) => ({ ...value, color }));
   }
@@ -180,7 +130,6 @@ export class WorkNodeFormComponent {
             icon: value.icon || null,
             color: normalizeHexColor(value.color),
             tagIds: value.tagIds,
-            sections: request.node ? undefined : this.template().sections,
           },
           !request.node
         );
