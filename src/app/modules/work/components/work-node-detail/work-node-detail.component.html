@@ -1,5 +1,5 @@
 @let item = node();
-<div class="animate-fadeIn flex h-full min-h-0 flex-col">
+<div class="animate-fadeIn flex min-h-0 w-full flex-1 flex-col">
   <p-tabs [value]="state.detailTab()" (valueChange)="state.detailTab.set($any($event))" class="flex min-h-0 flex-1 flex-col">
     <!-- Tab bar with the package actions on the right -->
     <div class="flex shrink-0 flex-wrap items-center gap-2 border-b border-slate-200 bg-white pr-4 dark:border-zinc-800 dark:bg-zinc-900 lg:pr-6">
@@ -73,7 +73,7 @@
     <p-tabpanels class="flex min-h-0 flex-1 flex-col p-0! bg-transparent!">
       <!-- Tags (own and inherited) and the Markdown description, which scrolls on its own -->
       <p-tabpanel value="info" class="min-h-0 flex-1 overflow-y-auto p-0!">
-        <div class="flex h-full max-w-4xl flex-col gap-5 px-6 py-5 lg:px-8">
+        <div class="flex h-full w-full flex-col gap-5 px-6 py-5 lg:px-8">
           <section class="flex shrink-0 flex-col gap-1.5">
             <h3 class="text-xs font-semibold text-slate-500 dark:text-zinc-400">{{ 'work.tags' | translate }}</h3>
             @if (tags().length > 0) {

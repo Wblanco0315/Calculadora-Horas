@@ -58,7 +58,7 @@ const DELETE_MESSAGE_KEYS = ['work.confirm.delete', 'work.confirm.deleteWithChil
       tablerTrash,
     }),
   ],
-  host: { class: 'block min-h-full' },
+  host: { class: 'flex h-full min-h-0 w-full flex-col' },
   templateUrl: './work-node-detail.component.html',
 })
 export class WorkNodeDetailComponent {
