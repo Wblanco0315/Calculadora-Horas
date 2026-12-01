@@ -59,7 +59,7 @@ interface FilterOption {
   label: string;
 }
 
-/** Filter value for links with no project or no link type. */
+/** Filter value for links with no project. */
 const NONE = '__none__';
 
 /**
@@ -123,7 +123,6 @@ export class RepositoryPage {
   protected readonly repoFilter = signal<string | null>(null);
   protected readonly stateFilter = signal<string | null>(null);
   protected readonly projectFilter = signal<string | null>(null);
-  protected readonly typeFilter = signal<string | null>(null);
   protected readonly first = signal(0);
   protected readonly rows = signal(25);
   protected readonly pageSizes = [10, 25, 50, 100];
@@ -133,8 +132,7 @@ export class RepositoryPage {
       !!this.query().trim() ||
       this.repoFilter() !== null ||
       this.stateFilter() !== null ||
-      this.projectFilter() !== null ||
-      this.typeFilter() !== null
+      this.projectFilter() !== null
   );
 
   /** Kinds with their label and how many references of each are linked. */
@@ -179,25 +177,10 @@ export class RepositoryPage {
     return options;
   });
 
-  protected readonly typeOptions = computed<FilterOption[]>(() => {
-    this.languageService.currentLang();
-    const links = this.kindLinks();
-    const known = this.typeState.byId();
-    const used = new Set(links.map((link) => link.linkTypeId));
-    const options: FilterOption[] = this.typeState
-      .types()
-      .filter((type) => used.has(type.id))
-      .map((type) => ({ value: type.id, label: type.name }));
-    if (links.some((link) => !link.linkTypeId || !known.has(link.linkTypeId))) {
-      options.push({ value: NONE, label: this.languageService.t('repository.filter.noType') });
-    }
-    return options;
-  });
-
   /**
    * References of the chosen kind matching the search and the filters, most recent first, each with
    * its tickets as children. Reference filters (repository, state) drop the whole reference; ticket
-   * filters (project, link type) keep only its matching tickets.
+   * filter (project) keeps only its matching tickets.
    */
   protected readonly nodes = computed<TreeNode<Row>[]>(() => {
     const needle = this.query().trim().toLowerCase().replace(/^#/, '');
@@ -205,12 +188,9 @@ export class RepositoryPage {
     const repo = this.repoFilter();
     const state = this.stateFilter();
     const project = this.projectFilter();
-    const type = this.typeFilter();
-    const known = this.typeState.byId();
 
     const ticketMatches = (link: CodeLink) =>
-      (project === null || (project === NONE ? !link.ticketProject : link.ticketProject === project)) &&
-      (type === null || (type === NONE ? !link.linkTypeId || !known.has(link.linkTypeId) : link.linkTypeId === type));
+      project === null || (project === NONE ? !link.ticketProject : link.ticketProject === project);
 
     const groups = new Map<string, CodeLink[]>();
     for (const link of this.kindLinks()) {
@@ -230,7 +210,7 @@ export class RepositoryPage {
       result.push({
         key,
         data: { type: 'reference', link: first, ticketCount: group.length },
-        // A search or ticket filter that narrows its tickets opens the reference to show them.
+        // A search or the project filter narrowing its tickets opens the reference to show them.
         expanded:
           expanded.has(key) ||
           (!!needle && tickets.some((link) => ticketText(link).includes(needle))) ||
@@ -291,7 +271,6 @@ export class RepositoryPage {
       this.repoFilter();
       this.stateFilter();
       this.projectFilter();
-      this.typeFilter();
       untracked(() => this.first.set(0));
     });
     effect(() => {
@@ -337,7 +316,6 @@ export class RepositoryPage {
     this.repoFilter.set(null);
     this.stateFilter.set(null);
     this.projectFilter.set(null);
-    this.typeFilter.set(null);
   }
 
   protected onPage(event: PaginatorState): void {

@@ -680,9 +680,7 @@ export const en = {
       repository: 'Repository',
       state: 'State',
       project: 'Project',
-      type: 'Link type',
       noProject: 'No project',
-      noType: 'No type',
       clear: 'Clear filters',
     },
     kind: {

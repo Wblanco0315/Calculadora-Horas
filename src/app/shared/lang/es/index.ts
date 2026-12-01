@@ -679,9 +679,7 @@ export const es = {
       repository: 'Repositorio',
       state: 'Estado',
       project: 'Proyecto',
-      type: 'Tipo de vínculo',
       noProject: 'Sin proyecto',
-      noType: 'Sin tipo',
       clear: 'Limpiar filtros',
     },
     kind: {

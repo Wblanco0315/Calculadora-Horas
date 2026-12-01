@@ -88,22 +88,6 @@
         class="w-44"
         styleClass="text-xs!"
       />
-      @if (typeOptions().length > 0) {
-        <p-select
-          [options]="typeOptions()"
-          [ngModel]="typeFilter()"
-          (ngModelChange)="typeFilter.set($event ?? null)"
-          optionLabel="label"
-          optionValue="value"
-          [showClear]="true"
-          [placeholder]="'repository.filter.type' | translate"
-          [ariaLabel]="'repository.filter.type' | translate"
-          appendTo="body"
-          size="small"
-          class="w-36"
-          styleClass="text-xs!"
-        />
-      }
       @if (hasFilters()) {
         <button
           pButton
