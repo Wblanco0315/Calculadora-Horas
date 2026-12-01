@@ -33,8 +33,6 @@ import { LanguageService } from '../../../../core/services/language.service';
 import { TranslatePipe } from '../../../../shared/pipes/translate.pipe';
 import { CodeLink } from '../../../work/interfaces/code-link.interface';
 import { CODE_LINK_STALE_MS, CodeLinkApiService } from '../../../work/services/code-link-api.service';
-import { CodeLinkTypeState } from '../../../work/services/code-link-type.state';
-import { CodeLinkTypeChipComponent } from '../../../work/components/code-link-type-chip/code-link-type-chip.component';
 import { WorkPackageApiService } from '../../../../core/services/openproject/work-package-api.service';
 import { CODE_REF_KINDS, codeRefIcon, codeStateKey, codeStateSeverity, shortRef } from '../../../work/utils/code-ref.util';
 
@@ -65,7 +63,7 @@ const NONE = '__none__';
 /**
  * Overview of everything linked in Bitbucket: one row per pull request, branch or commit (reference,
  * name, branch, repository, state, tickets, date) and its linked tickets below it (ticket,
- * OpenProject project, link type) in a tree table. A click on a reference shows or hides its
+ * OpenProject project) in a tree table. A click on a reference shows or hides its
  * tickets; a click on a ticket opens it.
  */
 @Component({
@@ -86,7 +84,6 @@ const NONE = '__none__';
     TreeTableModule,
     NgIcon,
     TranslatePipe,
-    CodeLinkTypeChipComponent,
   ],
   viewProviders: [
     provideIcons({
@@ -111,7 +108,6 @@ export class RepositoryPage {
   private readonly router = inject(Router);
   private readonly languageService = inject(LanguageService);
   private readonly workPackageApi = inject(WorkPackageApiService);
-  protected readonly typeState = inject(CodeLinkTypeState);
 
   protected readonly isAvailable = this.api.isAvailable;
   protected readonly kind = signal<CodeRefKind>('pr');
@@ -244,8 +240,6 @@ export class RepositoryPage {
   private projectsFilled = false;
 
   constructor() {
-    if (this.isAvailable) void this.typeState.ensureLoaded();
-
     // Links created before the project was cached get it from OpenProject once.
     effect(() => {
       if (!this.links.hasValue() || this.projectsFilled) return;
@@ -277,10 +271,6 @@ export class RepositoryPage {
       const error = this.links.error();
       if (error) this.api.notifyError('overview', error);
     });
-  }
-
-  protected typeOf(link: CodeLink) {
-    return link.linkTypeId ? this.typeState.byId().get(link.linkTypeId) ?? null : null;
   }
 
   /** Reads the subject and project of each ticket from OpenProject and stores them on its links. */
