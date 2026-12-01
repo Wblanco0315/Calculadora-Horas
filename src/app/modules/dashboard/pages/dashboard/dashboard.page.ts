@@ -36,7 +36,7 @@ import {
   tablerLoader2,
   tablerClockHour4,
   tablerBinaryTree2,
-  tablerBrandBitbucket,
+  tablerBrandGit,
 } from '@ng-icons/tabler-icons';
 import { StorageService } from '../../../../core/services/storage.service';
 import { ThemeService } from '../../../../core/services/theme.service';
@@ -111,7 +111,7 @@ export interface NavGroup {
       tablerLoader2,
       tablerClockHour4,
       tablerBinaryTree2,
-      tablerBrandBitbucket,
+      tablerBrandGit,
     }),
   ],
   templateUrl: './dashboard.page.html',
@@ -426,7 +426,7 @@ export class DashboardPage implements OnInit, OnDestroy {
           },
           {
             id: 'repositories',
-            icon: 'tablerBrandBitbucket',
+            icon: 'tablerBrandGit',
             label: this.languageService.t('repository.title'),
             isActive: this.isRepositories(),
             action: () => this.navigateTo('/dashboard/repositories'),
