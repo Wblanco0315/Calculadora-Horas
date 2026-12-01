@@ -21,4 +21,5 @@ pub(crate) mod time_entry;
 pub(crate) mod window;
 pub(crate) mod work_package;
 pub(crate) mod work_node;
+pub(crate) mod work_section;
 pub(crate) mod work_package_edit;

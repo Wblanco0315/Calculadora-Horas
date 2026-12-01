@@ -9,6 +9,7 @@ use rusqlite::Connection;
 
 use crate::model::work_node::{WorkNodeInput, WorkNodeRecord, WorkNodeRow, WorkTree};
 use crate::repository::{tag, work_node};
+use crate::service::work_section;
 
 /// Stable error codes shared with the frontend (`work.error.<code>`).
 pub(crate) mod error {
@@ -96,6 +97,8 @@ pub(crate) fn save_work_node(conn: &mut Connection, input: WorkNodeInput) -> Res
     let tx = conn.transaction().map_err(|e| e.to_string())?;
     if is_new {
         work_node::insert_work_node(&tx, &input).map_err(|e| e.to_string())?;
+        let specs = input.sections.clone().unwrap_or_else(work_section::default_specs);
+        work_section::create_sections(&tx, &input.id, &specs)?;
     } else {
         work_node::update_work_node(&tx, &input).map_err(|e| e.to_string())?;
     }
@@ -208,6 +211,7 @@ mod tests {
             color: None,
             icon: None,
             tag_ids: tags.iter().map(|t| t.to_string()).collect(),
+            sections: None,
         }
     }
 
