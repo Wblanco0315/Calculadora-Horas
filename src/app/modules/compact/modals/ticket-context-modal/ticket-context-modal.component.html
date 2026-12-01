@@ -101,6 +101,16 @@
               }
             </div>
           </p-tab>
+
+          <!-- 5. Code (repositories) Tab -->
+          @if (codeLinksAvailable) {
+            <p-tab value="repositories">
+              <div class="flex items-center gap-1.5 text-xs font-semibold py-0.5">
+                <ng-icon name="tablerBrandGit" size="0.95rem" />
+                <span>{{ 'work.code.title' | translate }}</span>
+              </div>
+            </p-tab>
+          }
         </p-tablist>
 
         <p-tabpanels class="!p-0 !pt-3">
@@ -573,6 +583,20 @@
               }
             </div>
           </p-tabpanel>
+
+          <!-- Tab 5: Code Panel -->
+          @if (codeLinksAvailable) {
+            <p-tabpanel value="repositories">
+              @if (activeTab() === 'repositories' && ticketNumber(); as id) {
+                <app-code-link-section
+                  [ticketId]="id"
+                  [ticketSubject]="ticketData()?.subject ?? null"
+                  [ticketProject]="ticketData()?.project_name ?? null"
+                  layout="list"
+                />
+              }
+            </p-tabpanel>
+          }
         </p-tabpanels>
       </p-tabs>
     }
