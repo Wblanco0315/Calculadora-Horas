@@ -34,8 +34,7 @@ A work management module inside PocketProject where the user:
 | `tag` | Values per category (`category_id`, `value`, unique per category) | 1 ✅ |
 | `work_node_tag` | Own tags of each node (inherited ones are computed on read) | 1 ✅ |
 | `bitbucket_config` | Single row: `email`, `token` (the legacy `workspace` column is written empty). A separate table instead of `app_config` columns, because `save_app_config` overwrites the whole row and would clear them | 2 ✅ |
-| `code_link` | Ticket ↔ code link: `id`, `kind` (`pr` / `branch` / `commit`), `ticket_id`, `ticket_subject`, `workspace`, `repo_slug`, `ref_id` (PR number, branch name or commit hash), `work_node_id` (nullable, `ON DELETE SET NULL`), cached `title`, `detail`, `state`, `author`, `source_branch`, `destination_branch`, `url`, `ref_date`, `synced_at`, `created_at`. Unique on (`ticket_id`, `workspace`, `repo_slug`, `kind`, `ref_id`). Also `link_type_id` (→ `code_link_type`, `ON DELETE SET NULL`) and `ticket_project`. Replaces the first `pr_link` table, whose rows are migrated as `pr` links | 2 ✅ |
-| `code_link_type` | User-defined link types: `id`, `name` (unique, case-insensitive), `color`, `sort_order` | 2 ✅ |
+| `code_link` | Ticket ↔ code link: `id`, `kind` (`pr` / `branch` / `commit`), `ticket_id`, `ticket_subject`, `workspace`, `repo_slug`, `ref_id` (PR number, branch name or commit hash), `work_node_id` (nullable, `ON DELETE SET NULL`), cached `title`, `detail`, `state`, `author`, `source_branch`, `destination_branch`, `url`, `ref_date`, `synced_at`, `created_at`. Unique on (`ticket_id`, `workspace`, `repo_slug`, `kind`, `ref_id`). Also `ticket_project`. Replaces the first `pr_link` table, whose rows are migrated as `pr` links | 2 ✅ |
 | `work_node_repository` | Default Bitbucket repos per package, inherited downwards (pre-selects the repo in the PR picker) | 3 |
 | Commit history per branch | Recent commits of a linked branch, cached with the last sync date | 3 |
 | `work_template` | Saved sub-tree structures (e.g. Development/QA/Prod) | 4 |
@@ -109,9 +108,8 @@ Verified against the real Bitbucket API (WPOSS workspace) for authentication, wo
 | `get_ticket_code_links(ticket_id)` | Links of one ticket (PRs, then branches, then commits) |
 | `get_work_node_code_links(work_node_id, include_descendants)` | Links of a package, optionally including its sub-tree |
 | `link_code_ref(link)` | Reads the reference from Bitbucket and creates (or refreshes) the link |
-| `update_code_link(update)` | Changes the type and package of a link |
+| `update_code_link(update)` | Changes the package of a link |
 | `set_code_link_ticket_info(ticket_id, subject, project)` | Stores the ticket subject and OpenProject project on every link of the ticket |
-| `get_code_link_types` / `save_code_link_type` / `delete_code_link_type` | User-defined link types |
 | `unlink_code_ref(id)` | Deletes the link |
 | `refresh_code_links(ids)` | Re-reads PRs and branches (commits never change); a branch that no longer exists is marked `DELETED` |
 

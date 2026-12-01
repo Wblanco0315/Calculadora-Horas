@@ -54,7 +54,6 @@ src-tauri/src/
 │   ├── mcp_api.rs          MCP local API: operation dispatch (local first, then OpenProject), lock_version / user_authorized / same-origin guards, interface actions
 │   ├── mcp_contract.rs     App <-> pocketproject-mcp contract: protocol version, min MCP version, package spec, single system prompt (resources/mcp/system-prompt.md)
 │   ├── code_link.rs        Code links: sub-tree listing, link with data read from Bitbucket, refresh of PRs and branches (deleted branches marked DELETED)
-│   ├── code_link_type.rs   Link types: name validation (required, unique), save, delete
 │   ├── code_ref.rs         PRs, branches and commits of a repo: search per kind, ticket-number suggestions, single reads
 │   ├── project.rs
 │   ├── report.rs           Paged time-cost report loading (fetch_time_cost_report_entries fails on HTTP errors; the report command keeps returning [])
@@ -83,8 +82,7 @@ src-tauri/src/
 │   ├── connection.rs       Database path, connection setup, timestamp helper
 │   ├── favorite_ticket.rs  favorite_tickets table
 │   ├── migration.rs        CREATE TABLE + additive ALTER TABLE migrations
-│   ├── code_link.rs        code_link table (ticket ↔ PR / branch / commit links with cached data, type and ticket project; migrates the old pr_link rows)
-│   ├── code_link_type.rs   code_link_type table (user-defined link types)
+│   ├── code_link.rs        code_link table (ticket ↔ PR / branch / commit links with cached data and ticket project; migrates the old pr_link rows)
 │   ├── statistic.rs        time_entry_daily_statistic cache (OpenProject time entries per day/project), unsynced totals, AI counter
 │   ├── tag.rs              tag_category and tag tables
 │   └── work_node.rs        work_node and work_node_tag tables

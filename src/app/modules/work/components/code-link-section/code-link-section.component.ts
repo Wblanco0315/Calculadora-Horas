@@ -4,7 +4,6 @@ import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { openUrl } from '@tauri-apps/plugin-opener';
 import { ButtonDirective } from 'primeng/button';
-import { TableModule } from 'primeng/table';
 import { Tag } from 'primeng/tag';
 import { ToggleSwitch } from 'primeng/toggleswitch';
 import { Skeleton } from 'primeng/skeleton';
@@ -12,7 +11,7 @@ import { ConfirmDialog } from 'primeng/confirmdialog';
 import { ConfirmationService } from 'primeng/api';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
-  tablerBrandBitbucket,
+  tablerBrandGit,
   tablerExternalLink,
   tablerGitBranch,
   tablerGitCommit,
@@ -26,6 +25,7 @@ import {
 import { CodeLink, CodeLinkFormRequest } from '../../interfaces/code-link.interface';
 import { CODE_LINK_STALE_MS, CodeLinkApiService } from '../../services/code-link-api.service';
 import { CodeLinkFormComponent } from '../../modals/code-link-form/code-link-form.component';
+import { CodeReferenceTableComponent } from '../code-reference-table/code-reference-table.component';
 import { BitbucketApiService } from '../../../../core/services/bitbucket/bitbucket-api.service';
 import { LanguageService } from '../../../../core/services/language.service';
 import { TranslatePipe } from '../../../../shared/pipes/translate.pipe';
@@ -34,7 +34,7 @@ import { codeRefIcon, codeStateKey, codeStateSeverity, shortRef } from '../../ut
 /**
  * "Repositorios" section: the pull requests, branches and commits linked to one ticket (ticket
  * detail, `list` layout) or to one package and optionally its sub-tree (package detail, `table`
- * layout). Cached links show at once; pull requests and branches older than `CODE_LINK_STALE_MS`
+ * layout, listed with the same code reference table as the Repositorios page). Cached links show at once; pull requests and branches older than `CODE_LINK_STALE_MS`
  * are refreshed from Bitbucket in the background (commits never change).
  */
 @Component({
@@ -45,7 +45,6 @@ import { codeRefIcon, codeStateKey, codeStateSeverity, shortRef } from '../../ut
     NgTemplateOutlet,
     FormsModule,
     ButtonDirective,
-    TableModule,
     Tag,
     ToggleSwitch,
     Skeleton,
@@ -53,11 +52,12 @@ import { codeRefIcon, codeStateKey, codeStateSeverity, shortRef } from '../../ut
     NgIcon,
     TranslatePipe,
     CodeLinkFormComponent,
+    CodeReferenceTableComponent,
   ],
   providers: [ConfirmationService],
   viewProviders: [
     provideIcons({
-      tablerBrandBitbucket,
+      tablerBrandGit,
       tablerExternalLink,
       tablerGitBranch,
       tablerGitCommit,
