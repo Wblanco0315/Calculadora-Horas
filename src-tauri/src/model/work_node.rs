@@ -3,7 +3,6 @@
 use serde::{Deserialize, Serialize};
 
 use crate::model::tag::TagCategoryRecord;
-use crate::model::work_section::SectionSpec;
 
 /// Stored node row, without tags.
 #[derive(Debug, Clone)]
@@ -54,10 +53,6 @@ pub(crate) struct WorkNodeInput {
     pub icon: Option<String>,
     #[serde(default)]
     pub tag_ids: Vec<String>,
-    /// Tabs of a new node (from a template). Ignored on update; a new node without them gets the
-    /// built-in tabs.
-    #[serde(default)]
-    pub sections: Option<Vec<SectionSpec>>,
 }
 
 /// Whole work tree: every node (flat, ordered by parent then `sort_order`) and the tag catalog.

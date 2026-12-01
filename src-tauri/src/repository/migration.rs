@@ -78,7 +78,6 @@ pub(crate) fn init_tables(conn: &Connection) -> Result<()> {
     )?;
 
     init_work_node_tables(conn)?;
-    init_work_section_tables(conn)?;
     init_bitbucket_tables(conn)?;
 
     Ok(())
@@ -122,78 +121,6 @@ fn init_work_node_tables(conn: &Connection) -> Result<()> {
             tag_id TEXT NOT NULL REFERENCES tag(id) ON DELETE CASCADE,
             PRIMARY KEY (node_id, tag_id)
         );",
-    )
-}
-
-/// Package sections (the tabs of a node) with their content, and the templates saved by the user.
-fn init_work_section_tables(conn: &Connection) -> Result<()> {
-    conn.execute_batch(
-        "CREATE TABLE IF NOT EXISTS work_section (
-            id TEXT PRIMARY KEY,
-            node_id TEXT NOT NULL REFERENCES work_node(id) ON DELETE CASCADE,
-            kind TEXT NOT NULL CHECK (kind IN ('info', 'subpackages', 'repositories', 'page', 'kanban', 'todo', 'calendar')),
-            title TEXT NOT NULL DEFAULT '',
-            content TEXT NOT NULL DEFAULT '',
-            sort_order INTEGER NOT NULL DEFAULT 0,
-            created_at TEXT NOT NULL,
-            updated_at TEXT NOT NULL
-        );
-        CREATE INDEX IF NOT EXISTS idx_work_section_node ON work_section(node_id);
-
-        CREATE TABLE IF NOT EXISTS work_kanban_column (
-            id TEXT PRIMARY KEY,
-            section_id TEXT NOT NULL REFERENCES work_section(id) ON DELETE CASCADE,
-            title TEXT NOT NULL,
-            color TEXT,
-            sort_order INTEGER NOT NULL DEFAULT 0
-        );
-        CREATE INDEX IF NOT EXISTS idx_work_kanban_column_section ON work_kanban_column(section_id);
-
-        CREATE TABLE IF NOT EXISTS work_item (
-            id TEXT PRIMARY KEY,
-            section_id TEXT NOT NULL REFERENCES work_section(id) ON DELETE CASCADE,
-            column_id TEXT REFERENCES work_kanban_column(id) ON DELETE CASCADE,
-            title TEXT NOT NULL,
-            notes TEXT NOT NULL DEFAULT '',
-            done INTEGER NOT NULL DEFAULT 0,
-            due_date TEXT,
-            ticket_id INTEGER,
-            sort_order INTEGER NOT NULL DEFAULT 0,
-            created_at TEXT NOT NULL,
-            updated_at TEXT NOT NULL
-        );
-        CREATE INDEX IF NOT EXISTS idx_work_item_section ON work_item(section_id);
-
-        CREATE TABLE IF NOT EXISTS work_event (
-            id TEXT PRIMARY KEY,
-            section_id TEXT NOT NULL REFERENCES work_section(id) ON DELETE CASCADE,
-            title TEXT NOT NULL,
-            notes TEXT NOT NULL DEFAULT '',
-            start_at TEXT NOT NULL,
-            end_at TEXT,
-            all_day INTEGER NOT NULL DEFAULT 0,
-            color TEXT,
-            ticket_id INTEGER,
-            created_at TEXT NOT NULL,
-            updated_at TEXT NOT NULL
-        );
-        CREATE INDEX IF NOT EXISTS idx_work_event_section ON work_event(section_id);
-
-        CREATE TABLE IF NOT EXISTS work_template (
-            id TEXT PRIMARY KEY,
-            name TEXT NOT NULL UNIQUE COLLATE NOCASE,
-            icon TEXT,
-            color TEXT,
-            sections TEXT NOT NULL DEFAULT '[]',
-            created_at TEXT NOT NULL
-        );
-
-        -- Nodes created before sections existed get the three built-in tabs.
-        INSERT INTO work_section (id, node_id, kind, title, content, sort_order, created_at, updated_at)
-        SELECT lower(hex(randomblob(16))), n.id, k.kind, '', '', k.ord, n.created_at, n.created_at
-        FROM work_node n
-        CROSS JOIN (SELECT 'info' AS kind, 0 AS ord UNION ALL SELECT 'subpackages', 1 UNION ALL SELECT 'repositories', 2) k
-        WHERE NOT EXISTS (SELECT 1 FROM work_section s WHERE s.node_id = n.id);",
     )
 }
 

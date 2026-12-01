@@ -14,7 +14,7 @@ use tauri_plugin_log::{RotationStrategy, Target, TargetKind};
 
 use crate::command::{
     activity, app as app_command, attachment, bitbucket as bitbucket_command, board, config, connection, favorite_ticket, mcp,
-    code_link, project, report, statistic, tag, ticket, time_entry, window as window_command, work_node, work_section,
+    code_link, project, report, statistic, tag, ticket, time_entry, window as window_command, work_node,
     work_package,
 };
 
@@ -106,23 +106,6 @@ pub fn run() {
             work_node::move_work_node,
             work_node::set_work_node_archived,
             work_node::delete_work_node,
-            work_section::get_work_sections,
-            work_section::save_work_section,
-            work_section::save_work_section_content,
-            work_section::reorder_work_sections,
-            work_section::delete_work_section,
-            work_section::get_work_section_data,
-            work_section::save_kanban_column,
-            work_section::reorder_kanban_columns,
-            work_section::delete_kanban_column,
-            work_section::save_work_item,
-            work_section::move_work_item,
-            work_section::delete_work_item,
-            work_section::save_work_event,
-            work_section::delete_work_event,
-            work_section::get_work_templates,
-            work_section::save_work_template,
-            work_section::delete_work_template,
             tag::save_tag_category,
             tag::delete_tag_category,
             tag::save_tag,

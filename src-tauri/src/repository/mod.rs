@@ -10,4 +10,3 @@ pub(crate) mod migration;
 pub(crate) mod statistic;
 pub(crate) mod tag;
 pub(crate) mod work_node;
-pub(crate) mod work_section;
