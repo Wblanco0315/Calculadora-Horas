@@ -3,7 +3,6 @@ import { FormField, form, maxLength, required, submit } from '@angular/forms/sig
 import { Dialog } from 'primeng/dialog';
 import { ButtonDirective } from 'primeng/button';
 import { InputText } from 'primeng/inputtext';
-import { Textarea } from 'primeng/textarea';
 import { Select } from 'primeng/select';
 import { MultiSelect } from 'primeng/multiselect';
 import { ColorPicker } from 'primeng/colorpicker';
@@ -24,7 +23,6 @@ import {
 
 interface WorkNodeFormModel {
   name: string;
-  description: string;
   icon: string;
   color: string;
   tagIds: string[];
@@ -32,7 +30,7 @@ interface WorkNodeFormModel {
 
 const NAME_MAX_LENGTH = 120;
 
-/** Create or edit a work package: name, description, icon, color and own tags. */
+/** Create or edit a work package: name, icon, color and own tags (the description is edited in the package detail). */
 @Component({
   selector: 'app-work-node-form',
   standalone: true,
@@ -41,7 +39,6 @@ const NAME_MAX_LENGTH = 120;
     Dialog,
     ButtonDirective,
     InputText,
-    Textarea,
     Select,
     MultiSelect,
     ColorPicker,
@@ -85,7 +82,6 @@ export class WorkNodeFormComponent {
     const node = this.request()?.node;
     return {
       name: node?.name ?? '',
-      description: node?.description ?? '',
       icon: node?.icon ?? DEFAULT_WORK_NODE_ICON,
       color: node?.color ?? DEFAULT_WORK_NODE_COLOR,
       tagIds: node ? [...node.tagIds] : [],
@@ -130,7 +126,7 @@ export class WorkNodeFormComponent {
             id: request.node?.id ?? crypto.randomUUID(),
             parentId: request.node ? request.node.parentId : request.parentId,
             name: value.name.trim(),
-            description: value.description.trim() || null,
+            description: request.node?.description ?? null,
             icon: value.icon || null,
             color: normalizeHexColor(value.color),
             tagIds: value.tagIds,

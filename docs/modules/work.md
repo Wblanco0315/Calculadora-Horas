@@ -19,7 +19,7 @@ modules/work/
 │   └── tag-category-editor/        # One category and its values inside the tag manager
 ├── modals/
 │   ├── code-link-form/             # Link a ticket to a PR, branch or commit (ticket, package, workspace, repo, kind, list, suggestions) or edit a link (package)
-│   ├── work-node-form/             # Create / edit a package (Signal Forms)
+│   ├── work-node-form/             # Create / edit a package (Signal Forms): name, icon, color and own tags; the description is edited in the Información tab
 │   └── tag-manager/                # Tag categories and values
 ├── services/
 │   ├── code-link-api.service.ts    # Code link commands (desktop only) and translated error toasts
@@ -43,7 +43,7 @@ The dashboard renders `/dashboard/work` full-bleed (`DashboardPage.isFullBleed`:
 - **Right, `p-sidebar-main`**:
   - toolbar with the `pSidebarTrigger` (shows or hides the tree) and a `p-breadcrumb` with the selected package's path: every package shows its colored icon, ancestors are clickable, and the current package also shows "Archivado" when archived;
   - below it, the package detail as `p-tabs`, which uses all the remaining width and scrolls on its own:
-    - **Información** (first, the default): tags (own and inherited), then the description rendered as Markdown (`shared/components/markdown-view`, GFM via `marked`; links open in the system browser). The description box scrolls on its own when it is taller than the panel, and each tab panel scrolls independently;
+    - **Información** (first, the default): tags (own and inherited), then the description rendered as Markdown (`shared/components/markdown-view`, GFM via `marked`; links open in the system browser). "Editar" (or the empty placeholder) edits it in place with `rich-text-editor` (Markdown WYSIWYG; Ctrl+Enter saves, Esc cancels) and saves it with `save_work_node`. The description box scrolls on its own when it is taller than the panel, and each tab panel scrolls independently;
     - **Subpaquetes**: the whole sub-tree in a `p-treetable` (name, own tags, descendant count; expansion shared with the sidebar tree);
     - **Repositorios**: `code-link-section` (see below), created only while the tab is active.
   - The actions (Nuevo subpaquete, Editar, Archivar/Restaurar, Eliminar) sit at the right of the tab bar.

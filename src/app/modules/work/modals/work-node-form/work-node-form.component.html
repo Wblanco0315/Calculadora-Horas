@@ -41,24 +41,6 @@
       }
     </div>
 
-    <!-- Description -->
-    <div>
-      <label for="work-node-description" class="mb-1 block text-xs font-semibold text-slate-700 dark:text-zinc-300">
-        {{ 'work.form.description' | translate }}
-      </label>
-      <textarea
-        id="work-node-description"
-        pTextarea
-        rows="6"
-        [formField]="nodeForm.description"
-        class="max-h-[40vh] w-full resize-y font-mono text-xs"
-        aria-describedby="work-node-description-hint"
-      ></textarea>
-      <small id="work-node-description-hint" class="mt-1 block text-[11px] text-slate-500 dark:text-zinc-400">
-        {{ 'work.form.markdownHint' | translate }}
-      </small>
-    </div>
-
     <!-- Icon and color -->
     <div class="grid grid-cols-1 gap-3 sm:grid-cols-[7rem_1fr]">
       <div>

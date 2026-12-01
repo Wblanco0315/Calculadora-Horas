@@ -1,4 +1,4 @@
-import { Component, computed, inject, input, output } from '@angular/core';
+import { Component, computed, inject, input, linkedSignal, output, signal } from '@angular/core';
 import { ButtonDirective } from 'primeng/button';
 import { TreeTableModule } from 'primeng/treetable';
 import { Tab, TabList, TabPanel, TabPanels, Tabs } from 'primeng/tabs';
@@ -10,6 +10,7 @@ import {
   tablerBinaryTree2,
   tablerBrandGit,
   tablerInfoCircle,
+  tablerDeviceFloppy,
   tablerPencil,
   tablerPlus,
   tablerTrash,
@@ -20,6 +21,7 @@ import { TagChipComponent } from '../tag-chip/tag-chip.component';
 import { CodeLinkSectionComponent } from '../code-link-section/code-link-section.component';
 import { TranslatePipe } from '../../../../shared/pipes/translate.pipe';
 import { MarkdownViewComponent } from '../../../../shared/components/markdown-view/markdown-view.component';
+import { RichTextEditorComponent } from '../../../../shared/components/rich-text-editor/rich-text-editor.component';
 import { LanguageService } from '../../../../core/services/language.service';
 import { WORK_NODE_ICON_SET, workNodeColor, workNodeIcon } from '../../utils/work-node-style.util';
 
@@ -41,7 +43,7 @@ const DELETE_MESSAGE_KEYS = ['work.confirm.delete', 'work.confirm.deleteWithChil
 @Component({
   selector: 'app-work-node-detail',
   standalone: true,
-  imports: [ButtonDirective, TreeTableModule, Tabs, TabList, Tab, TabPanels, TabPanel, NgIcon, TranslatePipe, TagChipComponent, CodeLinkSectionComponent, MarkdownViewComponent],
+  imports: [ButtonDirective, TreeTableModule, Tabs, TabList, Tab, TabPanels, TabPanel, NgIcon, TranslatePipe, TagChipComponent, CodeLinkSectionComponent, MarkdownViewComponent, RichTextEditorComponent],
   viewProviders: [
     provideIcons({
       ...WORK_NODE_ICON_SET,
@@ -50,6 +52,7 @@ const DELETE_MESSAGE_KEYS = ['work.confirm.delete', 'work.confirm.deleteWithChil
       tablerBinaryTree2,
       tablerBrandGit,
       tablerInfoCircle,
+      tablerDeviceFloppy,
       tablerPencil,
       tablerPlus,
       tablerTrash,
@@ -68,6 +71,11 @@ export class WorkNodeDetailComponent {
   readonly addChild = output<string>();
 
   protected readonly tags = computed(() => this.state.resolveTags(this.node()));
+
+  /** Description edited in place (Markdown); closes when another package is selected. */
+  protected readonly isEditingDescription = linkedSignal({ source: () => this.node().id, computation: () => false });
+  protected readonly descriptionDraft = signal('');
+  protected readonly isSavingDescription = signal(false);
 
   /**
    * Every package below the selected one, as tree table rows with their own tags and descendant
@@ -95,6 +103,34 @@ export class WorkNodeDetailComponent {
 
   protected readonly iconOf = workNodeIcon;
   protected readonly colorOf = workNodeColor;
+
+  protected startEditDescription(): void {
+    this.descriptionDraft.set(this.node().description ?? '');
+    this.isEditingDescription.set(true);
+  }
+
+  protected async saveDescription(): Promise<void> {
+    if (this.isSavingDescription()) return;
+    const node = this.node();
+    this.isSavingDescription.set(true);
+    try {
+      const saved = await this.state.saveNode(
+        {
+          id: node.id,
+          parentId: node.parentId,
+          name: node.name,
+          description: this.descriptionDraft().trim() || null,
+          color: node.color,
+          icon: node.icon,
+          tagIds: node.tagIds,
+        },
+        false
+      );
+      if (saved) this.isEditingDescription.set(false);
+    } finally {
+      this.isSavingDescription.set(false);
+    }
+  }
 
   protected toggleArchived(): void {
     const node = this.node();
