@@ -12,7 +12,7 @@ use crate::model::bitbucket::{kind, CodeRef};
 use crate::model::code_link::{CodeLink, CodeLinkInput, CodeLinkUpdate};
 use crate::repository::connection::open_connection;
 use crate::repository::code_link::LinkMeta;
-use crate::repository::{code_link, code_link_type, work_node};
+use crate::repository::{code_link, work_node};
 use crate::service::bitbucket::require_config;
 use crate::service::code_ref;
 use crate::service::work_node::error as work_error;
@@ -54,7 +54,7 @@ pub(crate) async fn link(app: &AppHandle, input: CodeLinkInput) -> Result<CodeLi
     let config = require_config(app)?;
     {
         let conn = open_connection(app).map_err(|e| e.to_string())?;
-        validate_references(&conn, input.work_node_id.as_deref(), input.link_type_id.as_deref())?;
+        validate_work_node(&conn, input.work_node_id.as_deref())?;
     }
 
     let client = BitbucketClient::new(&config)?;
@@ -66,7 +66,6 @@ pub(crate) async fn link(app: &AppHandle, input: CodeLinkInput) -> Result<CodeLi
         ticket_subject: non_empty(input.ticket_subject.as_deref()),
         ticket_project: non_empty(input.ticket_project.as_deref()),
         work_node_id: input.work_node_id.as_deref(),
-        link_type_id: input.link_type_id.as_deref(),
     };
     let id = code_link::upsert(&conn, input.ticket_id, workspace, &meta, &reference, now_millis())
         .map_err(|e| e.to_string())?;
@@ -76,11 +75,11 @@ pub(crate) async fn link(app: &AppHandle, input: CodeLinkInput) -> Result<CodeLi
         .ok_or_else(|| work_error::NOT_FOUND.to_string())
 }
 
-/// Changes the type and package of a link; the reference itself cannot change.
+/// Changes the package of a link; the reference itself cannot change.
 pub(crate) fn update(app: &AppHandle, update: CodeLinkUpdate) -> Result<CodeLink, String> {
     let conn = open_connection(app).map_err(|e| e.to_string())?;
-    validate_references(&conn, update.work_node_id.as_deref(), update.link_type_id.as_deref())?;
-    let changed = code_link::update_link(&conn, update.id, update.link_type_id.as_deref(), update.work_node_id.as_deref())
+    validate_work_node(&conn, update.work_node_id.as_deref())?;
+    let changed = code_link::update_link(&conn, update.id, update.work_node_id.as_deref())
         .map_err(|e| e.to_string())?;
     if changed == 0 {
         return Err(work_error::NOT_FOUND.to_string());
@@ -104,15 +103,10 @@ fn non_empty(value: Option<&str>) -> Option<&str> {
     value.map(str::trim).filter(|s| !s.is_empty())
 }
 
-/// The package and link type, when given, must exist.
-fn validate_references(conn: &Connection, work_node_id: Option<&str>, link_type_id: Option<&str>) -> Result<(), String> {
+/// The package, when given, must exist.
+fn validate_work_node(conn: &Connection, work_node_id: Option<&str>) -> Result<(), String> {
     if let Some(node_id) = work_node_id {
         if !work_node::exists(conn, node_id).map_err(|e| e.to_string())? {
-            return Err(work_error::NOT_FOUND.to_string());
-        }
-    }
-    if let Some(type_id) = link_type_id {
-        if !code_link_type::exists(conn, type_id).map_err(|e| e.to_string())? {
             return Err(work_error::NOT_FOUND.to_string());
         }
     }
@@ -308,28 +302,56 @@ mod tests {
     }
 
     #[test]
-    fn edits_type_and_package_and_fills_ticket_info() {
+    fn edits_package_and_fills_ticket_info() {
         let conn = setup();
-        conn.execute(
-            "INSERT INTO code_link_type (id, name, sort_order, created_at) VALUES ('hotfix', 'Hotfix', 0, '0')",
-            [],
-        )
-        .unwrap();
         let id = upsert_test(&conn, 100, None, Some("child"), &reference("pr", "1", "OPEN"), 1).unwrap();
         upsert_test(&conn, 100, None, None, &reference("branch", "feature/x", ""), 1).unwrap();
 
-        assert_eq!(code_link::update_link(&conn, id, Some("hotfix"), None).unwrap(), 1);
+        assert_eq!(code_link::update_link(&conn, id, None).unwrap(), 1);
         code_link::set_ticket_info(&conn, 100, Some("Login"), Some("Banco X")).unwrap();
         let links = code_link::find_by_ticket(&conn, 100).unwrap();
         let pr = links.iter().find(|l| l.id == id).unwrap();
-        assert_eq!(pr.link_type_id.as_deref(), Some("hotfix"));
         assert_eq!(pr.work_node_id, None);
         assert!(links.iter().all(|l| l.ticket_project.as_deref() == Some("Banco X")));
+    }
 
-        // Deleting the type leaves the link without type.
-        conn.execute("DELETE FROM code_link_type WHERE id = 'hotfix'", []).unwrap();
-        let pr = code_link::find_by_ids(&conn, &[id]).unwrap().pop().unwrap();
-        assert_eq!(pr.link_type_id, None);
+    #[test]
+    fn drops_the_link_types_of_earlier_builds() {
+        let conn = Connection::open_in_memory().unwrap();
+        conn.execute_batch(
+            "PRAGMA foreign_keys = ON;
+            CREATE TABLE work_node (id TEXT PRIMARY KEY);
+            CREATE TABLE code_link_type (id TEXT PRIMARY KEY, name TEXT NOT NULL);
+            CREATE TABLE code_link (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                ticket_id INTEGER NOT NULL,
+                work_node_id TEXT REFERENCES work_node(id) ON DELETE SET NULL,
+                UNIQUE (ticket_id, work_node_id)
+            );
+            ALTER TABLE code_link ADD COLUMN link_type_id TEXT REFERENCES code_link_type(id) ON DELETE SET NULL;
+            ALTER TABLE code_link ADD COLUMN ticket_project TEXT;
+            INSERT INTO code_link_type (id, name) VALUES ('hotfix', 'Hotfix');
+            INSERT INTO code_link (ticket_id, link_type_id, ticket_project) VALUES (100, 'hotfix', 'Banco X');",
+        )
+        .unwrap();
+        migration::drop_link_types(&conn).unwrap();
+        let has_table: bool = conn
+            .query_row("SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE name = 'code_link_type')", [], |r| r.get(0))
+            .unwrap();
+        assert!(!has_table);
+        let has_column: bool = conn
+            .query_row("SELECT EXISTS(SELECT 1 FROM pragma_table_info('code_link') WHERE name = 'link_type_id')", [], |r| r.get(0))
+            .unwrap();
+        assert!(!has_column);
+        let project: String = conn.query_row("SELECT ticket_project FROM code_link WHERE ticket_id = 100", [], |r| r.get(0)).unwrap();
+        assert_eq!(project, "Banco X");
+        // The unique constraint survives the rebuild.
+        assert!(conn.execute("INSERT INTO code_link (ticket_id, work_node_id) VALUES (100, NULL)", []).is_ok());
+        conn.execute("INSERT INTO work_node (id) VALUES ('n')", []).unwrap();
+        conn.execute("INSERT INTO code_link (ticket_id, work_node_id) VALUES (100, 'n')", []).unwrap();
+        assert!(conn.execute("INSERT INTO code_link (ticket_id, work_node_id) VALUES (100, 'n')", []).is_err());
+        // Running it again on a clean database does nothing.
+        migration::drop_link_types(&conn).unwrap();
     }
 
     #[test]

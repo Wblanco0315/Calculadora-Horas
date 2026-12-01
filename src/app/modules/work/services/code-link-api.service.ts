@@ -3,8 +3,6 @@ import { invoke, isTauri } from '@tauri-apps/api/core';
 import {
   CodeLink,
   CodeLinkInput,
-  CodeLinkType,
-  CodeLinkTypeInput,
   CodeLinkUpdate,
 } from '../interfaces/code-link.interface';
 import { ErrorReportService } from '../../../core/services/error-report.service';
@@ -39,7 +37,7 @@ export class CodeLinkApiService {
     return invoke<CodeLink>('link_code_ref', { link });
   }
 
-  /** Changes the type and package of a link. */
+  /** Changes the package of a link. */
   update(update: CodeLinkUpdate): Promise<CodeLink> {
     return invoke<CodeLink>('update_code_link', { update });
   }
@@ -47,18 +45,6 @@ export class CodeLinkApiService {
   /** Stores the ticket subject and OpenProject project on every link of the ticket. */
   setTicketInfo(ticketId: number, subject: string | null, project: string | null): Promise<void> {
     return invoke<void>('set_code_link_ticket_info', { ticketId, subject, project });
-  }
-
-  getTypes(): Promise<CodeLinkType[]> {
-    return invoke<CodeLinkType[]>('get_code_link_types');
-  }
-
-  saveType(linkType: CodeLinkTypeInput): Promise<CodeLinkType[]> {
-    return invoke<CodeLinkType[]>('save_code_link_type', { linkType });
-  }
-
-  deleteType(id: string): Promise<CodeLinkType[]> {
-    return invoke<CodeLinkType[]>('delete_code_link_type', { id });
   }
 
   unlink(id: number): Promise<void> {

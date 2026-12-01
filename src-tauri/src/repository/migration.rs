@@ -158,24 +158,68 @@ fn init_bitbucket_tables(conn: &Connection) -> Result<()> {
             UNIQUE (ticket_id, workspace, repo_slug, kind, ref_id)
         );
         CREATE INDEX IF NOT EXISTS idx_code_link_ticket ON code_link(ticket_id);
-        CREATE INDEX IF NOT EXISTS idx_code_link_node ON code_link(work_node_id);
-
-        CREATE TABLE IF NOT EXISTS code_link_type (
-            id TEXT PRIMARY KEY,
-            name TEXT NOT NULL UNIQUE COLLATE NOCASE,
-            color TEXT,
-            sort_order INTEGER NOT NULL DEFAULT 0,
-            created_at TEXT NOT NULL
-        );",
+        CREATE INDEX IF NOT EXISTS idx_code_link_node ON code_link(work_node_id);",
     )?;
-    // Additive columns (ignored when they already exist): the user-defined link type and the
-    // OpenProject project of the ticket.
-    let _ = conn.execute(
-        "ALTER TABLE code_link ADD COLUMN link_type_id TEXT REFERENCES code_link_type(id) ON DELETE SET NULL",
-        [],
-    );
+    // Additive column (ignored when it already exists): the OpenProject project of the ticket.
     let _ = conn.execute("ALTER TABLE code_link ADD COLUMN ticket_project TEXT", []);
+    drop_link_types(conn)?;
     migrate_pr_links(conn)
+}
+
+/// Earlier development builds had user-defined link types (`code_link_type` and
+/// `code_link.link_type_id`); the feature was removed, so drop both where they exist.
+pub(crate) fn drop_link_types(conn: &Connection) -> Result<()> {
+    let has_column: bool = conn.query_row(
+        "SELECT EXISTS(SELECT 1 FROM pragma_table_info('code_link') WHERE name = 'link_type_id')",
+        [],
+        |row| row.get(0),
+    )?;
+    if has_column {
+        // A column used by a foreign key cannot be dropped: rebuild the table without it.
+        let columns: Vec<String> = conn
+            .prepare("SELECT name FROM pragma_table_info('code_link') WHERE name <> 'link_type_id' ORDER BY cid")?
+            .query_map([], |row| row.get(0))?
+            .collect::<Result<_>>()?;
+        let sql: String = conn.query_row(
+            "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'code_link'",
+            [],
+            |row| row.get(0),
+        )?;
+        let create = strip_link_type_column(&sql).replacen("CREATE TABLE code_link", "CREATE TABLE code_link_new", 1);
+        let list = columns.join(", ");
+        conn.execute_batch(&format!(
+            "PRAGMA foreign_keys = OFF;
+            BEGIN;
+            {create};
+            INSERT INTO code_link_new ({list}) SELECT {list} FROM code_link;
+            DROP TABLE code_link;
+            ALTER TABLE code_link_new RENAME TO code_link;
+            CREATE INDEX IF NOT EXISTS idx_code_link_ticket ON code_link(ticket_id);
+            CREATE INDEX IF NOT EXISTS idx_code_link_node ON code_link(work_node_id);
+            COMMIT;
+            PRAGMA foreign_keys = ON;"
+        ))?;
+    }
+    conn.execute("DROP TABLE IF EXISTS code_link_type", [])?;
+    Ok(())
+}
+
+/// The `CREATE TABLE` statement without its `link_type_id` column definition.
+fn strip_link_type_column(sql: &str) -> String {
+    let start = match sql.find("link_type_id") {
+        Some(index) => index,
+        None => return sql.to_string(),
+    };
+    // The definition runs from the comma before it up to the next comma or the closing parenthesis.
+    let before = sql[..start].rfind(',').unwrap_or(start);
+    let rest = &sql[start..];
+    let end = rest.find(',').or_else(|| rest.rfind(')')).map(|i| start + i).unwrap_or(sql.len());
+    if sql[end..].starts_with(',') {
+        // Not the last column: drop the definition and its trailing comma.
+        format!("{}{}", &sql[..start], &sql[end + 1..].trim_start())
+    } else {
+        format!("{}{}", &sql[..before], &sql[end..])
+    }
 }
 
 /// The first version only linked pull requests (`pr_link`): move those rows into `code_link`.

@@ -26,8 +26,6 @@ import {
 import { CodeLink, CodeLinkFormRequest } from '../../interfaces/code-link.interface';
 import { CODE_LINK_STALE_MS, CodeLinkApiService } from '../../services/code-link-api.service';
 import { CodeLinkFormComponent } from '../../modals/code-link-form/code-link-form.component';
-import { CodeLinkTypeState } from '../../services/code-link-type.state';
-import { CodeLinkTypeChipComponent } from '../code-link-type-chip/code-link-type-chip.component';
 import { BitbucketApiService } from '../../../../core/services/bitbucket/bitbucket-api.service';
 import { LanguageService } from '../../../../core/services/language.service';
 import { TranslatePipe } from '../../../../shared/pipes/translate.pipe';
@@ -55,7 +53,6 @@ import { codeRefIcon, codeStateKey, codeStateSeverity, shortRef } from '../../ut
     NgIcon,
     TranslatePipe,
     CodeLinkFormComponent,
-    CodeLinkTypeChipComponent,
   ],
   providers: [ConfirmationService],
   viewProviders: [
@@ -81,7 +78,6 @@ export class CodeLinkSectionComponent {
   private readonly confirmation = inject(ConfirmationService);
   private readonly languageService = inject(LanguageService);
   private readonly router = inject(Router);
-  protected readonly typeState = inject(CodeLinkTypeState);
 
   /** Ticket mode: the links of this ticket. */
   readonly ticketId = input<number | null>(null);
@@ -136,7 +132,6 @@ export class CodeLinkSectionComponent {
   private readonly refreshedIds = new Set<number>();
 
   constructor() {
-    if (this.isAvailable) void this.typeState.ensureLoaded();
     // Background refresh of stale pull requests and branches once Bitbucket is configured.
     effect(() => {
       const rows = this.rows();
@@ -163,13 +158,9 @@ export class CodeLinkSectionComponent {
     });
   }
 
-  /** Opens the form on an existing link to change its type or package. */
+  /** Opens the form on an existing link to change its package. */
   protected editLink(link: CodeLink): void {
     this.formRequest.set({ ticketId: link.ticketId, ticketSubject: link.ticketSubject, workNodeId: link.workNodeId, link });
-  }
-
-  protected typeOf(link: CodeLink) {
-    return link.linkTypeId ? this.typeState.byId().get(link.linkTypeId) ?? null : null;
   }
 
   protected openSettings(): void {

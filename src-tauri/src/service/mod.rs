@@ -5,7 +5,6 @@ pub(crate) mod bitbucket;
 pub(crate) mod board;
 pub(crate) mod board_move;
 pub(crate) mod code_link;
-pub(crate) mod code_link_type;
 pub(crate) mod code_ref;
 pub(crate) mod connection;
 pub(crate) mod mcp;

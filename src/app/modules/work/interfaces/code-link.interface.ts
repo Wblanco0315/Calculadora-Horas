@@ -13,8 +13,6 @@ export interface CodeLink {
   /** PR number, branch name or commit hash. */
   refId: string;
   workNodeId: string | null;
-  /** User-defined link type (`CodeLinkType.id`). */
-  linkTypeId: string | null;
   title: string;
   /** Branch: summary of its last commit. Commit: full message. */
   detail: string;
@@ -39,19 +37,17 @@ export interface CodeLinkInput {
   repoSlug: string;
   refId: string;
   workNodeId: string | null;
-  linkTypeId: string | null;
 }
 
-/** Editable part of an existing link: its type and its package. */
+/** Editable part of an existing link: its package. */
 export interface CodeLinkUpdate {
   id: number;
-  linkTypeId: string | null;
   workNodeId: string | null;
 }
 
 /**
  * What the link form starts with: a fixed ticket (ticket detail) or a fixed package (package
- * detail). With `link` the form edits that link (type and package) instead of creating one.
+ * detail). With `link` the form edits that link (its package) instead of creating one.
  */
 export interface CodeLinkFormRequest {
   ticketId: number | null;
@@ -61,16 +57,3 @@ export interface CodeLinkFormRequest {
   link?: CodeLink;
 }
 
-/** User-defined kind of relation between a ticket and its code (e.g. "Hotfix", "QA"). */
-export interface CodeLinkType {
-  id: string;
-  name: string;
-  color: string | null;
-  sortOrder: number;
-}
-
-export interface CodeLinkTypeInput {
-  id: string;
-  name: string;
-  color: string | null;
-}

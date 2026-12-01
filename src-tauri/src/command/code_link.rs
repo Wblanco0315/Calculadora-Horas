@@ -3,8 +3,8 @@
 use tauri::AppHandle;
 
 use crate::model::bitbucket::CodeRef;
-use crate::model::code_link::{CodeLink, CodeLinkInput, CodeLinkType, CodeLinkTypeInput, CodeLinkUpdate};
-use crate::service::{code_link, code_link_type, code_ref};
+use crate::model::code_link::{CodeLink, CodeLinkInput, CodeLinkUpdate};
+use crate::service::{code_link, code_ref};
 
 /// Pull requests, branches or commits (`kind`) of a repository matching `query`.
 #[tauri::command]
@@ -70,21 +70,6 @@ pub(crate) fn set_code_link_ticket_info(
     project: Option<String>,
 ) -> Result<(), String> {
     code_link::set_ticket_info(&app, ticket_id, subject, project)
-}
-
-#[tauri::command]
-pub(crate) fn get_code_link_types(app: AppHandle) -> Result<Vec<CodeLinkType>, String> {
-    code_link_type::list(&app)
-}
-
-#[tauri::command]
-pub(crate) fn save_code_link_type(app: AppHandle, link_type: CodeLinkTypeInput) -> Result<Vec<CodeLinkType>, String> {
-    code_link_type::save(&app, link_type)
-}
-
-#[tauri::command]
-pub(crate) fn delete_code_link_type(app: AppHandle, id: String) -> Result<Vec<CodeLinkType>, String> {
-    code_link_type::delete(&app, &id)
 }
 
 #[tauri::command]

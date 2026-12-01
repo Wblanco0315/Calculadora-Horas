@@ -8,7 +8,7 @@ use crate::repository::connection::chrono_now;
 
 const COLUMNS: &str = "id, kind, ticket_id, ticket_subject, workspace, repo_slug, ref_id, work_node_id, title,
      detail, state, author, source_branch, destination_branch, url, ref_date, synced_at, created_at,
-     link_type_id, ticket_project";
+     ticket_project";
 
 /// Ticket and organisation data stored with a link (everything that does not come from Bitbucket).
 #[derive(Debug, Default, Clone, Copy)]
@@ -16,7 +16,6 @@ pub(crate) struct LinkMeta<'a> {
     pub ticket_subject: Option<&'a str>,
     pub ticket_project: Option<&'a str>,
     pub work_node_id: Option<&'a str>,
-    pub link_type_id: Option<&'a str>,
 }
 
 fn map_row(row: &Row) -> Result<CodeLink> {
@@ -39,8 +38,7 @@ fn map_row(row: &Row) -> Result<CodeLink> {
         ref_date: row.get(15)?,
         synced_at: row.get(16)?,
         created_at: row.get(17)?,
-        link_type_id: row.get(18)?,
-        ticket_project: row.get(19)?,
+        ticket_project: row.get(18)?,
     })
 }
 
@@ -117,13 +115,12 @@ pub(crate) fn upsert(
         "INSERT INTO code_link (
             kind, ticket_id, ticket_subject, workspace, repo_slug, ref_id, work_node_id, title, detail,
             state, author, source_branch, destination_branch, url, ref_date, synced_at, created_at,
-            link_type_id, ticket_project
-         ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19)
+            ticket_project
+         ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18)
          ON CONFLICT(ticket_id, workspace, repo_slug, kind, ref_id) DO UPDATE SET
             ticket_subject = COALESCE(excluded.ticket_subject, code_link.ticket_subject),
             ticket_project = COALESCE(excluded.ticket_project, code_link.ticket_project),
             work_node_id = COALESCE(excluded.work_node_id, code_link.work_node_id),
-            link_type_id = COALESCE(excluded.link_type_id, code_link.link_type_id),
             title = excluded.title,
             detail = excluded.detail,
             state = excluded.state,
@@ -152,19 +149,15 @@ pub(crate) fn upsert(
             code_ref.date,
             synced_at,
             chrono_now(),
-            meta.link_type_id,
             meta.ticket_project,
         ],
         |row| row.get(0),
     )
 }
 
-/// Changes the editable part of a link: its type and its package (both may be cleared).
-pub(crate) fn update_link(conn: &Connection, id: i64, link_type_id: Option<&str>, work_node_id: Option<&str>) -> Result<usize> {
-    conn.execute(
-        "UPDATE code_link SET link_type_id = ?2, work_node_id = ?3 WHERE id = ?1",
-        params![id, link_type_id, work_node_id],
-    )
+/// Changes the editable part of a link: its package (may be cleared).
+pub(crate) fn update_link(conn: &Connection, id: i64, work_node_id: Option<&str>) -> Result<usize> {
+    conn.execute("UPDATE code_link SET work_node_id = ?2 WHERE id = ?1", params![id, work_node_id])
 }
 
 /// Fills the ticket subject and project of every link of a ticket (values that are `None` are kept).

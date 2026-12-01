@@ -356,7 +356,6 @@ export class CodeLinkFormComponent {
         repoSlug,
         refId: selected.refId,
         workNodeId: this.workNodeId(),
-        linkTypeId: null,
       });
       this.linked.emit(link);
       this.close();
@@ -370,7 +369,7 @@ export class CodeLinkFormComponent {
   private async saveEdit(link: CodeLink): Promise<void> {
     this.isSaving.set(true);
     try {
-      const updated = await this.api.update({ id: link.id, linkTypeId: link.linkTypeId, workNodeId: this.workNodeId() });
+      const updated = await this.api.update({ id: link.id, workNodeId: this.workNodeId() });
       this.linked.emit(updated);
       this.close();
     } catch (error) {

@@ -91,16 +91,13 @@
 <!-- State: PR state, deleted branch, nothing for commits -->
 <ng-template #state let-link>
   <div class="flex flex-wrap items-center justify-end gap-1">
-    @if (typeOf(link); as type) {
-      <app-code-link-type-chip [type]="type" />
-    }
     @if (link.state && link.state !== 'SUPERSEDED') {
       <p-tag [severity]="stateSeverity(link.state)" [value]="stateKey(link.state) | translate" />
     }
   </div>
 </ng-template>
 
-<!-- Edit (type, package) and unlink -->
+<!-- Edit (package) and unlink -->
 <ng-template #actions let-link>
   <div class="flex shrink-0 items-center justify-end gap-1">
     <button

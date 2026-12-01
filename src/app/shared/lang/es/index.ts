@@ -718,17 +718,6 @@ export const es = {
     archive: 'Archivar',
     restore: 'Restaurar',
     delete: 'Eliminar',
-    linkType: {
-      label: 'Tipo de vínculo',
-      none: 'Sin tipo',
-      manage: 'Gestionar tipos de vínculo',
-      title: 'Tipos de vínculo',
-      name: 'Nombre del tipo',
-      newPlaceholder: 'Nuevo tipo (ej. Hotfix, QA, Despliegue)',
-      empty: 'Sin tipos de vínculo',
-      deleteTitle: 'Eliminar tipo de vínculo',
-      deleteConfirm: '¿Eliminar «{name}»? Los vínculos que lo usan quedarán sin tipo.',
-    },
     code: {
       title: 'Repositorios',
       edit: 'Editar vínculo',

@@ -719,17 +719,6 @@ export const en = {
     archive: 'Archive',
     restore: 'Restore',
     delete: 'Delete',
-    linkType: {
-      label: 'Link type',
-      none: 'No type',
-      manage: 'Manage link types',
-      title: 'Link types',
-      name: 'Type name',
-      newPlaceholder: 'New type (e.g. Hotfix, QA, Deployment)',
-      empty: 'No link types',
-      deleteTitle: 'Delete link type',
-      deleteConfirm: 'Delete "{name}"? Links that use it will have no type.',
-    },
     code: {
       title: 'Repositories',
       edit: 'Edit link',
