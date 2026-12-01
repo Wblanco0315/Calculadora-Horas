@@ -1,4 +1,4 @@
-import { Component, computed, effect, inject, input, resource, signal, untracked } from '@angular/core';
+import { Component, computed, effect, inject, input, linkedSignal, resource, signal, untracked } from '@angular/core';
 import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -118,7 +118,28 @@ export class CodeLinkSectionComponent {
         : this.api.getTicketLinks(params.ticketId!),
   });
 
-  protected readonly rows = computed(() => (this.links.hasValue() ? this.links.value() : []));
+  /**
+   * Links shown. A change of params (the sub-tree switch) empties the resource while it reloads, so
+   * the previous links of the same package or ticket stay on screen until the new ones arrive.
+   */
+  private readonly owner = computed(() => `${this.workNodeId() ?? ''}|${this.ticketId() ?? ''}`);
+  /** Package or ticket whose links finished loading at least once. */
+  private readonly loadedOwner = signal<string | null>(null);
+
+  protected readonly rows = linkedSignal<{ owner: string; value: CodeLink[] | undefined; loading: boolean }, CodeLink[]>({
+    source: () => ({
+      owner: this.owner(),
+      value: this.links.hasValue() ? this.links.value() : undefined,
+      loading: this.links.isLoading(),
+    }),
+    computation: (current, previous) => {
+      if (current.value) return current.value;
+      const sameOwner = previous?.source.owner === current.owner;
+      return current.loading && sameOwner ? previous.value : [];
+    },
+  });
+  /** Skeleton only until the first links of a package or ticket arrive, not on every reload. */
+  protected readonly initialLoading = computed(() => this.links.isLoading() && this.loadedOwner() !== this.owner());
   /** Links whose Bitbucket data can change (commits are immutable). */
   private readonly refreshableIds = computed(() => this.rows().filter((link) => link.kind !== 'commit').map((link) => link.id));
   protected readonly canRefresh = computed(() => this.refreshableIds().length > 0);
@@ -132,6 +153,11 @@ export class CodeLinkSectionComponent {
   private readonly refreshedIds = new Set<number>();
 
   constructor() {
+    effect(() => {
+      if (this.links.isLoading()) return;
+      const owner = this.owner();
+      untracked(() => this.loadedOwner.set(owner));
+    });
     // Background refresh of stale pull requests and branches once Bitbucket is configured.
     effect(() => {
       const rows = this.rows();

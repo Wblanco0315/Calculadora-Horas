@@ -119,7 +119,7 @@
 } @else if (table) {
   <app-code-reference-table
     [links]="rows()"
-    [loading]="links.isLoading() && !links.hasValue()"
+    [loading]="initialLoading()"
     [editable]="true"
     emptyKey="work.code.empty"
     (edit)="editLink($event)"
@@ -129,7 +129,7 @@
       <ng-container [ngTemplateOutlet]="headerActions" />
     </div>
   </app-code-reference-table>
-} @else if (links.isLoading() && !links.hasValue()) {
+} @else if (initialLoading()) {
   <div class="space-y-2">
     <p-skeleton height="2rem" />
     <p-skeleton height="2rem" />
