@@ -97,50 +97,6 @@
       </div>
     }
 
-    <!-- Link type (user-defined) -->
-    <div>
-      <div class="mb-1 flex items-center justify-between gap-2">
-        <label for="code-link-type" class="text-xs font-semibold text-slate-700 dark:text-zinc-300">
-          {{ 'work.linkType.label' | translate }}
-        </label>
-        <button
-          pButton
-          type="button"
-          iconOnly
-          rounded
-          severity="secondary"
-          size="small"
-          [title]="'work.linkType.manage' | translate"
-          [attr.aria-label]="'work.linkType.manage' | translate"
-          (click)="showTypeManager.set(true)"
-        >
-          <ng-icon name="tablerSettings" size="1rem" />
-        </button>
-      </div>
-      <p-select
-        inputId="code-link-type"
-        [options]="typeState.types()"
-        optionLabel="name"
-        optionValue="id"
-        [showClear]="true"
-        [filter]="typeState.types().length > 8"
-        [ngModel]="linkTypeId()"
-        [ngModelOptions]="{ standalone: true }"
-        (ngModelChange)="linkTypeId.set($event ?? null)"
-        [placeholder]="'work.linkType.none' | translate"
-        [emptyMessage]="'work.linkType.empty' | translate"
-        appendTo="body"
-        class="w-full text-xs"
-      >
-        <ng-template #selectedItem let-type>
-          <app-code-link-type-chip [type]="type" />
-        </ng-template>
-        <ng-template #item let-type>
-          <app-code-link-type-chip [type]="type" />
-        </ng-template>
-      </p-select>
-    </div>
-
     @if (editing(); as link) {
       <!-- Edit mode: the reference cannot change -->
       <div>
@@ -305,5 +261,3 @@
     </div>
   </ng-template>
 </p-dialog>
-
-<app-code-link-type-manager [visible]="showTypeManager()" (closed)="showTypeManager.set(false)" />
