@@ -767,6 +767,7 @@ export const es = {
       name: 'Nombre',
       namePlaceholder: 'Ej. Banco X – Portal de pagos',
       description: 'Descripción',
+      markdownHint: 'Admite Markdown: **negrita**, *cursiva*, listas, enlaces, `código`',
       icon: 'Ícono',
       color: 'Color',
       tags: 'Tags',

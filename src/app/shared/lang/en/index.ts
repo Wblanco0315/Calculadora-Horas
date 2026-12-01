@@ -768,6 +768,7 @@ export const en = {
       name: 'Name',
       namePlaceholder: 'E.g. Bank X – Payments portal',
       description: 'Description',
+      markdownHint: 'Markdown supported: **bold**, *italic*, lists, links, `code`',
       icon: 'Icon',
       color: 'Color',
       tags: 'Tags',

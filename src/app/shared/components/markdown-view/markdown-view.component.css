@@ -1,0 +1,144 @@
+/* Typography for rendered Markdown (no Tailwind typography plugin in the project). */
+.markdown-view {
+  font-size: 0.875rem;
+  line-height: 1.6;
+  color: var(--color-slate-700);
+  overflow-wrap: anywhere;
+}
+.dark .markdown-view {
+  color: var(--color-zinc-300);
+}
+
+.markdown-view > div > :first-child {
+  margin-top: 0;
+}
+.markdown-view > div > :last-child {
+  margin-bottom: 0;
+}
+
+.markdown-view :is(p, ul, ol, pre, blockquote, table, hr) {
+  margin: 0 0 0.75em;
+}
+
+.markdown-view :is(h1, h2, h3, h4, h5, h6) {
+  margin: 1.1em 0 0.5em;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--color-slate-800);
+}
+.dark .markdown-view :is(h1, h2, h3, h4, h5, h6) {
+  color: var(--color-zinc-100);
+}
+.markdown-view h1 {
+  font-size: 1.35em;
+}
+.markdown-view h2 {
+  font-size: 1.2em;
+}
+.markdown-view h3 {
+  font-size: 1.08em;
+}
+.markdown-view :is(h4, h5, h6) {
+  font-size: 1em;
+}
+
+.markdown-view ul {
+  list-style: disc;
+  padding-left: 1.4em;
+}
+.markdown-view ol {
+  list-style: decimal;
+  padding-left: 1.4em;
+}
+.markdown-view li + li {
+  margin-top: 0.2em;
+}
+.markdown-view li > :is(ul, ol) {
+  margin: 0.2em 0 0;
+}
+.markdown-view li > input[type='checkbox'] {
+  margin-right: 0.4em;
+  vertical-align: middle;
+}
+
+.markdown-view a {
+  color: var(--p-primary-600);
+  text-decoration: underline;
+  cursor: pointer;
+}
+.dark .markdown-view a {
+  color: var(--p-primary-400);
+}
+
+.markdown-view strong {
+  font-weight: 600;
+}
+
+.markdown-view code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.85em;
+  padding: 0.1em 0.35em;
+  border-radius: 0.25rem;
+  background: var(--color-slate-100);
+}
+.dark .markdown-view code {
+  background: var(--color-zinc-800);
+}
+.markdown-view pre {
+  padding: 0.75em 1em;
+  border-radius: 0.5rem;
+  overflow-x: auto;
+  background: var(--color-slate-100);
+}
+.dark .markdown-view pre {
+  background: var(--color-zinc-800);
+}
+.markdown-view pre code {
+  padding: 0;
+  background: transparent;
+}
+
+.markdown-view blockquote {
+  padding-left: 0.9em;
+  border-left: 3px solid var(--color-slate-300);
+  color: var(--color-slate-500);
+}
+.dark .markdown-view blockquote {
+  border-left-color: var(--color-zinc-600);
+  color: var(--color-zinc-400);
+}
+
+.markdown-view hr {
+  border: 0;
+  border-top: 1px solid var(--color-slate-200);
+}
+.dark .markdown-view hr {
+  border-top-color: var(--color-zinc-700);
+}
+
+.markdown-view table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  border-collapse: collapse;
+}
+.markdown-view :is(th, td) {
+  padding: 0.35em 0.7em;
+  border: 1px solid var(--color-slate-200);
+  text-align: left;
+}
+.dark .markdown-view :is(th, td) {
+  border-color: var(--color-zinc-700);
+}
+.markdown-view th {
+  font-weight: 600;
+  background: var(--color-slate-50);
+}
+.dark .markdown-view th {
+  background: var(--color-zinc-900);
+}
+
+.markdown-view img {
+  max-width: 100%;
+  height: auto;
+}

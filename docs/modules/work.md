@@ -43,7 +43,7 @@ The dashboard renders `/dashboard/work` full-bleed (`DashboardPage.isFullBleed`:
 - **Right, `p-sidebar-main`**:
   - toolbar with the `pSidebarTrigger` (shows or hides the tree) and a `p-breadcrumb` with the selected package's path: every package shows its colored icon, ancestors are clickable, and the current package also shows "Archivado" when archived;
   - below it, the package detail as `p-tabs`, which uses all the remaining width and scrolls on its own:
-    - **Información** (first, the default): description and tags (own and inherited);
+    - **Información** (first, the default): tags (own and inherited), then the description rendered as Markdown (`shared/components/markdown-view`, GFM via `marked`; links open in the system browser). The description box scrolls on its own when it is taller than the panel, and each tab panel scrolls independently;
     - **Subpaquetes**: the whole sub-tree in a `p-treetable` (name, own tags, descendant count; expansion shared with the sidebar tree);
     - **Repositorios**: `code-link-section` (see below), created only while the tab is active.
   - The actions (Nuevo subpaquete, Editar, Archivar/Restaurar, Eliminar) sit at the right of the tab bar.

@@ -69,7 +69,7 @@ import { codeRefIcon, codeStateKey, codeStateSeverity, shortRef } from '../../ut
       tablerUnlink,
     }),
   ],
-  host: { class: 'block' },
+  host: { class: 'flex min-h-0 flex-col' },
   templateUrl: './code-link-section.component.html',
 })
 export class CodeLinkSectionComponent {

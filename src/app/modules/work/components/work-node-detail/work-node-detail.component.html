@@ -1,5 +1,5 @@
 @let item = node();
-<div class="animate-fadeIn flex min-h-full flex-col">
+<div class="animate-fadeIn flex h-full min-h-0 flex-col">
   <p-tabs [value]="state.detailTab()" (valueChange)="state.detailTab.set($any($event))" class="flex min-h-0 flex-1 flex-col">
     <!-- Tab bar with the package actions on the right -->
     <div class="flex shrink-0 flex-wrap items-center gap-2 border-b border-slate-200 bg-white pr-4 dark:border-zinc-800 dark:bg-zinc-900 lg:pr-6">
@@ -70,19 +70,11 @@
       </div>
     </div>
 
-    <p-tabpanels class="min-h-0 flex-1 p-0! bg-transparent!">
-      <!-- Description and tags (own and inherited) -->
-      <p-tabpanel value="info" class="p-0!">
-        <div class="flex max-w-4xl flex-col gap-5 px-6 py-5 lg:px-8">
-          <section class="flex flex-col gap-1.5">
-            <h3 class="text-xs font-semibold text-slate-500 dark:text-zinc-400">{{ 'work.form.description' | translate }}</h3>
-            @if (item.description) {
-              <p class="whitespace-pre-line text-sm text-slate-700 dark:text-zinc-300">{{ item.description }}</p>
-            } @else {
-              <p class="text-sm text-slate-400 dark:text-zinc-500">{{ 'work.noDescription' | translate }}</p>
-            }
-          </section>
-          <section class="flex flex-col gap-1.5">
+    <p-tabpanels class="flex min-h-0 flex-1 flex-col p-0! bg-transparent!">
+      <!-- Tags (own and inherited) and the Markdown description, which scrolls on its own -->
+      <p-tabpanel value="info" class="min-h-0 flex-1 overflow-y-auto p-0!">
+        <div class="flex h-full max-w-4xl flex-col gap-5 px-6 py-5 lg:px-8">
+          <section class="flex shrink-0 flex-col gap-1.5">
             <h3 class="text-xs font-semibold text-slate-500 dark:text-zinc-400">{{ 'work.tags' | translate }}</h3>
             @if (tags().length > 0) {
               <div class="flex flex-wrap gap-1.5">
@@ -94,11 +86,21 @@
               <p class="text-sm text-slate-400 dark:text-zinc-500">{{ 'work.noTags' | translate }}</p>
             }
           </section>
+          <section class="flex min-h-40 flex-1 flex-col gap-1.5">
+            <h3 class="shrink-0 text-xs font-semibold text-slate-500 dark:text-zinc-400">{{ 'work.form.description' | translate }}</h3>
+            @if (item.description) {
+              <div class="min-h-0 flex-1 overflow-y-auto rounded-lg border border-slate-200 bg-white px-4 py-3 dark:border-zinc-800 dark:bg-zinc-900">
+                <app-markdown-view [text]="item.description" />
+              </div>
+            } @else {
+              <p class="text-sm text-slate-400 dark:text-zinc-500">{{ 'work.noDescription' | translate }}</p>
+            }
+          </section>
         </div>
       </p-tabpanel>
 
       <!-- Sub-packages: the whole sub-tree, expandable in place -->
-      <p-tabpanel value="subpackages" class="p-0!">
+      <p-tabpanel value="subpackages" class="min-h-0 flex-1 overflow-y-auto p-0!">
         <p-treetable
           [value]="subtree()"
           size="small"
@@ -152,9 +154,9 @@
       </p-tabpanel>
 
       <!-- Pull requests, branches and commits linked to tickets of this package (and its sub-tree) -->
-      <p-tabpanel value="repositories" class="p-0!">
+      <p-tabpanel value="repositories" class="min-h-0 flex-1 overflow-y-auto p-0!">
         @if (state.detailTab() === 'repositories') {
-          <app-code-link-section [workNodeId]="item.id" layout="table" [showTitle]="false" />
+          <app-code-link-section [workNodeId]="item.id" layout="table" [showTitle]="false" class="h-full" />
         }
       </p-tabpanel>
 
