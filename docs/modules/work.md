@@ -12,17 +12,25 @@ modules/work/
 ├── components/
 │   ├── work-node-tree/             # Package tree as nested p-sidebar-menu items: selection, expansion, "+" per row, drag and drop
 │   ├── work-tag-filter/            # Filter button (p-overlaybadge with the applied count) + p-popover with tag checkboxes
-│   ├── work-node-detail/           # Selected package as p-tabs (Información, Subpaquetes, Repositorios) with the package actions beside the tabs
+│   ├── work-node-detail/           # Selected package as p-tabs built from its sections (drag or menu to reorder, + to add, rename / remove) with the package actions beside the tabs
+│   ├── section-page/               # "Página" section: Markdown document edited in place
+│   ├── section-kanban/             # "Tablero" section: columns and cards (drag between columns, card dialog)
+│   ├── section-todo/               # "Tareas" section: checklist with filter, progress and drag to reorder
+│   ├── section-calendar/           # "Calendario" section: month grid and agenda list, event dialog
 │   ├── code-link-section/          # "Repositorios" section: PRs, branches and commits of a package (sub-tree switch, code-reference-table) or a ticket (list); refresh, link, edit, unlink
 │   ├── code-reference-table/       # Shared listing (package tab and Repositorios page): kind, search, filters, tree table of references and their tickets, pagination
 │   ├── tag-chip/                   # `Category: value` chip, dashed when inherited
 │   └── tag-category-editor/        # One category and its values inside the tag manager
 ├── modals/
 │   ├── code-link-form/             # Link a ticket to a PR, branch or commit (ticket, package, workspace, repo, kind, list, suggestions) or edit a link (package)
-│   ├── work-node-form/             # Create / edit a package (Signal Forms): name, icon, color and own tags; the description is edited in the Información tab
+│   ├── work-node-form/             # Create / edit a package (Signal Forms): template (new only), name, icon, color and own tags; the description is edited in the Información tab
+│   ├── section-form/               # Add a section (kind and tab name) or rename one
+│   ├── template-form/              # Save the package tabs as a template
 │   └── tag-manager/                # Tag categories and values
 ├── services/
 │   ├── code-link-api.service.ts    # Code link commands (desktop only) and translated error toasts
+│   ├── work-section-api.service.ts # Section, kanban, to-do, calendar and template commands (desktop only)
+│   ├── work-template.state.ts      # WorkTemplateState: predefined templates (translated) + the user's
 │   ├── work-node-api.service.ts    # Tauri invoke wrappers (desktop only)
 │   └── work-node.state.ts          # WorkNodeState: tree, selection, expansion, filters, sidebar state
 ├── interfaces/work-node.interface.ts
@@ -50,6 +58,21 @@ The dashboard renders `/dashboard/work` full-bleed (`DashboardPage.isFullBleed`:
   - The selected tab is kept in `WorkNodeState.detailTab`, so it stays when another package is selected.
 
 The trigger only targets `work-tree`, so it never touches the app's main sidebar. Whether the tree is open is kept in `WorkNodeState.treeOpen`, so it survives navigation.
+
+## Sections and templates
+
+Every package is modular: its tabs are **sections** stored in `work_section`, in the order the user chooses.
+
+- **Built-in sections**: Información (always present, cannot be removed), Subpaquetes and Repositorios. The last two can be hidden and added back.
+- **Custom sections** (any number, each with its own tab name):
+  - **Página** (`section-page`): a Markdown document, rendered with `markdown-view` and edited in place with `rich-text-editor`.
+  - **Tablero** (`section-kanban`): columns (add, rename, color, delete with its cards, drag to reorder) and cards (drag within and between columns; dialog with title, notes, due date, ticket).
+  - **Tareas** (`section-todo`): a checklist with a Todas / Pendientes / Hechas filter, progress, drag to reorder (in "Todas"), and a dialog with notes, due date and ticket.
+  - **Calendario** (`section-calendar`): a month grid (weeks start on Monday, "+N más" popover) and an agenda list (upcoming, optional past); the event dialog has title, all day, start / end, color, notes and ticket. Narrow widths open the agenda.
+- Cards, tasks and events are stored locally (`work_kanban_column`, `work_item`, `work_event`); the ticket is an optional OpenProject number that opens the ticket detail.
+- **Tab bar**: drag a tab to move it, or use its ⋮ menu (rename, move left / right, remove). The + button adds a section. The last chosen tab kind is kept when another package is selected (`WorkNodeState.detailTab`).
+- **Templates**: when creating a package the form offers templates. The predefined ones are built in the frontend so they are translated (`builtInTemplates`: En blanco, Proyecto, Agenda, Notas). "Guardar como plantilla" in the package actions stores the current tabs (and the kanban column names, not the content) as a user template in `work_template`; user templates can be deleted from the form. A template also sets the package icon and color.
+- Backend: `get_work_sections`, `save_work_section`, `save_work_section_content`, `reorder_work_sections`, `delete_work_section`, `get_work_section_data`, `save_kanban_column`, `reorder_kanban_columns`, `delete_kanban_column`, `save_work_item`, `move_work_item`, `delete_work_item`, `save_work_event`, `delete_work_event`, `get_work_templates`, `save_work_template`, `delete_work_template`. Content mutations return the whole `SectionData` of the section.
 
 ## Repositorios: pull requests, branches and commits (phase 2)
 

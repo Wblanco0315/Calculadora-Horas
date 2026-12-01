@@ -1,0 +1,385 @@
+@if (!isAvailable) {
+  <p class="py-6 text-center text-xs text-slate-400 dark:text-zinc-500">{{ 'work.error.desktop_only' | translate }}</p>
+} @else if (initialLoading()) {
+  <div class="flex min-h-0 flex-1 gap-3 overflow-hidden p-1">
+    @for (placeholder of [1, 2, 3]; track placeholder) {
+      <div class="flex w-72 shrink-0 flex-col gap-2">
+        <p-skeleton height="1.75rem" />
+        <p-skeleton height="4rem" />
+        <p-skeleton height="4rem" />
+      </div>
+    }
+  </div>
+} @else {
+  <div
+    class="flex min-h-0 flex-1 items-start gap-3 overflow-x-auto overflow-y-hidden pb-2"
+    cdkDropList
+    cdkDropListOrientation="horizontal"
+    cdkDropListLockAxis="x"
+    [cdkDropListData]="columns()"
+    (cdkDropListDropped)="onColumnDrop($event)"
+  >
+    @for (column of columns(); track column.id) {
+      @let cards = cardsOf(column.id);
+      <section
+        cdkDrag
+        [cdkDragData]="column"
+        class="flex max-h-full w-72 shrink-0 flex-col rounded-lg border border-slate-200 bg-slate-50 dark:border-zinc-800 dark:bg-zinc-900/60"
+        [style.border-top-color]="column.color"
+        [class.border-t-4]="!!column.color"
+      >
+        <!-- Column header: drag handle, title (inline rename), count and actions -->
+        <header class="flex items-center gap-1.5 px-2 py-2">
+          <span
+            cdkDragHandle
+            class="flex shrink-0 cursor-grab items-center text-slate-400 active:cursor-grabbing dark:text-zinc-500"
+            [title]="'work.sections.kanban.dragColumn' | translate"
+          >
+            <ng-icon name="tablerGripVertical" size="0.95rem" />
+          </span>
+          @if (renamingColumnId() === column.id) {
+            <input
+              pInputText
+              pSize="small"
+              class="min-w-0 flex-1 !text-sm"
+              [ngModel]="renameTitle()"
+              (ngModelChange)="renameTitle.set($event)"
+              (keydown.enter)="commitRename(column)"
+              (keydown.escape)="cancelRename()"
+              (blur)="commitRename(column)"
+              [attr.aria-label]="'work.sections.kanban.columnName' | translate"
+              appKanbanAutofocus
+            />
+          } @else {
+            <button
+              type="button"
+              class="min-w-0 flex-1 cursor-text truncate text-left text-sm font-semibold text-slate-700 dark:text-zinc-200"
+              [title]="'work.sections.kanban.renameColumn' | translate"
+              (click)="startRename(column)"
+            >
+              {{ column.title }}
+            </button>
+          }
+          <span class="shrink-0 font-mono text-xs text-slate-400 dark:text-zinc-500">{{ cards.length }}</span>
+          <button
+            pButton
+            type="button"
+            iconOnly
+            rounded
+            text
+            severity="secondary"
+            size="small"
+            [title]="'work.sections.kanban.columnActions' | translate"
+            (click)="openColumnMenu($event, column, columnMenu)"
+          >
+            <ng-icon name="tablerDots" size="1rem" />
+          </button>
+        </header>
+
+        <!-- Cards -->
+        <div
+          cdkDropList
+          [id]="cardListId(column.id)"
+          [cdkDropListData]="column.id"
+          [cdkDropListConnectedTo]="cardListIds()"
+          (cdkDropListDropped)="onCardDrop($event)"
+          class="flex min-h-12 flex-1 flex-col gap-2 overflow-y-auto px-2 pb-2"
+        >
+          @for (item of cards; track item.id) {
+            <article
+              cdkDrag
+              [cdkDragData]="item"
+              role="button"
+              tabindex="0"
+              class="cursor-pointer rounded-md border border-slate-200 bg-white p-2.5 shadow-sm transition-colors hover:border-slate-300 dark:border-zinc-700 dark:bg-zinc-800 dark:hover:border-zinc-600"
+              (click)="openCard(item)"
+              (keydown.enter)="openCard(item)"
+            >
+              <p class="break-words text-sm text-slate-800 dark:text-zinc-100">{{ item.title }}</p>
+              @if (item.dueDate || item.ticketId || item.notes) {
+                <div class="mt-2 flex flex-wrap items-center gap-2 text-[11px]">
+                  @if (item.dueDate) {
+                    <span
+                      class="flex items-center gap-1 font-mono"
+                      [class]="isOverdue(item) ? 'text-red-600 dark:text-red-400' : 'text-slate-500 dark:text-zinc-400'"
+                      [title]="(isOverdue(item) ? 'work.sections.kanban.overdue' : 'work.sections.kanban.dueDate') | translate"
+                    >
+                      <ng-icon name="tablerCalendar" size="0.8rem" />
+                      {{ formatDate(item.dueDate) }}
+                    </span>
+                  }
+                  @if (item.ticketId) {
+                    <button
+                      type="button"
+                      class="flex cursor-pointer items-center gap-0.5 rounded bg-slate-100 px-1.5 py-0.5 font-mono text-slate-600 hover:underline dark:bg-zinc-700 dark:text-zinc-300"
+                      [title]="'work.sections.kanban.openTicket' | translate"
+                      (click)="openTicket($event, item.ticketId)"
+                      (keydown.enter)="$event.stopPropagation()"
+                    >
+                      #{{ item.ticketId }}
+                    </button>
+                  }
+                  @if (item.notes) {
+                    <ng-icon name="tablerNotes" size="0.8rem" class="text-slate-400 dark:text-zinc-500" [title]="'work.sections.kanban.hasNotes' | translate" />
+                  }
+                </div>
+              }
+            </article>
+          }
+        </div>
+
+        <!-- Add card -->
+        <footer class="px-2 pb-2">
+          @if (addingCardColumnId() === column.id) {
+            <div class="flex flex-col gap-1.5">
+              <input
+                pInputText
+                pSize="small"
+                class="w-full !text-sm"
+                [placeholder]="'work.sections.kanban.cardTitlePlaceholder' | translate"
+                [ngModel]="newCardTitle()"
+                (ngModelChange)="newCardTitle.set($event)"
+                (keydown.enter)="addCard(column.id)"
+                (keydown.escape)="cancelAddCard()"
+                appKanbanAutofocus
+              />
+              <div class="flex items-center gap-1">
+                <button pButton type="button" size="small" class="text-xs" (click)="addCard(column.id)">
+                  {{ 'work.sections.kanban.addCard' | translate }}
+                </button>
+                <button
+                  pButton
+                  type="button"
+                  iconOnly
+                  rounded
+                  text
+                  severity="secondary"
+                  size="small"
+                  [title]="'common.cancel' | translate"
+                  (click)="cancelAddCard()"
+                >
+                  <ng-icon name="tablerX" size="1rem" />
+                </button>
+              </div>
+            </div>
+          } @else {
+            <button
+              type="button"
+              class="flex w-full cursor-pointer items-center gap-1 rounded-md px-2 py-1.5 text-xs text-slate-500 hover:bg-slate-200/60 dark:text-zinc-400 dark:hover:bg-zinc-800"
+              (click)="startAddCard(column.id)"
+            >
+              <ng-icon name="tablerPlus" size="0.9rem" />
+              {{ 'work.sections.kanban.addCard' | translate }}
+            </button>
+          }
+        </footer>
+      </section>
+    } @empty {
+      <div class="flex flex-1 flex-col items-center justify-center gap-3 self-stretch py-10 text-center">
+        <ng-icon name="tablerLayoutKanban" size="2rem" class="text-slate-300 dark:text-zinc-600" />
+        <p class="text-sm text-slate-500 dark:text-zinc-400">{{ 'work.sections.kanban.empty' | translate }}</p>
+      </div>
+    }
+
+    <!-- Add column -->
+    <div class="w-72 shrink-0">
+      @if (addingColumn()) {
+        <div class="flex flex-col gap-1.5 rounded-lg border border-slate-200 bg-slate-50 p-2 dark:border-zinc-800 dark:bg-zinc-900/60">
+          <input
+            pInputText
+            pSize="small"
+            class="w-full !text-sm"
+            [placeholder]="'work.sections.kanban.columnName' | translate"
+            [ngModel]="newColumnTitle()"
+            (ngModelChange)="newColumnTitle.set($event)"
+            (keydown.enter)="addColumn()"
+            (keydown.escape)="cancelAddColumn()"
+            appKanbanAutofocus
+          />
+          <div class="flex items-center gap-1">
+            <button pButton type="button" size="small" class="text-xs" (click)="addColumn()">
+              {{ 'work.sections.kanban.addColumn' | translate }}
+            </button>
+            <button
+              pButton
+              type="button"
+              iconOnly
+              rounded
+              text
+              severity="secondary"
+              size="small"
+              [title]="'common.cancel' | translate"
+              (click)="cancelAddColumn()"
+            >
+              <ng-icon name="tablerX" size="1rem" />
+            </button>
+          </div>
+        </div>
+      } @else {
+        <button
+          pButton
+          type="button"
+          size="small"
+          variant="outlined"
+          severity="secondary"
+          class="w-full text-xs"
+          (click)="startAddColumn()"
+        >
+          <ng-icon name="tablerPlus" size="0.95rem" class="mr-1" />
+          <span>{{ 'work.sections.kanban.addColumn' | translate }}</span>
+        </button>
+      }
+    </div>
+  </div>
+}
+
+<!-- Column actions: rename, color and delete -->
+<p-popover #columnMenu appendTo="body">
+  @if (menuColumn(); as column) {
+    <div class="flex w-52 flex-col gap-1">
+      <button
+        type="button"
+        class="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-left text-sm text-slate-700 hover:bg-slate-100 dark:text-zinc-200 dark:hover:bg-zinc-800"
+        (click)="renameFromMenu(column, columnMenu)"
+      >
+        <ng-icon name="tablerPencil" size="0.95rem" />
+        {{ 'work.sections.kanban.renameColumn' | translate }}
+      </button>
+      <div class="px-2 pt-1 text-xs font-semibold text-slate-500 dark:text-zinc-400">{{ 'work.sections.kanban.color' | translate }}</div>
+      <div class="flex flex-wrap items-center gap-1.5 px-2 pb-1">
+        <button
+          type="button"
+          class="flex size-5 cursor-pointer items-center justify-center rounded-full border border-slate-300 text-slate-400 dark:border-zinc-600"
+          [title]="'work.sections.kanban.noColor' | translate"
+          (click)="setColor(column, null, columnMenu)"
+        >
+          @if (!column.color) {
+            <ng-icon name="tablerCheck" size="0.7rem" />
+          } @else {
+            <ng-icon name="tablerX" size="0.7rem" />
+          }
+        </button>
+        @for (color of colors; track color) {
+          <button
+            type="button"
+            class="flex size-5 cursor-pointer items-center justify-center rounded-full text-white"
+            [style.background-color]="color"
+            [attr.aria-label]="color"
+            (click)="setColor(column, color, columnMenu)"
+          >
+            @if (column.color === color) {
+              <ng-icon name="tablerCheck" size="0.7rem" />
+            }
+          </button>
+        }
+      </div>
+      <button
+        type="button"
+        class="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-left text-sm text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/40"
+        (click)="confirmDeleteColumn(column, columnMenu)"
+      >
+        <ng-icon name="tablerTrash" size="0.95rem" />
+        {{ 'work.sections.kanban.deleteColumn' | translate }}
+      </button>
+    </div>
+  }
+</p-popover>
+
+<!-- Card editor -->
+<p-dialog
+  [visible]="!!draft()"
+  (visibleChange)="!$event && closeCard()"
+  [modal]="true"
+  [dismissableMask]="true"
+  [draggable]="false"
+  [resizable]="false"
+  [style]="{ width: '92vw', maxWidth: '520px' }"
+  styleClass="p-dialog-rounded"
+  [header]="'work.sections.kanban.editCard' | translate"
+>
+  @if (draft(); as card) {
+    <div class="flex flex-col gap-3">
+      <div class="flex flex-col gap-1">
+        <label for="kanban-card-title" class="text-xs font-semibold text-slate-700 dark:text-zinc-300">
+          {{ 'work.sections.kanban.cardTitle' | translate }}
+        </label>
+        <input
+          id="kanban-card-title"
+          pInputText
+          class="w-full"
+          [ngModel]="card.title"
+          (ngModelChange)="patchDraft({ title: $event })"
+          (keydown.enter)="saveCard()"
+        />
+      </div>
+      <div class="flex flex-col gap-1">
+        <label for="kanban-card-notes" class="text-xs font-semibold text-slate-700 dark:text-zinc-300">
+          {{ 'work.sections.kanban.notes' | translate }}
+        </label>
+        <textarea
+          id="kanban-card-notes"
+          pTextarea
+          rows="5"
+          class="w-full !text-sm"
+          [ngModel]="card.notes"
+          (ngModelChange)="patchDraft({ notes: $event })"
+        ></textarea>
+      </div>
+      <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div class="flex flex-col gap-1">
+          <label for="kanban-card-due" class="text-xs font-semibold text-slate-700 dark:text-zinc-300">
+            {{ 'work.sections.kanban.dueDate' | translate }}
+          </label>
+          <p-datepicker
+            inputId="kanban-card-due"
+            [ngModel]="card.dueDate"
+            (ngModelChange)="patchDraft({ dueDate: $event })"
+            dateFormat="yy-mm-dd"
+            [showClear]="true"
+            appendTo="body"
+            styleClass="w-full"
+            inputStyleClass="w-full !font-mono !text-sm"
+          />
+        </div>
+        <div class="flex flex-col gap-1">
+          <label for="kanban-card-ticket" class="text-xs font-semibold text-slate-700 dark:text-zinc-300">
+            {{ 'work.sections.kanban.ticket' | translate }}
+          </label>
+          <p-inputnumber
+            inputId="kanban-card-ticket"
+            [ngModel]="card.ticketId"
+            (ngModelChange)="patchDraft({ ticketId: $event })"
+            [useGrouping]="false"
+            [min]="1"
+            prefix="#"
+            styleClass="w-full"
+            inputStyleClass="w-full !font-mono !text-sm"
+          />
+        </div>
+      </div>
+    </div>
+  }
+  <ng-template #footer>
+    <div class="flex w-full items-center gap-2">
+      <button pButton type="button" severity="danger" variant="text" size="small" (click)="confirmDeleteCard()">
+        <ng-icon name="tablerTrash" size="0.95rem" class="mr-1" />
+        <span>{{ 'work.delete' | translate }}</span>
+      </button>
+      <span class="flex-1"></span>
+      <button pButton type="button" severity="secondary" variant="outlined" size="small" (click)="closeCard()">
+        {{ 'common.cancel' | translate }}
+      </button>
+      <button
+        pButton
+        type="button"
+        size="small"
+        [disabled]="isSaving() || !draft()?.title.trim()"
+        (click)="saveCard()"
+      >
+        {{ 'common.save' | translate }}
+      </button>
+    </div>
+  </ng-template>
+</p-dialog>
+
+<p-confirmdialog styleClass="p-dialog-rounded" [style]="{ width: '92vw', maxWidth: '420px' }" />

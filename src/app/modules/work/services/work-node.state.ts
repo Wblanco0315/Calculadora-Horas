@@ -1,3 +1,4 @@
+import { WorkSectionKind } from '../interfaces/work-section.interface';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { TreeNode } from 'primeng/api';
 import { NotificationService } from '../../../core/services/notification.service';
@@ -23,7 +24,8 @@ function normalize(text: string): string {
 }
 
 /** Views of the package detail. */
-export type WorkNodeDetailTab = 'info' | 'subpackages' | 'repositories';
+/** Kind of the tab last chosen in a package detail (kept when another package is selected). */
+export type WorkNodeDetailTab = WorkSectionKind;
 
 export interface TagFilterGroup {
   label: string;

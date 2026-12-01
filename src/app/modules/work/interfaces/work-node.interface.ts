@@ -1,3 +1,5 @@
+import { SectionSpec } from './work-section.interface';
+
 /** Custom work package (a node of the user's work tree). Mirrors `model::work_node` in Rust. */
 export interface WorkNode {
   id: string;
@@ -24,6 +26,8 @@ export interface WorkNodeInput {
   color: string | null;
   icon: string | null;
   tagIds: string[];
+  /** Tabs of a new package (from a template); ignored on update. */
+  sections?: SectionSpec[];
 }
 
 export interface Tag {

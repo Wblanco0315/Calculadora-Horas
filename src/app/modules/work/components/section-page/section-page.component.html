@@ -1,0 +1,39 @@
+@if (isEditing()) {
+  <div class="min-h-0 flex-1 overflow-y-auto">
+    <app-rich-text-editor
+      [(value)]="draft"
+      [placeholder]="'work.sections.page.placeholder' | translate"
+      [disabled]="isSaving()"
+      [autofocus]="true"
+      (submitShortcut)="save()"
+      (cancelShortcut)="isEditing.set(false)"
+    />
+  </div>
+  <div class="flex shrink-0 justify-end gap-2">
+    <button pButton type="button" size="small" severity="secondary" variant="outlined" (click)="isEditing.set(false)">
+      {{ 'common.cancel' | translate }}
+    </button>
+    <button pButton type="button" size="small" [disabled]="isSaving()" (click)="save()">
+      <ng-icon name="tablerDeviceFloppy" size="0.95rem" class="mr-1" />
+      {{ 'common.save' | translate }}
+    </button>
+  </div>
+} @else if (content()) {
+  <div class="flex shrink-0 justify-end">
+    <button pButton type="button" size="small" severity="secondary" variant="text" class="text-xs!" (click)="startEdit()">
+      <ng-icon name="tablerPencil" size="0.9rem" />
+      <span>{{ 'common.edit' | translate }}</span>
+    </button>
+  </div>
+  <div class="min-h-0 flex-1 overflow-y-auto rounded-lg border border-slate-200 bg-white px-5 py-4 dark:border-zinc-800 dark:bg-zinc-900">
+    <app-markdown-view [text]="content()" />
+  </div>
+} @else {
+  <button
+    type="button"
+    class="min-h-40 flex-1 cursor-pointer rounded-lg border border-dashed border-slate-300 px-4 py-6 text-center text-sm text-slate-400 hover:border-primary-400 hover:text-primary-600 dark:border-zinc-700 dark:text-zinc-500 dark:hover:text-primary-400"
+    (click)="startEdit()"
+  >
+    {{ 'work.sections.page.empty' | translate }}
+  </button>
+}
