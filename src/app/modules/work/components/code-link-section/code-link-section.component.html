@@ -87,18 +87,20 @@
 <!-- Edit (package) and unlink -->
 <ng-template #actions let-link>
   <div class="flex shrink-0 items-center justify-end gap-1">
-    <button
-      pButton
-      type="button"
-      iconOnly
-      rounded
-      severity="secondary"
-      size="small"
-      [title]="'work.code.edit' | translate"
-      (click)="editLink(link)"
-    >
-      <ng-icon name="tablerPencil" size="1rem" />
-    </button>
+    @if (canEdit) {
+      <button
+        pButton
+        type="button"
+        iconOnly
+        rounded
+        severity="secondary"
+        size="small"
+        [title]="'work.code.edit' | translate"
+        (click)="editLink(link)"
+      >
+        <ng-icon name="tablerPencil" size="1rem" />
+      </button>
+    }
     <button
       pButton
       type="button"

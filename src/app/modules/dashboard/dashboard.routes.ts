@@ -1,5 +1,6 @@
 import { Routes } from '@angular/router';
 import { DashboardPage } from './pages/dashboard/dashboard.page';
+import { WORK_PACKAGES_ENABLED } from '../../core/utils/features.util';
 
 export const dashboardRoutes: Routes = [
   {
@@ -21,11 +22,10 @@ export const dashboardRoutes: Routes = [
         loadChildren: () =>
           import('../time-entry/time-entry.routes').then((m) => m.timeEntryRoutes),
       },
-      {
-        path: 'work',
-        loadChildren: () =>
-          import('../work/work.routes').then((m) => m.workRoutes),
-      },
+      // "Paquetes" is built but not released yet.
+      ...(WORK_PACKAGES_ENABLED
+        ? [{ path: 'work', loadChildren: () => import('../work/work.routes').then((m) => m.workRoutes) }]
+        : []),
       {
         path: 'repositories',
         loadChildren: () =>

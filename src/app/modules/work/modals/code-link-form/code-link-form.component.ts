@@ -29,6 +29,7 @@ import { CodeRef, CodeRefKind } from '../../../../core/interfaces/bitbucket.inte
 import { LanguageService } from '../../../../core/services/language.service';
 import { TranslatePipe } from '../../../../shared/pipes/translate.pipe';
 import { CODE_REF_KINDS, codeRefIcon, codeStateKey, codeStateSeverity, shortRef } from '../../utils/code-ref.util';
+import { WORK_PACKAGES_ENABLED } from '../../../../core/utils/features.util';
 
 /** Last workspace, repository and kind used, to start the next link there. */
 const LAST_CHOICE_KEY = 'pocketproject_last_pr_repo';
@@ -115,7 +116,7 @@ export class CodeLinkFormComponent {
   protected readonly ticketFixed = computed(() => this.request()?.ticketId != null || !!this.editing());
   /** The package can be chosen when editing, or when the form is opened from a ticket. */
   protected readonly nodeSelectable = computed(
-    () => !!this.editing() || (this.request()?.ticketId != null && !this.request()?.workNodeId)
+    () => WORK_PACKAGES_ENABLED && (!!this.editing() || (this.request()?.ticketId != null && !this.request()?.workNodeId))
   );
 
   protected readonly ticketId = linkedSignal<number | null>(() => this.request()?.link?.ticketId ?? this.request()?.ticketId ?? null);

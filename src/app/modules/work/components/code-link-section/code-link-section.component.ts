@@ -30,6 +30,7 @@ import { BitbucketApiService } from '../../../../core/services/bitbucket/bitbuck
 import { LanguageService } from '../../../../core/services/language.service';
 import { TranslatePipe } from '../../../../shared/pipes/translate.pipe';
 import { codeRefIcon, codeStateKey, codeStateSeverity, shortRef } from '../../utils/code-ref.util';
+import { WORK_PACKAGES_ENABLED } from '../../../../core/utils/features.util';
 
 /**
  * "Repositorios" section: the pull requests, branches and commits linked to one ticket (ticket
@@ -91,6 +92,8 @@ export class CodeLinkSectionComponent {
   readonly showTitle = input(true);
 
   protected readonly isAvailable = this.api.isAvailable;
+  /** Editing a link only changes its package. */
+  protected readonly canEdit = WORK_PACKAGES_ENABLED;
   protected readonly includeDescendants = signal(true);
   protected readonly formRequest = signal<CodeLinkFormRequest | null>(null);
   protected readonly isRefreshing = signal(false);

@@ -52,6 +52,7 @@ import { TranslatePipe } from '../../../../shared/pipes/translate.pipe';
 import { AppHeaderComponent } from '../../../../shared/components/app-header/app-header.component';
 import { AppLogoComponent } from '../../../../shared/components/app-logo/app-logo.component';
 import { SETTINGS_TABS } from '../../../setup/components/settings-panel/settings-panel.component';
+import { WORK_PACKAGES_ENABLED } from '../../../../core/utils/features.util';
 
 export interface NavItem {
   icon: string;
@@ -417,13 +418,17 @@ export class DashboardPage implements OnInit, OnDestroy {
             isActive: this.isTimeEntries(),
             action: () => this.navigateTo('/dashboard/time-entries'),
           },
-          {
-            id: 'work',
-            icon: 'tablerBinaryTree2',
-            label: this.languageService.t('work.title'),
-            isActive: this.isWork(),
-            action: () => this.navigateTo('/dashboard/work'),
-          },
+          ...(WORK_PACKAGES_ENABLED
+            ? [
+                {
+                  id: 'work',
+                  icon: 'tablerBinaryTree2',
+                  label: this.languageService.t('work.title'),
+                  isActive: this.isWork(),
+                  action: () => this.navigateTo('/dashboard/work'),
+                },
+              ]
+            : []),
           {
             id: 'repositories',
             icon: 'tablerBrandGit',
