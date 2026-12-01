@@ -7,6 +7,8 @@ import { ButtonDirective } from 'primeng/button';
 import { IconField } from 'primeng/iconfield';
 import { InputIcon } from 'primeng/inputicon';
 import { InputText } from 'primeng/inputtext';
+import { Paginator, PaginatorState } from 'primeng/paginator';
+import { Select } from 'primeng/select';
 import { SelectButton } from 'primeng/selectbutton';
 import { Skeleton } from 'primeng/skeleton';
 import { Tag } from 'primeng/tag';
@@ -17,6 +19,7 @@ import {
   tablerBrandBitbucket,
   tablerDeviceDesktop,
   tablerExternalLink,
+  tablerFilterOff,
   tablerFolder,
   tablerGitBranch,
   tablerGitCommit,
@@ -50,6 +53,15 @@ interface TicketRow {
 
 type Row = ReferenceRow | TicketRow;
 
+/** Option of a filter dropdown. */
+interface FilterOption {
+  value: string;
+  label: string;
+}
+
+/** Filter value for links with no project or no link type. */
+const NONE = '__none__';
+
 /**
  * Overview of everything linked in Bitbucket: one row per pull request, branch or commit (reference,
  * name, branch, repository, state, tickets, date) and its linked tickets below it (ticket,
@@ -66,6 +78,8 @@ type Row = ReferenceRow | TicketRow;
     IconField,
     InputIcon,
     InputText,
+    Paginator,
+    Select,
     SelectButton,
     Skeleton,
     Tag,
@@ -79,6 +93,7 @@ type Row = ReferenceRow | TicketRow;
       tablerBrandBitbucket,
       tablerDeviceDesktop,
       tablerExternalLink,
+      tablerFilterOff,
       tablerFolder,
       tablerGitBranch,
       tablerGitCommit,
@@ -104,6 +119,24 @@ export class RepositoryPage {
   protected readonly expanded = signal<ReadonlySet<string>>(new Set());
   protected readonly isRefreshing = signal(false);
 
+  // Filters (null = all) and pagination of the references.
+  protected readonly repoFilter = signal<string | null>(null);
+  protected readonly stateFilter = signal<string | null>(null);
+  protected readonly projectFilter = signal<string | null>(null);
+  protected readonly typeFilter = signal<string | null>(null);
+  protected readonly first = signal(0);
+  protected readonly rows = signal(25);
+  protected readonly pageSizes = [10, 25, 50, 100];
+
+  protected readonly hasFilters = computed(
+    () =>
+      !!this.query().trim() ||
+      this.repoFilter() !== null ||
+      this.stateFilter() !== null ||
+      this.projectFilter() !== null ||
+      this.typeFilter() !== null
+  );
+
   /** Kinds with their label and how many references of each are linked. */
   protected readonly kindOptions = computed(() => {
     this.languageService.currentLang();
@@ -120,15 +153,67 @@ export class RepositoryPage {
     loader: () => this.api.getAllLinks(),
   });
 
-  /** References of the chosen kind matching the search, each with its tickets as children. */
+  /** Links of the chosen kind. */
+  private readonly kindLinks = computed(() =>
+    (this.links.hasValue() ? this.links.value() : []).filter((link) => link.kind === this.kind())
+  );
+
+  protected readonly repoOptions = computed<FilterOption[]>(() =>
+    distinctOptions(this.kindLinks().map((link) => `${link.workspace}/${link.repoSlug}`))
+  );
+
+  /** States present in the chosen kind (commits have none, so the filter is hidden for them). */
+  protected readonly stateOptions = computed<FilterOption[]>(() => {
+    this.languageService.currentLang();
+    const states = new Set(this.kindLinks().map((link) => link.state).filter((state) => !!state && state !== 'SUPERSEDED'));
+    return [...states].map((state) => ({ value: state, label: this.languageService.t(codeStateKey(state)) }));
+  });
+
+  protected readonly projectOptions = computed<FilterOption[]>(() => {
+    this.languageService.currentLang();
+    const links = this.kindLinks();
+    const options = distinctOptions(links.map((link) => link.ticketProject).filter((project): project is string => !!project));
+    if (links.some((link) => !link.ticketProject)) {
+      options.push({ value: NONE, label: this.languageService.t('repository.filter.noProject') });
+    }
+    return options;
+  });
+
+  protected readonly typeOptions = computed<FilterOption[]>(() => {
+    this.languageService.currentLang();
+    const links = this.kindLinks();
+    const known = this.typeState.byId();
+    const used = new Set(links.map((link) => link.linkTypeId));
+    const options: FilterOption[] = this.typeState
+      .types()
+      .filter((type) => used.has(type.id))
+      .map((type) => ({ value: type.id, label: type.name }));
+    if (links.some((link) => !link.linkTypeId || !known.has(link.linkTypeId))) {
+      options.push({ value: NONE, label: this.languageService.t('repository.filter.noType') });
+    }
+    return options;
+  });
+
+  /**
+   * References of the chosen kind matching the search and the filters, most recent first, each with
+   * its tickets as children. Reference filters (repository, state) drop the whole reference; ticket
+   * filters (project, link type) keep only its matching tickets.
+   */
   protected readonly nodes = computed<TreeNode<Row>[]>(() => {
-    const links = this.links.hasValue() ? this.links.value() : [];
     const needle = this.query().trim().toLowerCase().replace(/^#/, '');
     const expanded = this.expanded();
+    const repo = this.repoFilter();
+    const state = this.stateFilter();
+    const project = this.projectFilter();
+    const type = this.typeFilter();
+    const known = this.typeState.byId();
+
+    const ticketMatches = (link: CodeLink) =>
+      (project === null || (project === NONE ? !link.ticketProject : link.ticketProject === project)) &&
+      (type === null || (type === NONE ? !link.linkTypeId || !known.has(link.linkTypeId) : link.linkTypeId === type));
 
     const groups = new Map<string, CodeLink[]>();
-    for (const link of links) {
-      if (link.kind !== this.kind()) continue;
+    for (const link of this.kindLinks()) {
       const key = referenceKey(link);
       groups.set(key, [...(groups.get(key) ?? []), link]);
     }
@@ -136,20 +221,29 @@ export class RepositoryPage {
     const result: TreeNode<Row>[] = [];
     for (const [key, group] of groups) {
       const first = group[0];
+      if (repo !== null && `${first.workspace}/${first.repoSlug}` !== repo) continue;
+      if (state !== null && first.state !== state) continue;
+      const filtered = group.filter(ticketMatches);
       const referenceMatches = !needle || referenceText(first).includes(needle);
-      const tickets = referenceMatches ? group : group.filter((link) => ticketText(link).includes(needle));
+      const tickets = referenceMatches ? filtered : filtered.filter((link) => ticketText(link).includes(needle));
       if (tickets.length === 0) continue;
       result.push({
         key,
         data: { type: 'reference', link: first, ticketCount: group.length },
-        // A search that matches one of its tickets opens the reference to show it.
-        expanded: expanded.has(key) || (!!needle && group.some((link) => ticketText(link).includes(needle))),
+        // A search or ticket filter that narrows its tickets opens the reference to show them.
+        expanded:
+          expanded.has(key) ||
+          (!!needle && tickets.some((link) => ticketText(link).includes(needle))) ||
+          tickets.length < group.length,
         leaf: false,
         children: tickets.map((link) => ({ key: `${key}#${link.ticketId}`, data: { type: 'ticket', link }, leaf: true })),
       });
     }
-    return result;
+    return result.sort((a, b) => dateOf(b.data!.link) - dateOf(a.data!.link));
   });
+
+  /** References of the current page. */
+  protected readonly pageNodes = computed(() => this.nodes().slice(this.first(), this.first() + this.rows()));
 
   private readonly totals = computed<Record<CodeRefKind, number>>(() => {
     const links = this.links.hasValue() ? this.links.value() : [];
@@ -190,6 +284,16 @@ export class RepositoryPage {
       this.refreshedOnce = true;
       if (stale.length > 0) untracked(() => void this.refresh(stale, false));
     });
+    // Any change of kind, search or filter goes back to the first page.
+    effect(() => {
+      this.kind();
+      this.query();
+      this.repoFilter();
+      this.stateFilter();
+      this.projectFilter();
+      this.typeFilter();
+      untracked(() => this.first.set(0));
+    });
     effect(() => {
       const error = this.links.error();
       if (error) this.api.notifyError('overview', error);
@@ -221,7 +325,24 @@ export class RepositoryPage {
   }
 
   protected onKindChange(kind: CodeRefKind | null): void {
-    if (kind) this.kind.set(kind);
+    if (!kind || kind === this.kind()) return;
+    this.kind.set(kind);
+    // Repositories and states differ between kinds.
+    this.repoFilter.set(null);
+    this.stateFilter.set(null);
+  }
+
+  protected clearFilters(): void {
+    this.query.set('');
+    this.repoFilter.set(null);
+    this.stateFilter.set(null);
+    this.projectFilter.set(null);
+    this.typeFilter.set(null);
+  }
+
+  protected onPage(event: PaginatorState): void {
+    this.first.set(event.first ?? 0);
+    this.rows.set(event.rows ?? this.rows());
   }
 
   protected toggle(key: string): void {
@@ -277,6 +398,15 @@ function referenceKey(link: CodeLink): string {
 
 function referenceText(link: CodeLink): string {
   return [link.refId, link.title, link.workspace, link.repoSlug, link.sourceBranch, link.author].join(' ').toLowerCase();
+}
+
+/** Date of the reference (Bitbucket date, or when it was linked) for sorting. */
+function dateOf(link: CodeLink): number {
+  return Date.parse(link.refDate || link.createdAt) || 0;
+}
+
+function distinctOptions(values: string[]): FilterOption[] {
+  return [...new Set(values)].sort((a, b) => a.localeCompare(b)).map((value) => ({ value, label: value }));
 }
 
 function ticketText(link: CodeLink): string {

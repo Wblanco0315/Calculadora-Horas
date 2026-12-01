@@ -42,6 +42,83 @@
         />
       </p-iconfield>
 
+      <p-select
+        [options]="repoOptions()"
+        [ngModel]="repoFilter()"
+        (ngModelChange)="repoFilter.set($event ?? null)"
+        optionLabel="label"
+        optionValue="value"
+        [filter]="repoOptions().length > 8"
+        [showClear]="true"
+        [placeholder]="'repository.filter.repository' | translate"
+        [ariaLabel]="'repository.filter.repository' | translate"
+        appendTo="body"
+        size="small"
+        class="w-48"
+        styleClass="text-xs!"
+      />
+      @if (stateOptions().length > 0) {
+        <p-select
+          [options]="stateOptions()"
+          [ngModel]="stateFilter()"
+          (ngModelChange)="stateFilter.set($event ?? null)"
+          optionLabel="label"
+          optionValue="value"
+          [showClear]="true"
+          [placeholder]="'repository.filter.state' | translate"
+          [ariaLabel]="'repository.filter.state' | translate"
+          appendTo="body"
+          size="small"
+          class="w-36"
+          styleClass="text-xs!"
+        />
+      }
+      <p-select
+        [options]="projectOptions()"
+        [ngModel]="projectFilter()"
+        (ngModelChange)="projectFilter.set($event ?? null)"
+        optionLabel="label"
+        optionValue="value"
+        [filter]="projectOptions().length > 8"
+        [showClear]="true"
+        [placeholder]="'repository.filter.project' | translate"
+        [ariaLabel]="'repository.filter.project' | translate"
+        appendTo="body"
+        size="small"
+        class="w-44"
+        styleClass="text-xs!"
+      />
+      @if (typeOptions().length > 0) {
+        <p-select
+          [options]="typeOptions()"
+          [ngModel]="typeFilter()"
+          (ngModelChange)="typeFilter.set($event ?? null)"
+          optionLabel="label"
+          optionValue="value"
+          [showClear]="true"
+          [placeholder]="'repository.filter.type' | translate"
+          [ariaLabel]="'repository.filter.type' | translate"
+          appendTo="body"
+          size="small"
+          class="w-36"
+          styleClass="text-xs!"
+        />
+      }
+      @if (hasFilters()) {
+        <button
+          pButton
+          type="button"
+          text
+          severity="secondary"
+          size="small"
+          class="text-xs!"
+          (click)="clearFilters()"
+        >
+          <ng-icon name="tablerFilterOff" size="0.9rem" />
+          <span>{{ 'repository.filter.clear' | translate }}</span>
+        </button>
+      }
+
       @if (canRefresh()) {
         <button
           pButton
@@ -68,7 +145,7 @@
           }
         </div>
       } @else {
-        <p-treetable [value]="nodes()" size="small" [rowHover]="true" [tableStyle]="{ 'table-layout': 'fixed', width: '100%' }">
+        <p-treetable [value]="pageNodes()" size="small" [rowHover]="true" [tableStyle]="{ 'table-layout': 'fixed', width: '100%' }">
           <ng-template #header>
             <tr>
               <th class="w-32 pl-6! lg:pl-8!">{{ 'repository.reference' | translate }}</th>
@@ -183,12 +260,25 @@
           <ng-template #emptymessage>
             <tr>
               <td colspan="7" class="py-10 text-center text-sm text-slate-400 dark:text-zinc-500">
-                {{ (query().trim() ? 'repository.noMatches' : 'repository.empty') | translate }}
+                {{ (hasFilters() ? 'repository.noMatches' : 'repository.empty') | translate }}
               </td>
             </tr>
           </ng-template>
         </p-treetable>
       }
     </div>
+
+    @if (nodes().length > pageSizes[0]) {
+      <p-paginator
+        class="shrink-0 border-t border-slate-200 bg-white dark:border-zinc-800 dark:bg-zinc-900"
+        [first]="first()"
+        [rows]="rows()"
+        [totalRecords]="nodes().length"
+        [rowsPerPageOptions]="pageSizes"
+        [showCurrentPageReport]="true"
+        [currentPageReportTemplate]="'repository.pageReport' | translate"
+        (onPageChange)="onPage($event)"
+      />
+    }
   </div>
 }

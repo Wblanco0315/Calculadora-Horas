@@ -674,7 +674,17 @@ export const en = {
     updated: 'Updated',
     openInBitbucket: 'Open in Bitbucket',
     empty: 'No linked tickets yet',
-    noMatches: 'Nothing matches the search',
+    noMatches: 'Nothing matches the search or filters',
+    pageReport: '{first}–{last} of {totalRecords}',
+    filter: {
+      repository: 'Repository',
+      state: 'State',
+      project: 'Project',
+      type: 'Link type',
+      noProject: 'No project',
+      noType: 'No type',
+      clear: 'Clear filters',
+    },
     kind: {
       pr: 'Pull requests',
       branch: 'Branches',

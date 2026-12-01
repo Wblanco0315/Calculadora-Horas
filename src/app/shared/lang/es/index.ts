@@ -673,7 +673,17 @@ export const es = {
     updated: 'Actualizado',
     openInBitbucket: 'Abrir en Bitbucket',
     empty: 'Aún no hay tickets vinculados',
-    noMatches: 'Nada coincide con la búsqueda',
+    noMatches: 'Nada coincide con la búsqueda o los filtros',
+    pageReport: '{first}–{last} de {totalRecords}',
+    filter: {
+      repository: 'Repositorio',
+      state: 'Estado',
+      project: 'Proyecto',
+      type: 'Tipo de vínculo',
+      noProject: 'Sin proyecto',
+      noType: 'Sin tipo',
+      clear: 'Limpiar filtros',
+    },
     kind: {
       pr: 'Pull requests',
       branch: 'Ramas',
