@@ -12,8 +12,9 @@
 //!   is never overwritten.
 //! - Attachments are read or downloaded only with `user_authorized: true`, and only from the
 //!   configured OpenProject origin (checked again in `openproject::client::request_attachment`).
-//! - Comments and uploads are never done by the AI: `draft_comment` / `upload_attachment` are
-//!   interface actions; the user sends or uploads from the ticket detail.
+//! - Comments and uploads are never done by the AI: `draft_comment` / `draft_comment_edit` /
+//!   `upload_attachment` are interface actions; the user sends, saves or uploads from the ticket
+//!   detail.
 
 use serde::de::DeserializeOwned;
 use serde_json::{json, Value};
@@ -27,7 +28,7 @@ use crate::repository::connection::open_connection;
 use crate::repository::{activity, config, favorite_ticket};
 use crate::service::{
     attachment, board, board_move, connection, my_ticket, project, report, statistic, ticket,
-    ticket_context, work_package, work_package_edit,
+    ticket_context, work_package, work_package_edit, work_package_relation,
 };
 
 /// Operations of `POST /api/<operation>` (also listed by `/ping`).
@@ -53,6 +54,7 @@ pub(crate) const OPERATIONS: &[&str] = &[
     "board_columns",
     "ticket_form",
     "ticket_costs",
+    "ticket_relations",
     "time_cost_report",
     "my_tickets",
     // OpenProject writes (after the user authorizes them in the chat)
@@ -72,6 +74,7 @@ pub(crate) const ACTIONS: &[&str] = &[
     "navigate",
     "open_ticket",
     "draft_comment",
+    "draft_comment_edit",
     "upload_attachment",
     "sync_time_entries",
 ];
@@ -185,6 +188,11 @@ pub(crate) async fn dispatch(app: &AppHandle, operation: &str, body: Value) -> R
             let (url, token) = credentials(app)?;
             to_value(work_package::fetch_work_package_cost_summary(url, token, ticket).await?)
         }
+        "ticket_relations" => {
+            let ticket = ticket_id(&body)?;
+            let (url, token) = credentials(app)?;
+            to_value(work_package_relation::fetch_work_package_relations(url, token, ticket).await?)
+        }
         "time_cost_report" => {
             let filter: TimeCostReportFilter = opt(&body, "filter")?.unwrap_or_default();
             let (url, token) = credentials(app)?;
@@ -292,6 +300,18 @@ pub(crate) fn run_action(app: &AppHandle, body: Value) -> Result<Value, String> 
         }
         "draft_comment" => {
             ticket_id(&body)?;
+            let text: String = req(&body, "text")?;
+            if text.trim().is_empty() {
+                return Err("El comentario está vacío".to_string());
+            }
+        }
+        "draft_comment_edit" => {
+            // Only opens the comment in edit mode with the text preloaded; the user saves it.
+            ticket_id(&body)?;
+            let comment_id: String = req(&body, "comment_id")?;
+            if comment_id.trim().is_empty() || !comment_id.trim().chars().all(|c| c.is_ascii_digit()) {
+                return Err("comment_id debe ser el ID numérico del comentario (get_ticket_history)".to_string());
+            }
             let text: String = req(&body, "text")?;
             if text.trim().is_empty() {
                 return Err("El comentario está vacío".to_string());

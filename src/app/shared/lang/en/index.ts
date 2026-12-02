@@ -604,6 +604,7 @@ export const en = {
   },
   ticketDetail: {
     aiDraft: 'Comment drafted by the AI: review it and press Send',
+    aiCommentEdit: 'Edit proposed by the AI: review it and press Save',
     uploadAttachment: 'Attach file',
     uploadRequested: 'The AI asked to attach a file: pick it yourself',
     uploadFailed: 'Could not upload the file: {error}',

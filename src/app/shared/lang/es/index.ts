@@ -604,6 +604,7 @@ export const es = {
   },
   ticketDetail: {
     aiDraft: 'Comentario propuesto por la IA: revísalo y pulsa Enviar',
+    aiCommentEdit: 'Edición propuesta por la IA: revísala y pulsa Guardar',
     uploadAttachment: 'Adjuntar archivo',
     uploadRequested: 'La IA pidió adjuntar un archivo: elígelo tú',
     uploadFailed: 'No se pudo subir el archivo: {error}',

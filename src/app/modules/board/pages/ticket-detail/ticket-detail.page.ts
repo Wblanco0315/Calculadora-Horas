@@ -252,6 +252,8 @@ export class TicketDetailPage {
   readonly commentEditDraft = signal<string>('');
   readonly isUpdatingComment = signal<boolean>(false);
   readonly commentEditError = signal<string | null>(null);
+  /** The text in the comment edit was proposed by the AI (MCP): the user reviews it and saves it. */
+  readonly isAiCommentEdit = signal<boolean>(false);
   /** The AI asked the user to upload a file: the upload button is highlighted. */
   readonly isUploadRequested = signal<boolean>(false);
   readonly isUploadingAttachment = signal<boolean>(false);
@@ -360,6 +362,18 @@ export class TicketDetailPage {
           this.newComment.set(draft);
           this.isAiCommentDraft.set(true);
           this.isComposingComment.set(true);
+        });
+      }
+      const edit = this.ticketIntents.commentEditDraft(id);
+      if (edit !== null) {
+        untracked(() => {
+          this.ticketIntents.clearCommentEditDraft(id);
+          this.activeTab.set('comments');
+          if (this.activityFilter() === 'changes') this.activityFilter.set('all');
+          this.editingCommentId.set(edit.commentId);
+          this.commentEditDraft.set(edit.text);
+          this.commentEditError.set(null);
+          this.isAiCommentEdit.set(true);
         });
       }
       if (this.ticketIntents.uploadRequest() === id) {
@@ -819,12 +833,14 @@ export class TicketDetailPage {
   }
 
   startEditComment(comment: TicketComment): void {
+    this.isAiCommentEdit.set(false);
     this.editingCommentId.set(String(comment.id));
     this.commentEditDraft.set(comment.commentRaw || comment.comment_raw || '');
     this.commentEditError.set(null);
   }
 
   cancelEditComment(): void {
+    this.isAiCommentEdit.set(false);
     this.editingCommentId.set(null);
     this.commentEditDraft.set('');
     this.commentEditError.set(null);

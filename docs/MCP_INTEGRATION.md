@@ -84,7 +84,8 @@ PocketProject es el **único intermediario**: el MCP (2.x) no abre SQLite ni lla
 | `search_tickets` | `query` | Local first (favorites, history); OpenProject only if nothing local matches. Returns `source`. |
 | `get_ticket_context` | `ticket`, `include_description` (true), `include_comments`, `include_attachments`, `include_time_entries` | Local data + live OpenProject data, including `lockVersion`. |
 | `get_ticket_form` | `ticket` | Editable fields and allowed values (statuses, priorities, assignees, responsibles, versions) + `lockVersion`. |
-| `get_ticket_history` / `get_ticket_costs` | `ticket` | Comments and change history / cost totals. |
+| `get_ticket_history` / `get_ticket_costs` | `ticket` | Comments and change history (each with its `id` and `canEdit`) / cost totals. |
+| `get_ticket_relations` | `ticket` | Related tickets: OpenProject relations seen from the ticket (`relates`, `blocks`, `blocked`, `precedes`, `follows`, …), its parent and its children, with subject, type, status and project. |
 | `get_openproject_context` / `get_user_info` | — | PocketProject configuration and the connected OpenProject user. |
 | `get_projects` / `get_statuses` / `get_project_versions` | `query`, `limit` / — / `project_id` | Reference data. |
 | `sync_time_entries` | `ids` or `date` | Opens the app's send confirmation modal with those entries (one date); the user presses Send. The AI never sends time itself. |
@@ -99,6 +100,7 @@ PocketProject es el **único intermediario**: el MCP (2.x) no abre SQLite ni lla
 | `get_ticket_attachment` | `download_url`, `user_authorized: true` | Reads an attachment (only from the configured OpenProject). **After explicit authorization.** |
 | `download_ticket_attachment` | `download_url`, `file_name`, `user_authorized: true` | Saves an attachment in Downloads. **After explicit authorization.** |
 | `draft_ticket_comment` | `ticket`, `text` | Opens the ticket in PocketProject with the comment preloaded; **the user** reviews and sends it. The AI never posts comments. |
+| `draft_ticket_comment_edit` | `ticket`, `comment_id`, `text` | Opens an existing comment (with `canEdit: true` in `get_ticket_history`) in edit mode with the new text preloaded; **the user** reviews and saves it. The AI never edits comments. |
 | `request_attachment_upload` | `ticket` | Opens the ticket's Attachments tab; **the user** uploads the file. |
 | `open_app` / `set_app_mode` / `open_app_view` / `open_ticket_in_app` | — / `mode` / `view` + params / `ticket` | Opens PocketProject, switches compact/full mode, opens a view or a ticket. |
 | `get_compatibility` | — | Protocol/version compatibility with the installed app and whether it is running. |
@@ -204,12 +206,13 @@ Muestra la versión instalada frente a la requerida, permite reescribir la confi
 **Operaciones** (`mcp_api::OPERATIONS`):
 - Locales: `app_context` (configuración sin token), `activities`, `activity_save`, `activity_delete`, `favorites`, `favorite_save` (emiten `db-changed`).
 - Primero local, luego OpenProject: `search_tickets` (favoritos → historial → búsqueda en OpenProject), `ticket_info`, `ticket_context` (resumen local + datos en vivo), `time_statistics` (caché o `refresh`).
-- Lectura en OpenProject: `current_user`, `projects`, `statuses`, `project_versions`, `boards`, `board_columns`, `ticket_form`, `ticket_costs`, `time_cost_report`, `my_tickets` (tickets del usuario por estado y proyecto, `service/my_ticket.rs`).
+- Lectura en OpenProject: `current_user`, `projects`, `statuses`, `project_versions`, `boards`, `board_columns`, `ticket_form`, `ticket_costs`, `ticket_relations` (relaciones, padre e hijos, `service/work_package_relation.rs`), `time_cost_report`, `my_tickets` (tickets del usuario por estado y proyecto, `service/my_ticket.rs`).
 - Escritura (exigen `lock_version`; la IA pide autorización antes): `update_status`, `update_version`, `update_fields`, `move_column`. Emiten `mcp-event` `ticket_updated` y el detalle abierto se recarga.
 - Adjuntos (exigen `user_authorized: true` y mismo origen que el OpenProject configurado; `request_attachment` lo vuelve a comprobar): `attachment_content`, `attachment_download` (carpeta Descargas).
 
 **Acciones** (`mcp_api::ACTIONS`, ejecutadas por `core/services/mcp-action.service.ts`):
 - `open_app`, `set_mode` (`compact` / `full`), `navigate` (`compact`, `overview`, `time-entries`, `projects`, `boards`, `board`, `ticket`, `reports`, `settings` con sus parámetros), `open_ticket`.
 - `draft_comment {ticket, text}`: abre `/dashboard/tickets/:id` con el comentario precargado en el editor y el aviso "Comentario propuesto por la IA"; **solo el usuario lo envía** (`TicketIntentService`, sin pasar el texto por la URL).
+- `draft_comment_edit {ticket, comment_id, text}`: abre el ticket con ese comentario en modo edición, el texto precargado y el aviso "Edición propuesta por la IA"; **solo el usuario lo guarda** (`TicketIntentService.setCommentEditDraft`).
 - `upload_attachment {ticket}`: abre la pestaña Archivos con el botón **Adjuntar archivo** resaltado; el usuario elige y sube el archivo.
 - `sync_time_entries {ids | date}`: abre el modal de confirmación de envío de tiempos (ventana compacta o vista Registro de tiempo) con esas entradas seleccionadas (`ActivityService.openSyncConfirmation`); **solo el usuario las envía** pulsando Enviar.

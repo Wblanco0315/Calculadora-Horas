@@ -513,6 +513,12 @@
                       <div class="space-y-2 p-2.5">
                         @if (editingCommentId() === comment.id) {
                           <div class="space-y-2">
+                            @if (isAiCommentEdit()) {
+                              <p class="flex items-center gap-1.5 text-xs font-medium text-primary-600 dark:text-primary-400">
+                                <ng-icon name="tablerRobot" size="0.95rem" />
+                                {{ 'ticketDetail.aiCommentEdit' | translate }}
+                              </p>
+                            }
                             <app-rich-text-editor
                               [(value)]="commentEditDraft"
                               [workPackageId]="ticketId()"
