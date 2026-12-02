@@ -111,6 +111,8 @@ pub(crate) async fn fetch_unread_notification_count(url: String, token: String) 
     Ok(data["total"].as_i64().unwrap_or(0))
 }
 
+/// OpenProject's API v3 rejects write requests that are not JSON (415 Unsupported Media Type), so
+/// the read-state actions send an empty JSON object even though they take no parameters.
 async fn post(url: &str, token: &str, path: &str, query: &[(&str, &str)]) -> Result<(), String> {
     let endpoint = format!("{}/api/v3/notifications{}", sanitize_url(url), path);
     let response = build_http_client(15)?
@@ -118,11 +120,21 @@ async fn post(url: &str, token: &str, path: &str, query: &[(&str, &str)]) -> Res
         .query(query)
         .header("Authorization", build_auth_header(token))
         .header("Accept", "application/hal+json, application/json")
+        .header("Content-Type", "application/json")
+        .body("{}")
         .send()
         .await
         .map_err(|e| e.to_string())?;
     if !response.status().is_success() {
-        return Err(format!("HTTP {}", response.status()));
+        let status = response.status();
+        let body: serde_json::Value = response.json().await.unwrap_or_default();
+        let message = body["message"].as_str().unwrap_or_default();
+        log::warn!("[notifications] POST {} failed: HTTP {} {}", path, status, message);
+        return Err(if message.is_empty() {
+            format!("HTTP {}", status)
+        } else {
+            format!("HTTP {}: {}", status, message)
+        });
     }
     Ok(())
 }

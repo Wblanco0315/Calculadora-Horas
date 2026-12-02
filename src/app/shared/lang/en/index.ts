@@ -699,6 +699,7 @@ export const en = {
     empty: 'You have no notifications',
     emptyUnread: 'You have no unread notifications',
     loadError: 'Could not load the notifications',
+    updateError: 'Could not update the notification',
     reason: {
       mentioned: 'Mentioned',
       assigned: 'Assigned',

@@ -18,6 +18,7 @@ import {
 } from '@ng-icons/tabler-icons';
 import { NotificationApiService } from '../../../../core/services/openproject/notification-api.service';
 import { LanguageService } from '../../../../core/services/language.service';
+import { NotificationService } from '../../../../core/services/notification.service';
 import { OpenprojectNotification } from '../../../../core/interfaces/openproject.interface';
 import { TranslatePipe } from '../../../../shared/pipes/translate.pipe';
 
@@ -53,6 +54,7 @@ export class NotificationPage {
   private readonly notificationApi = inject(NotificationApiService);
   private readonly languageService = inject(LanguageService);
   private readonly router = inject(Router);
+  private readonly toast = inject(NotificationService);
 
   protected readonly unreadCount = this.notificationApi.unreadCount;
   protected readonly unreadOnly = signal(true);
@@ -123,7 +125,10 @@ export class NotificationPage {
   protected async open(notification: OpenprojectNotification): Promise<void> {
     if (!notification.read) {
       this.patchRead(notification.id, true);
-      void this.notificationApi.setRead([notification.id], true).catch(() => this.patchRead(notification.id, false));
+      void this.notificationApi.setRead([notification.id], true).catch((error: unknown) => {
+        this.patchRead(notification.id, false);
+        this.showError(error);
+      });
     }
     if (notification.workPackageId) {
       await this.router.navigate(['/dashboard/tickets', notification.workPackageId], {
@@ -139,6 +144,8 @@ export class NotificationPage {
     try {
       await this.notificationApi.setRead([notification.id], read);
       this.patchRead(notification.id, read);
+    } catch (error: unknown) {
+      this.showError(error);
     } finally {
       this.busyIds.update((ids) => {
         const next = new Set(ids);
@@ -154,6 +161,8 @@ export class NotificationPage {
       await this.notificationApi.markAllRead();
       this.first.set(0);
       this.notifications.reload();
+    } catch (error: unknown) {
+      this.showError(error);
     } finally {
       this.isMarkingAll.set(false);
     }
@@ -194,6 +203,10 @@ export class NotificationPage {
   protected absoluteTime(iso: string): string {
     const time = Date.parse(iso);
     return Number.isNaN(time) ? '' : new Date(time).toLocaleString(this.languageService.currentLang());
+  }
+
+  private showError(error: unknown): void {
+    this.toast.error('notification.updateError', error instanceof Error ? error.message : String(error));
   }
 
   /** Updates one notification's read state in the loaded page without refetching. */

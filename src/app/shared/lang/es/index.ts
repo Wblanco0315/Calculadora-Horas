@@ -698,6 +698,7 @@ export const es = {
     empty: 'No tienes notificaciones',
     emptyUnread: 'No tienes notificaciones sin leer',
     loadError: 'No se pudieron cargar las notificaciones',
+    updateError: 'No se pudo actualizar la notificación',
     reason: {
       mentioned: 'Mencionado',
       assigned: 'Asignado',

@@ -12,6 +12,14 @@ function idFromHref(href: unknown): string | null {
   return href.split('/').pop() || null;
 }
 
+/** Throws with OpenProject's error message (e.g. `HTTP 415: …`) when a request failed. */
+async function ensureOk(response: Response): Promise<void> {
+  if (response.ok) return;
+  const body = await response.json().catch(() => null);
+  const message = typeof body?.message === 'string' ? body.message : '';
+  throw new Error(message ? `HTTP ${response.status}: ${message}` : `HTTP ${response.status}`);
+}
+
 function unreadFilter(): Record<string, unknown> {
   return { readIAN: { operator: '=', values: ['f'] } };
 }
@@ -121,11 +129,13 @@ export class NotificationApiService {
       } else {
         const headers = this.openprojectService.buildAuthHeaders(token);
         for (const id of ids) {
+          // OpenProject rejects non-JSON writes, so send an empty JSON object.
           const response = await fetch(`${url}/api/v3/notifications/${id}/${read ? 'read_ian' : 'unread_ian'}`, {
             method: 'POST',
-            headers,
+            headers: { ...headers, 'Content-Type': 'application/json' },
+            body: '{}',
           });
-          if (!response.ok) throw new Error(`HTTP ${response.status}`);
+          await ensureOk(response);
         }
       }
     } finally {
@@ -145,9 +155,10 @@ export class NotificationApiService {
         const query = new URLSearchParams({ filters: JSON.stringify([unreadFilter()]) });
         const response = await fetch(`${url}/api/v3/notifications/read_ian?${query}`, {
           method: 'POST',
-          headers: this.openprojectService.buildAuthHeaders(token),
+          headers: { ...this.openprojectService.buildAuthHeaders(token), 'Content-Type': 'application/json' },
+          body: '{}',
         });
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        await ensureOk(response);
       }
     } finally {
       void this.refreshUnreadCount();
