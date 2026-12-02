@@ -705,7 +705,7 @@ export const en = {
       enable: 'Alert me with system notifications when a new notification arrives',
       reasons: 'Reasons that trigger an alert',
       test: 'Test alert',
-      testTitle: 'PocketProject',
+      testTitle: 'Alerts are on',
       testBody: 'This is how alerts for your OpenProject notifications will look.',
       permissionDenied: 'The system did not allow notifications. Check the Windows notification settings.',
       summaryTitle: '{count} new OpenProject notifications',

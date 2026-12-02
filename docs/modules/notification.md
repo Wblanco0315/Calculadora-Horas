@@ -25,6 +25,7 @@ Centro de notificaciones de OpenProject dentro de PocketProject: lista las notif
 - Detección: cuando el contador sube, `NotificationApiService.detectNewNotifications` lee las 10 no leídas más recientes y emite por `newNotifications` las de id mayor al último conocido. El primer sondeo tras iniciar solo fija la referencia, así lo que ya estaba pendiente no se anuncia de nuevo.
 - Hasta 3 nuevas: una alerta por notificación (título según el motivo, `#id asunto` y autor · proyecto). Más de 3: una alerta resumen con la cantidad y los primeros tickets.
 - Preferencia por equipo en `localStorage` (`pocketproject.notification.alerts`): activar/desactivar y motivos. Se edita en **Configuración → Notificaciones** (`modules/setup/components/notification-section/`), que también tiene **Probar alerta**.
+- En Windows el encabezado de la alerta muestra **Windows PowerShell** al ejecutar desde `target/debug` o `target/release` (`bun run tauri dev`): el plugin solo usa el AppUserModelID de la app (`identifier`) cuando corre instalada, y entonces muestra el nombre e icono de PocketProject.
 - Limitación: en escritorio el plugin no informa el clic sobre la alerta, así que hacer clic no abre el ticket; el usuario lo abre desde **Notificaciones**.
 
 ## MCP
