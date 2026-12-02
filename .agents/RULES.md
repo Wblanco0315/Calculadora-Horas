@@ -102,7 +102,8 @@ src/app/
 │   │   │   ├── attachment-api.service.ts        # Adjuntos: descarga, contenido, imágenes inline, subida
 │   │   │   ├── project-api.service.ts           # Proyectos, estados, versiones (con caché)
 │   │   │   ├── board-api.service.ts             # Tableros, columnas, mover tickets (con caché)
-│   │   │   └── time-entry-api.service.ts        # Tipos de actividad, tiempos, reporte de costos
+│   │   │   ├── time-entry-api.service.ts        # Tipos de actividad, tiempos, reporte de costos
+│   │   │   └── work-package-relation-api.service.ts # Relaciones, padre e hijos de un ticket
 │   │   ├── activity.service.ts   # Actividades locales (SQLite), navegación de día, sincronización, estado de modales
 │   │   ├── favorite.service.ts   # Tickets favoritos
 │   │   ├── notification.service.ts, breadcrumb.service.ts

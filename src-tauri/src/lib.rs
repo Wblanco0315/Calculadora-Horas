@@ -81,6 +81,7 @@ pub fn run() {
             work_package::update_work_package,
             work_package::add_work_package_comment,
             work_package::update_work_package_comment,
+            work_package::fetch_work_package_relations,
             attachment::upload_work_package_attachment,
             work_package::fetch_work_package_cost_summary,
             connection::fetch_current_user_id,

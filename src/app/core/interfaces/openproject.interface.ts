@@ -269,6 +269,35 @@ export interface CreateTimeEntryParams {
 }
 
 /** Work package match from a typeahead search (subject or ID). */
+/** Relation type seen from the current work package, plus the parent / child hierarchy. */
+export type WorkPackageRelationType =
+  | 'relates'
+  | 'blocks'
+  | 'blocked'
+  | 'precedes'
+  | 'follows'
+  | 'duplicates'
+  | 'duplicated'
+  | 'includes'
+  | 'partof'
+  | 'requires'
+  | 'required'
+  | 'parent'
+  | 'child';
+
+/** A work package related to the current one. */
+export interface WorkPackageRelation {
+  /** OpenProject relation id; null for the parent / child hierarchy. */
+  relationId: number | null;
+  relationType: WorkPackageRelationType | string;
+  workPackageId: number;
+  subject: string;
+  typeName?: string | null;
+  statusName?: string | null;
+  projectName?: string | null;
+  description?: string | null;
+}
+
 export interface WorkPackageSearchItem {
   id: number;
   subject: string;

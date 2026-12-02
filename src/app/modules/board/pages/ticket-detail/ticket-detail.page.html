@@ -429,7 +429,11 @@
           <p-tablist class="shrink-0">
             <p-tab value="comments"><span class="text-xs font-semibold uppercase">{{ 'ticketDetail.activity' | translate }}</span></p-tab>
             <p-tab value="attachments"><span class="text-xs font-semibold uppercase">{{ 'ticketContext.attachmentsTab' | translate }}</span></p-tab>
-            <p-tab value="relations"><span class="text-xs font-semibold uppercase">{{ 'ticketDetail.relations' | translate }}</span></p-tab>
+            <p-tab value="relations">
+              <span class="text-xs font-semibold uppercase">
+                {{ 'ticketDetail.relations' | translate }}@if (relationCount(); as count) { ({{ count }})}
+              </span>
+            </p-tab>
             @if (codeLinksAvailable) {
               <p-tab value="repositories"><span class="text-xs font-semibold uppercase">{{ 'work.code.title' | translate }}</span></p-tab>
             }
@@ -645,21 +649,55 @@
             </p-tabpanel>
 
             <p-tabpanel value="relations" class="!p-0">
-              <div class="space-y-3">
-                <h3 class="text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-zinc-400">{{ 'ticketDetail.relatedProject' | translate }}</h3>
-                <div class="rounded-lg border border-slate-200 bg-white p-3 dark:border-zinc-800 dark:bg-zinc-900/70">
-                  <p class="text-[10px] font-semibold uppercase text-slate-400 dark:text-zinc-500">{{ 'ticketContext.project' | translate }}</p>
-                  <p class="mt-1 text-sm font-semibold text-slate-800 dark:text-zinc-200">{{ ticketData()?.project_name || '—' }}</p>
+              @if (relations.isLoading() && !relations.hasValue()) {
+                <div class="space-y-2">
+                  <p-skeleton height="3rem" />
+                  <p-skeleton height="3rem" />
                 </div>
-                <div class="rounded-lg border border-slate-200 bg-white p-3 dark:border-zinc-800 dark:bg-zinc-900/70">
-                  <p class="text-[10px] font-semibold uppercase text-slate-400 dark:text-zinc-500">{{ 'ticketContext.version' | translate }}</p>
-                  <p class="mt-1 text-sm text-slate-800 dark:text-zinc-200">{{ ticketData()?.version_name || ('ticketDetail.noVersion' | translate) }}</p>
+              } @else if (relations.error()) {
+                <p class="flex items-center justify-center gap-1.5 py-8 text-xs text-red-600 dark:text-red-400">
+                  <ng-icon name="tablerAlertCircle" size="0.9rem" />
+                  {{ 'ticketDetail.relationsError' | translate }}
+                </p>
+              } @else {
+                <div class="space-y-4">
+                  @for (group of relationGroups(); track group.type) {
+                    <section class="space-y-1.5">
+                      <h3 class="text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-zinc-400">
+                        {{ relationTypeLabel(group.type) | translate }} ({{ group.relations.length }})
+                      </h3>
+                      @for (relation of group.relations; track relation.relationId ?? relation.workPackageId) {
+                        <button
+                          type="button"
+                          (click)="openRelatedTicket(relation.workPackageId)"
+                          class="block w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-left transition-colors hover:border-primary-400 dark:border-zinc-800 dark:bg-zinc-900/70 dark:hover:border-primary-600"
+                        >
+                          <span class="flex items-center gap-2 text-[11px] text-slate-500 dark:text-zinc-400">
+                            @if (relation.typeName) {
+                              <span class="font-semibold uppercase">{{ relation.typeName }}</span>
+                            }
+                            <span class="font-mono">#{{ relation.workPackageId }}</span>
+                            @if (relation.statusName) {
+                              <span class="ml-auto shrink-0">{{ relation.statusName }}</span>
+                            }
+                          </span>
+                          <span class="mt-0.5 block truncate text-sm font-medium text-slate-800 dark:text-zinc-200">
+                            {{ relation.subject || ('#' + relation.workPackageId) }}
+                          </span>
+                          @if (relation.projectName && relation.projectName !== ticketData()?.project_name) {
+                            <span class="block truncate text-[11px] text-slate-400 dark:text-zinc-500">{{ relation.projectName }}</span>
+                          }
+                          @if (relation.description) {
+                            <span class="mt-1 block text-xs italic text-slate-500 dark:text-zinc-400">{{ relation.description }}</span>
+                          }
+                        </button>
+                      }
+                    </section>
+                  } @empty {
+                    <p class="py-8 text-center text-xs text-slate-400 dark:text-zinc-500">{{ 'ticketDetail.noRelations' | translate }}</p>
+                  }
                 </div>
-                <div class="rounded-lg border border-slate-200 bg-white p-3 dark:border-zinc-800 dark:bg-zinc-900/70">
-                  <p class="text-[10px] font-semibold uppercase text-slate-400 dark:text-zinc-500">{{ 'ticketContext.column' | translate }}</p>
-                  <p class="mt-1 text-sm text-slate-800 dark:text-zinc-200">{{ getSelectedColumnName() }}</p>
-                </div>
-              </div>
+              }
             </p-tabpanel>
             @if (codeLinksAvailable) {
               <p-tabpanel value="repositories" class="!p-0">

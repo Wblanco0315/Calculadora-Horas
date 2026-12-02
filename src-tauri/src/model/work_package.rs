@@ -142,3 +142,21 @@ pub(crate) struct MyTicketResult {
     pub truncated: bool,
     pub projects: Vec<MyTicketProjectGroup>,
 }
+
+/// A work package related to the current one: an OpenProject relation, its parent or a child.
+#[derive(Debug, Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct WorkPackageRelationItem {
+    /// OpenProject relation id; `None` for the parent / child hierarchy.
+    pub relation_id: Option<i64>,
+    /// Relation type seen from the current work package (`relates`, `blocks`, `blocked`,
+    /// `precedes`, `follows`, `duplicates`, `duplicated`, `includes`, `partof`, `requires`,
+    /// `required`), or `parent` / `child`.
+    pub relation_type: String,
+    pub work_package_id: i64,
+    pub subject: String,
+    pub type_name: Option<String>,
+    pub status_name: Option<String>,
+    pub project_name: Option<String>,
+    pub description: Option<String>,
+}

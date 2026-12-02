@@ -22,3 +22,4 @@ pub(crate) mod window;
 pub(crate) mod work_package;
 pub(crate) mod work_node;
 pub(crate) mod work_package_edit;
+pub(crate) mod work_package_relation;

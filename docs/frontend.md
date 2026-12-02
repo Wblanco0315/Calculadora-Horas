@@ -38,7 +38,8 @@ core/services/
 │   ├── attachment-api.service.ts   # AttachmentApiService: download, content, inline images, uploads
 │   ├── project-api.service.ts      # ProjectApiService: projects, statuses, project versions (cached)
 │   ├── board-api.service.ts        # BoardApiService: boards, columns, column moves, board containing a ticket (cached)
-│   └── time-entry-api.service.ts   # TimeEntryApiService: activities, create/update time entries, cost report, ticket time entries
+│   ├── time-entry-api.service.ts   # TimeEntryApiService: activities, create/update time entries, cost report, ticket time entries
+│   └── work-package-relation-api.service.ts # WorkPackageRelationApiService: relations, parent and children of a ticket
 ├── bitbucket/
 │   └── bitbucket-api.service.ts    # BitbucketApiService (desktop only): saved credentials, connection test, workspace repositories (cached per session), PR search, ticket-number suggestions
 ├── activity.service.ts             # Local activities (SQLite), day navigation, sync to OpenProject, activity modal state

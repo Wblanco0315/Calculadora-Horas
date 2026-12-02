@@ -65,7 +65,8 @@ src-tauri/src/
 │   ├── window.rs           Window bounds: target rectangle around the window center inside the monitor work area, applied in one SetWindowPos (Windows); restore rectangle of a maximized window (SetWindowPlacement)
 │   ├── work_node.rs        Work tree: inherited tags, move validation (no cycles), sibling ordering
 │   ├── work_package.rs     Status/version updates, search, revisions, update stream, costs
-│   └── work_package_edit.rs Edit form schema, field updates, comments
+│   ├── work_package_edit.rs Edit form schema, field updates, comments
+│   └── work_package_relation.rs Relations, parent and children of a work package
 ├── openproject/            OpenProject infrastructure (no business decisions)
 │   ├── client.rs           HTTP client builder, auth header, redirect-safe attachment request
 │   ├── schema.rs           allowedValues / form schema parsing and paged fetching

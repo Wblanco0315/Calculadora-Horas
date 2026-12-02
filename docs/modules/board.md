@@ -42,6 +42,11 @@ Recreates OpenProject's Kanban board and ticket detail experience in Full Mode, 
 - `request_attachment_upload` opens the **Archivos** tab with the **Adjuntar archivo** button highlighted (`isUploadRequested`). The button (also available without the AI) opens the file picker and uploads with `AttachmentApiService.uploadWorkPackageAttachment`; errors show under it.
 - When the MCP changes the ticket (status, fields, column), the open detail reloads (`TicketIntentService.ticketUpdate`).
 
+## Relations Tab
+
+- `relations` is a `resource()` over `WorkPackageRelationApiService.getWorkPackageRelations` (Tauri command `fetch_work_package_relations`). It merges OpenProject relations (`GET /api/v3/relations?filters=[{"involved":…}]`, each one seen from the current ticket: `reverseType` when the ticket is the `to` side), the parent (`_links.parent`) and the children (`parent` filter), then loads subject, type, status and project of the related work packages in one `id` filter query.
+- `relationGroups` groups them by type in OpenProject's order (parent, children, related, blocks, …) and the tab label shows the total (`Relaciones (n)`). Clicking a relation opens that ticket (`/dashboard/tickets/:id`).
+
 ## Activity Filters
 - The activity tab mirrors OpenProject's options: `activityFilter` (`all`, `changes`, `comments`) and `activityOrder` (`oldestFirst` = newest at the bottom, `newestFirst`). `visibleActivities` hides the comment body or the change details of each journal entry depending on the filter. Both choices persist in `localStorage`.
 

@@ -1,4 +1,4 @@
-import { Component, DestroyRef, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, input, output, resource, signal, untracked } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
@@ -35,6 +35,7 @@ import { BreadcrumbService } from '../../../../core/services/breadcrumb.service'
 import { OpenprojectService } from '../../../../core/services/openproject/openproject.service';
 import { WorkPackageApiService } from '../../../../core/services/openproject/work-package-api.service';
 import { WorkPackageFormApiService } from '../../../../core/services/openproject/work-package-form-api.service';
+import { WorkPackageRelationApiService } from '../../../../core/services/openproject/work-package-relation-api.service';
 import { AttachmentApiService } from '../../../../core/services/openproject/attachment-api.service';
 import { BoardApiService } from '../../../../core/services/openproject/board-api.service';
 import { ActivityService } from '../../../../core/services/activity.service';
@@ -47,6 +48,7 @@ import {
   TicketContextResult,
   UpdateWorkPackagePayload,
   WorkPackageFormSchema,
+  WorkPackageRelation,
 } from '../../../../core/interfaces/openproject.interface';
 import { Activity } from '../../../../core/interfaces/activity.interface';
 import { formatIsoDuration, formatTimeMinutes } from '../../../../shared/format/time';
@@ -62,6 +64,28 @@ const ACTIVITY_FILTER_KEY = 'pocketproject.ticketDetail.activityFilter';
 const ACTIVITY_ORDER_KEY = 'pocketproject.ticketDetail.activityOrder';
 type ActivityFilter = (typeof ACTIVITY_FILTERS)[number];
 type ActivityOrder = (typeof ACTIVITY_ORDERS)[number];
+
+/** Display order of relation groups (OpenProject's order, hierarchy first). */
+const RELATION_TYPE_ORDER = [
+  'parent',
+  'child',
+  'relates',
+  'blocks',
+  'blocked',
+  'precedes',
+  'follows',
+  'duplicates',
+  'duplicated',
+  'includes',
+  'partof',
+  'requires',
+  'required',
+];
+
+interface RelationGroup {
+  type: string;
+  relations: WorkPackageRelation[];
+}
 
 interface VisibleActivity {
   comment: TicketComment;
@@ -132,6 +156,7 @@ export class TicketDetailPage {
   private readonly openprojectService = inject(OpenprojectService);
   private readonly workPackageApi = inject(WorkPackageApiService);
   private readonly workPackageFormApi = inject(WorkPackageFormApiService);
+  private readonly workPackageRelationApi = inject(WorkPackageRelationApiService);
   private readonly attachmentApi = inject(AttachmentApiService);
   private readonly boardApi = inject(BoardApiService);
   private readonly activityService = inject(ActivityService);
@@ -186,6 +211,27 @@ export class TicketDetailPage {
   readonly activeTab = signal<string>('comments');
   /** Ticket ↔ code links: pull requests, branches and commits (owned by `modules/work`); desktop only. */
   readonly codeLinksAvailable = inject(CodeLinkApiService).isAvailable;
+
+  /** Related work packages (OpenProject relations, parent and children). */
+  readonly relations = resource({
+    params: () => this.ticketId() ?? undefined,
+    loader: ({ params }) => this.workPackageRelationApi.getWorkPackageRelations(String(params)),
+  });
+  readonly relationCount = computed(() => (this.relations.hasValue() ? this.relations.value().length : null));
+  readonly relationGroups = computed<RelationGroup[]>(() => {
+    if (!this.relations.hasValue()) return [];
+    const byType = new Map<string, WorkPackageRelation[]>();
+    for (const relation of this.relations.value()) {
+      const list = byType.get(relation.relationType) ?? [];
+      list.push(relation);
+      byType.set(relation.relationType, list);
+    }
+    const rank = (type: string) => {
+      const index = RELATION_TYPE_ORDER.indexOf(type);
+      return index === -1 ? RELATION_TYPE_ORDER.length : index;
+    };
+    return Array.from(byType, ([type, relations]) => ({ type, relations })).sort((a, b) => rank(a.type) - rank(b.type));
+  });
 
   // Inline edit state
   readonly isEditingSubject = signal<boolean>(false);
@@ -925,8 +971,13 @@ export class TicketDetailPage {
     });
   }
 
-  getSelectedColumnName(): string {
-    return this.boardColumns().find((column) => column.queryId === this.selectedColumnQueryId())?.name || '—';
+  /** Translation key of a relation group; unknown types fall back to the raw OpenProject name. */
+  relationTypeLabel(type: string): string {
+    return RELATION_TYPE_ORDER.includes(type) ? `ticketDetail.relationType.${type}` : type;
+  }
+
+  openRelatedTicket(workPackageId: number): void {
+    void this.router.navigate(['/dashboard/tickets', workPackageId]);
   }
 
   private toIsoDate(date: Date): string {
