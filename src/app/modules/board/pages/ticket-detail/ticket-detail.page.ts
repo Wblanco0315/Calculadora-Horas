@@ -186,6 +186,11 @@ export class TicketDetailPage {
   readonly projectId = computed(() => this.routeParams().get('projectId') || '');
   readonly boardId = computed(() => this.routeParams().get('boardId') || '');
   readonly projectIdentifier = computed(() => this.routeQueryParams().get('identifier') || '');
+  /** In-app view that opened this ticket (relation, repositories…); back returns there. */
+  readonly returnUrl = computed(() => {
+    const value = this.routeQueryParams().get('returnUrl');
+    return value && value.startsWith('/dashboard') ? value : null;
+  });
   readonly boardColumns = signal<BoardColumnOption[]>([]);
   readonly selectedStatusColor = computed(() => {
     const selectedStatus = this.statusOptions().find((status) => status.id === this.selectedStatusId());
@@ -445,6 +450,11 @@ export class TicketDetailPage {
   goBackToBoard(): void {
     if (this.embedded()) {
       this.closeRequested.emit();
+      return;
+    }
+    const returnUrl = this.returnUrl();
+    if (returnUrl) {
+      void this.router.navigateByUrl(returnUrl);
       return;
     }
     if (this.projectId() && this.boardId()) {
@@ -977,7 +987,9 @@ export class TicketDetailPage {
   }
 
   openRelatedTicket(workPackageId: number): void {
-    void this.router.navigate(['/dashboard/tickets', workPackageId]);
+    void this.router.navigate(['/dashboard/tickets', workPackageId], {
+      queryParams: { returnUrl: this.router.url },
+    });
   }
 
   private toIsoDate(date: Date): string {

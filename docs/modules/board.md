@@ -45,7 +45,8 @@ Recreates OpenProject's Kanban board and ticket detail experience in Full Mode, 
 ## Relations Tab
 
 - `relations` is a `resource()` over `WorkPackageRelationApiService.getWorkPackageRelations` (Tauri command `fetch_work_package_relations`). It merges OpenProject relations (`GET /api/v3/relations?filters=[{"involved":…}]`, each one seen from the current ticket: `reverseType` when the ticket is the `to` side), the parent (`_links.parent`) and the children (`parent` filter), then loads subject, type, status and project of the related work packages in one `id` filter query.
-- `relationGroups` groups them by type in OpenProject's order (parent, children, related, blocks, …) and the tab label shows the total (`Relaciones (n)`). Clicking a relation opens that ticket (`/dashboard/tickets/:id`).
+- `relationGroups` groups them by type in OpenProject's order (parent, children, related, blocks, …) and the tab label shows the total (`Relaciones (n)`). Clicking a relation opens that ticket (`/dashboard/tickets/:id?returnUrl=…`).
+- Back button: a ticket opened from another in-app view (a relation, the Repositories page or tab) carries `returnUrl` (validated to start with `/dashboard`), and **back** returns there with `navigateByUrl`, so a chain of relations walks back one ticket at a time. Without `returnUrl` it falls back to the board, then to the project's board list.
 
 ## Activity Filters
 - The activity tab mirrors OpenProject's options: `activityFilter` (`all`, `changes`, `comments`) and `activityOrder` (`oldestFirst` = newest at the bottom, `newestFirst`). `visibleActivities` hides the comment body or the change details of each journal entry depending on the filter. Both choices persist in `localStorage`.

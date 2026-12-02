@@ -292,7 +292,9 @@ export class CodeReferenceTableComponent {
     if (row.type === 'reference') {
       if (node.key) this.toggle(node.key);
     } else {
-      void this.router.navigate(['/dashboard/tickets', row.link.ticketId]);
+      void this.router.navigate(['/dashboard/tickets', row.link.ticketId], {
+        queryParams: { returnUrl: this.router.url },
+      });
     }
   }
 
