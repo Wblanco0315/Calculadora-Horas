@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy, signal, computed, effect, inject, untracked } from '@angular/core';
+import { Component, ElementRef, OnInit, OnDestroy, signal, computed, effect, inject, untracked, viewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router, RouterOutlet, RouterLink, NavigationEnd } from '@angular/router';
 import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
@@ -9,6 +9,7 @@ import { ButtonDirective } from 'primeng/button';
 import { Breadcrumb } from 'primeng/breadcrumb';
 import { Menu } from 'primeng/menu';
 import { Skeleton } from 'primeng/skeleton';
+import { Popover } from 'primeng/popover';
 import { Toast } from 'primeng/toast';
 import { IconField } from 'primeng/iconfield';
 import { InputIcon } from 'primeng/inputicon';
@@ -83,6 +84,7 @@ export interface NavGroup {
     Breadcrumb,
     Menu,
     Skeleton,
+    Popover,
     Toast,
     IconField,
     InputIcon,
@@ -196,6 +198,8 @@ export class DashboardPage implements OnInit, OnDestroy {
   readonly showRecentSearches = computed(
     () => this.isSearchFocused() && !this.sidebarQuery().trim() && this.recentSearches().length > 0
   );
+  private readonly sidebarSearchInput = viewChild<ElementRef<HTMLInputElement>>('sidebarSearch');
+  private readonly recentSearchPopover = viewChild<Popover>('recentSearchPopover');
 
   /** Show the "go to ticket" shortcut only when the typed ID is not already among the matches. */
   readonly showGoToTicket = computed(() => {
@@ -517,6 +521,21 @@ export class DashboardPage implements OnInit, OnDestroy {
         this.ticketMatches.set(tickets);
         this.isSearchingTickets.set(false);
       });
+
+    // Recent searches popover follows the focused, empty search box.
+    effect(() => {
+      const show = this.showRecentSearches();
+      const popover = this.recentSearchPopover();
+      const input = this.sidebarSearchInput()?.nativeElement;
+      if (!popover) return;
+      untracked(() => {
+        if (show && input) {
+          if (!popover.overlayVisible()) popover.show(null, input);
+        } else if (popover.overlayVisible()) {
+          popover.hide();
+        }
+      });
+    });
 
     // Reveal the active project in the sidebar and load the names the breadcrumb needs.
     effect(() => {
