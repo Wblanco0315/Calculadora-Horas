@@ -27,7 +27,7 @@ use crate::model::work_package::{MyTicketFilter, UpdateWorkPackagePayload};
 use crate::repository::connection::open_connection;
 use crate::repository::{activity, config, favorite_ticket};
 use crate::service::{
-    attachment, board, board_move, connection, my_ticket, project, report, statistic, ticket,
+    attachment, board, board_move, connection, my_ticket, notification, project, report, statistic, ticket,
     ticket_context, work_package, work_package_edit, work_package_relation,
 };
 
@@ -57,11 +57,13 @@ pub(crate) const OPERATIONS: &[&str] = &[
     "ticket_relations",
     "time_cost_report",
     "my_tickets",
+    "notifications",
     // OpenProject writes (after the user authorizes them in the chat)
     "update_status",
     "update_version",
     "update_fields",
     "move_column",
+    "notification_read",
     // Attachments (after the user authorizes them in the chat)
     "attachment_content",
     "attachment_download",
@@ -193,6 +195,38 @@ pub(crate) async fn dispatch(app: &AppHandle, operation: &str, body: Value) -> R
             let (url, token) = credentials(app)?;
             to_value(work_package_relation::fetch_work_package_relations(url, token, ticket).await?)
         }
+        "notifications" => {
+            let unread_only: bool = opt(&body, "unread_only")?.unwrap_or(true);
+            let reason: Option<String> = opt(&body, "reason")?;
+            let limit: u32 = opt::<u32>(&body, "limit")?.unwrap_or(10).clamp(1, 25);
+            let (url, token) = credentials(app)?;
+            let page = notification::fetch_notifications(url.clone(), token.clone(), unread_only, reason, 1, limit).await?;
+            let local = load_local_tickets(app).unwrap_or_default();
+            let mut items = Vec::with_capacity(page.items.len());
+            for item in page.items {
+                let activity = match item.activity_id {
+                    Some(id) => notification::fetch_notification_activity(&url, &token, id).await.ok(),
+                    None => None,
+                };
+                let mine = item
+                    .work_package_id
+                    .and_then(|id| local.iter().find(|t| t.ticket == id.to_string()))
+                    .map(|t| {
+                        json!({
+                            "isFavorite": t.is_favorite,
+                            "localMinutes": t.local_minutes,
+                            "lastWorkedDate": t.last_date,
+                            "workedOn": t.local_minutes > 0,
+                        })
+                    });
+                let mut value = serde_json::to_value(&item).map_err(|e| e.to_string())?;
+                value["changes"] = json!(activity.as_ref().map(|a| a.changes.clone()).unwrap_or_default());
+                value["commentExcerpt"] = json!(activity.and_then(|a| a.comment));
+                value["local"] = mine.unwrap_or(Value::Null);
+                items.push(value);
+            }
+            Ok(json!({ "total": page.total, "unreadOnly": unread_only, "items": items }))
+        }
         "time_cost_report" => {
             let filter: TimeCostReportFilter = opt(&body, "filter")?.unwrap_or_default();
             let (url, token) = credentials(app)?;
@@ -200,6 +234,21 @@ pub(crate) async fn dispatch(app: &AppHandle, operation: &str, body: Value) -> R
         }
 
         // ── OpenProject writes ────────────────────────────────────────
+        "notification_read" => {
+            let all: bool = opt(&body, "all")?.unwrap_or(false);
+            let (url, token) = credentials(app)?;
+            if all {
+                notification::mark_all_notifications_read(url, token).await?;
+            } else {
+                let ids: Vec<i64> = req(&body, "ids")?;
+                if ids.is_empty() {
+                    return Err("Indica 'ids' con al menos una notificación o 'all: true'.".to_string());
+                }
+                notification::set_notification_read(url, token, ids, true).await?;
+            }
+            let _ = app.emit("mcp-event", &json!({ "event": "notifications_updated", "source": "mcp" }));
+            Ok(json!({ "read": true, "all": all }))
+        }
         "update_status" => {
             let ticket = ticket_id(&body)?;
             let status_id: String = req(&body, "status_id")?;

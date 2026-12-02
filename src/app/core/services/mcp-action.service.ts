@@ -6,6 +6,7 @@ import { WindowService } from '../window/window.service';
 import { StorageService } from './storage.service';
 import { TicketIntentService } from './ticket-intent.service';
 import { ActivityService } from './activity.service';
+import { NotificationApiService } from './openproject/notification-api.service';
 
 /** Payload of the `mcp-action` event (validated by the Rust `service::mcp_api::run_action`). */
 interface McpAction {
@@ -44,6 +45,7 @@ export class McpActionService {
   private readonly storageService = inject(StorageService);
   private readonly intents = inject(TicketIntentService);
   private readonly activityService = inject(ActivityService);
+  private readonly notificationApi = inject(NotificationApiService);
   private started = false;
 
   /** Registers the listeners once (called by `AppComponent`). */
@@ -54,6 +56,10 @@ export class McpActionService {
       console.warn('Could not listen to MCP actions:', err),
     );
     listen<{ event?: string; data?: { ticket?: string | number } }>('mcp-event', (event) => {
+      if (event.payload?.event === 'notifications_updated') {
+        void this.notificationApi.refreshUnreadCount();
+        return;
+      }
       if (event.payload?.event !== 'ticket_updated') return;
       const ticket = Number(event.payload.data?.ticket);
       if (Number.isSafeInteger(ticket) && ticket > 0) this.intents.notifyTicketUpdated(ticket);

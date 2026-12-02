@@ -1,10 +1,12 @@
 //! OpenProject in-app notifications: list, unread count and read state.
 
-use crate::model::notification::{NotificationItem, NotificationPage};
+use crate::model::notification::{NotificationActivity, NotificationItem, NotificationPage};
 use crate::openproject::client::{build_auth_header, build_http_client};
 use crate::openproject::url::sanitize_url;
 
 const MAX_PAGE_SIZE: u32 = 100;
+/// Longest comment excerpt returned for a notification's activity (characters).
+const COMMENT_EXCERPT_CHARS: usize = 400;
 
 fn id_from_href(href: Option<&str>) -> Option<String> {
     href?.rsplit('/').next().filter(|id| !id.is_empty()).map(str::to_string)
@@ -36,6 +38,7 @@ fn parse_notification(element: &serde_json::Value) -> Option<NotificationItem> {
         } else {
             None
         },
+        activity_id: id_from_href(links["activity"]["href"].as_str()).and_then(|id| id.parse().ok()),
     })
 }
 
@@ -157,4 +160,44 @@ pub(crate) async fn set_notification_read(
 pub(crate) async fn mark_all_notifications_read(url: String, token: String) -> Result<(), String> {
     let filters = serde_json::json!([unread_filter()]).to_string();
     post(&url, &token, "/read_ian", &[("filters", filters.as_str())]).await
+}
+
+/// The changes and comment of the activity (journal entry) behind a notification.
+pub(crate) async fn fetch_notification_activity(
+    url: &str,
+    token: &str,
+    activity_id: i64,
+) -> Result<NotificationActivity, String> {
+    let endpoint = format!("{}/api/v3/activities/{}", sanitize_url(url), activity_id);
+    let response = build_http_client(10)?
+        .get(&endpoint)
+        .header("Authorization", build_auth_header(token))
+        .header("Accept", "application/hal+json, application/json")
+        .send()
+        .await
+        .map_err(|e| e.to_string())?;
+    if !response.status().is_success() {
+        return Err(format!("HTTP {}", response.status()));
+    }
+    let data: serde_json::Value = response.json().await.map_err(|e| e.to_string())?;
+    let changes = data["details"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|detail| detail["raw"].as_str().map(str::trim))
+        .filter(|raw| !raw.is_empty())
+        .map(str::to_string)
+        .collect();
+    let comment = data["comment"]["raw"]
+        .as_str()
+        .map(str::trim)
+        .filter(|raw| !raw.is_empty())
+        .map(|raw| {
+            if raw.chars().count() > COMMENT_EXCERPT_CHARS {
+                format!("{}…", raw.chars().take(COMMENT_EXCERPT_CHARS).collect::<String>())
+            } else {
+                raw.to_string()
+            }
+        });
+    Ok(NotificationActivity { changes, comment })
 }

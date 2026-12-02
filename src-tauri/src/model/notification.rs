@@ -19,6 +19,16 @@ pub(crate) struct NotificationItem {
     /// Work package the notification is about.
     pub work_package_id: Option<i64>,
     pub work_package_subject: Option<String>,
+    /// Journal entry (activity) that produced it, when OpenProject links one.
+    pub activity_id: Option<i64>,
+}
+
+/// What an activity behind a notification changed: plain-text change lines and a comment excerpt.
+#[derive(Debug, Serialize, Clone, Default)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct NotificationActivity {
+    pub changes: Vec<String>,
+    pub comment: Option<String>,
 }
 
 /// One page of notifications plus the total that matches the filter.

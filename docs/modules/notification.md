@@ -17,5 +17,17 @@ Centro de notificaciones de OpenProject dentro de PocketProject: lista las notif
 
 ## Estado reactivo y servicios
 - `notifications` es un `resource()` cuyos parámetros son `unreadOnly`, `reason`, la página (`first` / `rows`) y el tamaño; cambiar un filtro vuelve a la primera página. `patchRead` actualiza el estado de lectura en la página cargada sin volver a pedirla.
-- `NotificationApiService.unreadCount` (signal compartida) alimenta el badge de la barra lateral (`99+` como máximo). `DashboardPage` llama a `startUnreadPolling()` al iniciarse (cuenta inmediata y luego cada 60 s) y `stopUnreadPolling()` al destruirse. Marcar como leída/no leída o todas vuelve a contar.
+- `NotificationApiService.unreadCount` (signal compartida) alimenta el badge de la barra lateral (`99+` como máximo). `NotificationAlertService.start()` (llamado por `AppComponent` cuando la app está configurada, y de forma idempotente por `DashboardPage`) inicia `startUnreadPolling()`: cuenta inmediata y luego cada 60 s mientras la app esté abierta, también en modo compacto. Marcar como leída/no leída o todas vuelve a contar.
 - En escritorio cada llamada usa su comando Tauri; en web, `fetch` contra `/api/v3/notifications` con la misma forma de datos.
+
+## Alertas del sistema (escritorio)
+- `core/services/notification-alert.service.ts` (`NotificationAlertService`) muestra alertas de Windows/macOS con `@tauri-apps/plugin-notification` (`tauri-plugin-notification`, permiso `notification:default`).
+- Detección: cuando el contador sube, `NotificationApiService.detectNewNotifications` lee las 10 no leídas más recientes y emite por `newNotifications` las de id mayor al último conocido. El primer sondeo tras iniciar solo fija la referencia, así lo que ya estaba pendiente no se anuncia de nuevo.
+- Hasta 3 nuevas: una alerta por notificación (título según el motivo, `#id asunto` y autor · proyecto). Más de 3: una alerta resumen con la cantidad y los primeros tickets.
+- Preferencia por equipo en `localStorage` (`pocketproject.notification.alerts`): activar/desactivar y motivos. Se edita en **Configuración → Notificaciones** (`modules/setup/components/notification-section/`), que también tiene **Probar alerta**.
+- Limitación: en escritorio el plugin no informa el clic sobre la alerta, así que hacer clic no abre el ticket; el usuario lo abre desde **Notificaciones**.
+
+## MCP
+- Operación `notifications` (`unread_only`, `reason`, `limit` ≤ 25): cada notificación incluye `changes` y `commentExcerpt` de su actividad (`notification::fetch_notification_activity`, `GET /api/v3/activities/{id}`) y `local` con favorito, minutos registrados en PocketProject, último día trabajado y `workedOn`, para que el agente avise de lo relevante ("Te han asignado un ticket, ¿lo revisamos después?").
+- Operación `notification_read` (`ids` o `all`), solo a pedido del usuario; emite `mcp-event` `notifications_updated` y `McpActionService` refresca el contador.
+- Herramientas `get_notifications` y `mark_notifications_read` del paquete `pocketproject-mcp`; REGLA 12 del system prompt.

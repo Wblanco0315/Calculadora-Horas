@@ -86,6 +86,8 @@ PocketProject es el **único intermediario**: el MCP (2.x) no abre SQLite ni lla
 | `get_ticket_form` | `ticket` | Editable fields and allowed values (statuses, priorities, assignees, responsibles, versions) + `lockVersion`. |
 | `get_ticket_history` / `get_ticket_costs` | `ticket` | Comments and change history (each with its `id` and `canEdit`) / cost totals. |
 | `get_ticket_relations` | `ticket` | Related tickets: OpenProject relations seen from the ticket (`relates`, `blocks`, `blocked`, `precedes`, `follows`, …), its parent and its children, with subject, type, status and project. |
+| `get_notifications` | `unread_only` (true), `reason`, `limit` (10, max 25) | OpenProject notifications, newest first, each with `changes` and `commentExcerpt` from its activity and `local` (favorite, local minutes, last worked date, `workedOn`) so the agent can mention the relevant ones in a friendly way. |
+| `mark_notifications_read` | `ids` or `all: true` | Marks notifications read. **Only when the user asks.** |
 | `get_openproject_context` / `get_user_info` | — | PocketProject configuration and the connected OpenProject user. |
 | `get_projects` / `get_statuses` / `get_project_versions` | `query`, `limit` / — / `project_id` | Reference data. |
 | `sync_time_entries` | `ids` or `date` | Opens the app's send confirmation modal with those entries (one date); the user presses Send. The AI never sends time itself. |
@@ -206,8 +208,9 @@ Muestra la versión instalada frente a la requerida, permite reescribir la confi
 **Operaciones** (`mcp_api::OPERATIONS`):
 - Locales: `app_context` (configuración sin token), `activities`, `activity_save`, `activity_delete`, `favorites`, `favorite_save` (emiten `db-changed`).
 - Primero local, luego OpenProject: `search_tickets` (favoritos → historial → búsqueda en OpenProject), `ticket_info`, `ticket_context` (resumen local + datos en vivo), `time_statistics` (caché o `refresh`).
-- Lectura en OpenProject: `current_user`, `projects`, `statuses`, `project_versions`, `boards`, `board_columns`, `ticket_form`, `ticket_costs`, `ticket_relations` (relaciones, padre e hijos, `service/work_package_relation.rs`), `time_cost_report`, `my_tickets` (tickets del usuario por estado y proyecto, `service/my_ticket.rs`).
+- Lectura en OpenProject: `current_user`, `projects`, `statuses`, `project_versions`, `boards`, `board_columns`, `ticket_form`, `ticket_costs`, `ticket_relations` (relaciones, padre e hijos, `service/work_package_relation.rs`), `time_cost_report`, `my_tickets` (tickets del usuario por estado y proyecto, `service/my_ticket.rs`), `notifications` (`unread_only`, `reason`, `limit`; cada notificación con `changes` y `commentExcerpt` de su actividad, `service/notification.rs`, y `local` con favorito, minutos locales y último día trabajado).
 - Escritura (exigen `lock_version`; la IA pide autorización antes): `update_status`, `update_version`, `update_fields`, `move_column`. Emiten `mcp-event` `ticket_updated` y el detalle abierto se recarga.
+- Notificaciones: `notification_read` (`ids` o `all: true`; solo si el usuario lo pide). Emite `mcp-event` `notifications_updated` y la app refresca el contador de no leídas.
 - Adjuntos (exigen `user_authorized: true` y mismo origen que el OpenProject configurado; `request_attachment` lo vuelve a comprobar): `attachment_content`, `attachment_download` (carpeta Descargas).
 
 **Acciones** (`mcp_api::ACTIONS`, ejecutadas por `core/services/mcp-action.service.ts`):
