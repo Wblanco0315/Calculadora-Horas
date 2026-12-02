@@ -82,7 +82,7 @@
                       class="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl cursor-pointer hover:bg-slate-100 dark:hover:bg-zinc-800"
                       [attr.aria-busy]="openingTicketId() === ticketId" (click)="openTicket(ticketId)">
                       <ng-icon [name]="openingTicketId() === ticketId ? 'tablerLoader2' : 'tablerTicket'" size="1.1rem"
-                        class="shrink-0 text-primary-600 dark:text-primary-400" [class.animate-spin]="openingTicketId() === ticketId" />
+                        class="shrink-0 [&_svg]:text-primary-600! dark:[&_svg]:text-primary-400!" [class.animate-spin]="openingTicketId() === ticketId" />
                       <span class="text-xs sm:text-sm">{{ 'dashboard.goToTicket' | translate: { id: ticketId } }}</span>
                     </button>
                   </p-sidebar-menu-item>
@@ -94,7 +94,7 @@
                       [attr.aria-busy]="openingTicketId() === ticket.id" (click)="openTicket(ticket.id)"
                       [title]="'#' + ticket.id + ' ' + ticket.subject">
                       <ng-icon [name]="openingTicketId() === ticket.id ? 'tablerLoader2' : 'tablerTicket'" size="1rem"
-                        class="mt-0.5 shrink-0 text-primary-600 dark:text-primary-400" [class.animate-spin]="openingTicketId() === ticket.id" />
+                        class="mt-0.5 shrink-0 [&_svg]:text-primary-600! dark:[&_svg]:text-primary-400!" [class.animate-spin]="openingTicketId() === ticket.id" />
                       <span class="min-w-0 flex-1 text-left">
                         <span class="block truncate text-xs">
                           <span class="font-mono text-slate-500 dark:text-zinc-400">#{{ ticket.id }}</span> {{ ticket.subject }}
