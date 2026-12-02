@@ -14,6 +14,7 @@ use tauri_plugin_log::{RotationStrategy, Target, TargetKind};
 
 use crate::command::{
     activity, app as app_command, attachment, bitbucket as bitbucket_command, board, config, connection, favorite_ticket, mcp,
+    notification,
     code_link, project, report, statistic, tag, ticket, time_entry, window as window_command, work_node,
     work_package,
 };
@@ -82,6 +83,10 @@ pub fn run() {
             work_package::add_work_package_comment,
             work_package::update_work_package_comment,
             work_package::fetch_work_package_relations,
+            notification::fetch_notifications,
+            notification::fetch_unread_notification_count,
+            notification::set_notification_read,
+            notification::mark_all_notifications_read,
             attachment::upload_work_package_attachment,
             work_package::fetch_work_package_cost_summary,
             connection::fetch_current_user_id,

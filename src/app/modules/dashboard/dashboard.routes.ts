@@ -32,6 +32,11 @@ export const dashboardRoutes: Routes = [
           import('../repository/repository.routes').then((m) => m.repositoryRoutes),
       },
       {
+        path: 'notifications',
+        loadChildren: () =>
+          import('../notification/notification.routes').then((m) => m.notificationRoutes),
+      },
+      {
         path: 'projects',
         loadChildren: () =>
           import('../project/project.routes').then((m) => m.projectRoutes),

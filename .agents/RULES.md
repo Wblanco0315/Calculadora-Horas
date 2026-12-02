@@ -103,7 +103,8 @@ src/app/
 │   │   │   ├── project-api.service.ts           # Proyectos, estados, versiones (con caché)
 │   │   │   ├── board-api.service.ts             # Tableros, columnas, mover tickets (con caché)
 │   │   │   ├── time-entry-api.service.ts        # Tipos de actividad, tiempos, reporte de costos
-│   │   │   └── work-package-relation-api.service.ts # Relaciones, padre e hijos de un ticket
+│   │   │   ├── work-package-relation-api.service.ts # Relaciones, padre e hijos de un ticket
+│   │   │   └── notification-api.service.ts      # Notificaciones de OpenProject y contador de no leídas
 │   │   ├── activity.service.ts   # Actividades locales (SQLite), navegación de día, sincronización, estado de modales
 │   │   ├── favorite.service.ts   # Tickets favoritos
 │   │   ├── notification.service.ts, breadcrumb.service.ts
@@ -127,7 +128,7 @@ src/app/
     └── lang/                     # es/, en/ y primeng-locale.ts
 ```
 
-Módulos actuales: `board` (tableros, listado de tableros y detalle de ticket), `compact` (ventana compacta), `dashboard` (shell), `overview`, `project`, `report`, `setting`, `setup`, `time-entry` (registro de tiempo), `work` (paquetes de trabajo personalizados en árbol con tags y vínculos ticket ↔ código) y `repository` (vista general de PRs, ramas y commits con sus tickets vinculados).
+Módulos actuales: `board` (tableros, listado de tableros y detalle de ticket), `compact` (ventana compacta), `dashboard` (shell), `overview`, `project`, `report`, `setting`, `setup`, `time-entry` (registro de tiempo), `work` (paquetes de trabajo personalizados en árbol con tags y vínculos ticket ↔ código), `notification` (centro de notificaciones de OpenProject) y `repository` (vista general de PRs, ramas y commits con sus tickets vinculados).
 
 ### 4.2. Reglas de Ubicación de Archivos (Frontend)
 

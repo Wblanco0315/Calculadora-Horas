@@ -9,6 +9,7 @@ pub(crate) mod config;
 pub(crate) mod connection;
 pub(crate) mod favorite_ticket;
 pub(crate) mod mcp;
+pub(crate) mod notification;
 pub(crate) mod project;
 pub(crate) mod statistic;
 pub(crate) mod tag;

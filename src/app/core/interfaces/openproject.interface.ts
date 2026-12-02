@@ -269,6 +269,26 @@ export interface CreateTimeEntryParams {
 }
 
 /** Work package match from a typeahead search (subject or ID). */
+/** OpenProject in-app notification (`/api/v3/notifications`). */
+export interface OpenprojectNotification {
+  id: number;
+  /** `mentioned`, `assigned`, `responsible`, `watched`, `dateAlert`, `commented`, `created`… */
+  reason: string;
+  read: boolean;
+  createdAt: string;
+  /** Who triggered it; null for date alerts. */
+  actorName: string | null;
+  projectId: string | null;
+  projectName: string | null;
+  workPackageId: number | null;
+  workPackageSubject: string | null;
+}
+
+export interface OpenprojectNotificationPage {
+  total: number;
+  items: OpenprojectNotification[];
+}
+
 /** Relation type seen from the current work package, plus the parent / child hierarchy. */
 export type WorkPackageRelationType =
   | 'relates'

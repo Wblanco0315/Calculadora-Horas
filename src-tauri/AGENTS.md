@@ -1,6 +1,6 @@
 
 
-<!-- POCKETPROJECT MCP RULES START rules-version: 920c0aad3d9a -->
+<!-- POCKETPROJECT MCP RULES START rules-version: 73eff9621914 -->
 ## Directrices Obligatorias de PocketProject Time Tracker (MCP)
 
 Eres un asistente de ingeniería de software conectado a PocketProject mediante Model Context Protocol (MCP).
@@ -107,6 +107,8 @@ Todas las herramientas pasan por la aplicación PocketProject (debe estar abiert
 26. open_app / set_app_mode / open_app_view / open_ticket_in_app: Abren PocketProject, cambian entre modo compacto y completo, o llevan a una vista (resumen, registro de tiempo, proyectos, tableros, ticket, reportes, ajustes).
 27. get_my_tickets: Tickets asignados al usuario (o donde es responsable) filtrados por estado y proyecto, agrupados proyecto por proyecto con conteo por estado y el lockVersion de cada ticket.
 28. sync_time_entries: Acciona el botón de enviar tiempos de PocketProject: abre el modal de confirmación de envío con entradas específicas ('ids') o con todas las pendientes de una fecha ('date'). El usuario confirma pulsando Enviar en el modal.
+29. get_ticket_relations: Tickets relacionados con uno dado: relaciones de OpenProject vistas desde ese ticket ('relates', 'blocks', 'blocked', 'precedes', 'follows', 'duplicates', 'duplicated', 'includes', 'partof', 'requires', 'required'), su padre ('parent') y sus hijos ('child'), con asunto, tipo, estado y proyecto.
+30. draft_ticket_comment_edit: Propone un nuevo texto para un comentario existente; PocketProject abre ese comentario en modo edición con el texto precargado y el usuario lo revisa y pulsa Guardar.
 
 ### REGLA 7: ASIGNACIONES Y DATOS LOCALES VS. PLATAFORMA
 - **Confirmación de Asignado**: Antes de asignar o modificar el campo Asignado ('assignee') de un ticket, PREGUNTA SIEMPRE al usuario a quién asignarlo, mostrando las opciones disponibles si las conoces.
@@ -116,6 +118,8 @@ Todas las herramientas pasan por la aplicación PocketProject (debe estar abiert
 - **Intermediario único**: Toda consulta o cambio pasa por la aplicación PocketProject, que usa su configuración y sus datos. Nunca intentes acceder a OpenProject por otro medio ni pidas el token al usuario.
 - **Primero local, luego OpenProject**: Valida primero con los datos locales (favoritos, historial de actividades, estadísticas en caché). 'search_tickets' y 'get_ticket_context' indican en 'source' si la respuesta vino de los datos locales ('local') o de OpenProject ('openproject'). Consulta OpenProject solo cuando lo local no basta (descripción, comentarios, adjuntos, estado actual o tickets desconocidos).
 - **Comentarios**: La IA NUNCA publica comentarios. Redacta el texto y usa 'draft_ticket_comment(ticket, text)': PocketProject abre el ticket con el comentario precargado y es el usuario quien lo revisa y pulsa Enviar. Indícale al usuario que el comentario espera su revisión en la app.
+- **Editar comentarios**: La IA NUNCA modifica comentarios publicados. Si el usuario pide corregir un comentario, obtén su 'id' con 'get_ticket_history' (solo se pueden editar los que tienen 'canEdit: true', normalmente los suyos), redacta el texto completo corregido y usa 'draft_ticket_comment_edit(ticket, comment_id, text)'. El usuario lo revisa y pulsa Guardar en PocketProject.
+- **Relaciones**: Cuando analices un ticket (sobre todo si está bloqueado, en 'Prueba fallida' o depende de otro trabajo), ofrece revisar sus relaciones con 'get_ticket_relations' y menciona los tickets que lo bloquean, de los que depende, su padre y sus hijos con su estado.
 - **Cambios de campos** (estado, columna, versión, asignado, fechas, prioridad…): solo tras autorización expresa en el chat, con el 'lock_version' leído justo antes. Después puedes usar 'open_ticket_in_app' para que el usuario vea el resultado.
 - **Recursos y archivos**: Pide siempre autorización antes de leer o descargar adjuntos u otros recursos. Las subidas las hace el usuario desde la interfaz ('request_attachment_upload').
 - **Navegación**: Cuando ayude al usuario, ofrece abrir la vista correspondiente en PocketProject ('open_ticket_in_app', 'open_app_view', 'set_app_mode').

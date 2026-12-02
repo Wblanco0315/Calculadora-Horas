@@ -40,6 +40,7 @@ import {
   tablerBrandGit,
   tablerHistory,
   tablerX,
+  tablerBell,
 } from '@ng-icons/tabler-icons';
 import { StorageService } from '../../../../core/services/storage.service';
 import { ThemeService } from '../../../../core/services/theme.service';
@@ -47,6 +48,7 @@ import { LanguageService } from '../../../../core/services/language.service';
 import { WindowService } from '../../../../core/window/window.service';
 import { UpdateService } from '../../../../core/services/update.service';
 import { BreadcrumbService } from '../../../../core/services/breadcrumb.service';
+import { NotificationApiService } from '../../../../core/services/openproject/notification-api.service';
 import { WorkPackageApiService } from '../../../../core/services/openproject/work-package-api.service';
 import { ProjectApiService } from '../../../../core/services/openproject/project-api.service';
 import { BoardApiService } from '../../../../core/services/openproject/board-api.service';
@@ -119,6 +121,7 @@ export interface NavGroup {
       tablerBrandGit,
       tablerHistory,
       tablerX,
+      tablerBell,
     }),
   ],
   templateUrl: './dashboard.page.html',
@@ -258,6 +261,9 @@ export class DashboardPage implements OnInit, OnDestroy {
   readonly isWork = computed(() => this.currentUrl().startsWith('/dashboard/work'));
 
   readonly isRepositories = computed(() => this.currentUrl().startsWith('/dashboard/repositories'));
+  readonly isNotifications = computed(() => this.currentUrl().startsWith('/dashboard/notifications'));
+  /** Unread OpenProject notifications, refreshed every minute (sidebar badge). */
+  private readonly notificationApi = inject(NotificationApiService);
 
   readonly isTicketDetail = computed(() => this.currentUrl().includes('/tickets/'));
 
@@ -385,6 +391,8 @@ export class DashboardPage implements OnInit, OnDestroy {
       items.push({ label: this.languageService.t('work.title') });
     } else if (this.isRepositories()) {
       items.push({ label: this.languageService.t('repository.title') });
+    } else if (this.isNotifications()) {
+      items.push({ label: this.languageService.t('notification.title') });
     } else if (this.isReports()) {
       items.push({
         label: this.languageService.t('report.title'),
@@ -410,6 +418,12 @@ export class DashboardPage implements OnInit, OnDestroy {
     }
 
     return items;
+  });
+
+  private readonly unreadBadge = computed(() => {
+    const count = this.notificationApi.unreadCount();
+    if (!count) return undefined;
+    return count > 99 ? '99+' : String(count);
   });
 
   readonly navGroups = computed<NavGroup[]>(() => {
@@ -469,6 +483,14 @@ export class DashboardPage implements OnInit, OnDestroy {
             label: this.languageService.t('dashboard.projects'),
             isActive: this.isProjects(),
             action: () => this.navigateTo('/dashboard/projects'),
+          },
+          {
+            id: 'notifications',
+            icon: 'tablerBell',
+            label: this.languageService.t('notification.title'),
+            isActive: this.isNotifications(),
+            badge: this.unreadBadge(),
+            action: () => this.navigateTo('/dashboard/notifications'),
           },
           {
             id: 'reports',
@@ -701,6 +723,7 @@ export class DashboardPage implements OnInit, OnDestroy {
   }
 
   async ngOnInit(): Promise<void> {
+    this.notificationApi.startUnreadPolling();
     if (typeof window !== 'undefined') {
       this.mql = window.matchMedia('(max-width: 1023px)');
       this.isMobile.set(this.mql.matches);
@@ -718,6 +741,7 @@ export class DashboardPage implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.notificationApi.stopUnreadPolling();
     if (this.mql && this.mqlListener) {
       this.mql.removeEventListener('change', this.mqlListener);
     }
