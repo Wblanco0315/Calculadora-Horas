@@ -49,6 +49,7 @@ import { WindowService } from '../../../../core/window/window.service';
 import { UpdateService } from '../../../../core/services/update.service';
 import { BreadcrumbService } from '../../../../core/services/breadcrumb.service';
 import { NotificationApiService } from '../../../../core/services/openproject/notification-api.service';
+import { NotificationAlertService } from '../../../../core/services/notification-alert.service';
 import { WorkPackageApiService } from '../../../../core/services/openproject/work-package-api.service';
 import { ProjectApiService } from '../../../../core/services/openproject/project-api.service';
 import { BoardApiService } from '../../../../core/services/openproject/board-api.service';
@@ -264,6 +265,7 @@ export class DashboardPage implements OnInit, OnDestroy {
   readonly isNotifications = computed(() => this.currentUrl().startsWith('/dashboard/notifications'));
   /** Unread OpenProject notifications, refreshed every minute (sidebar badge). */
   private readonly notificationApi = inject(NotificationApiService);
+  private readonly notificationAlertService = inject(NotificationAlertService);
 
   readonly isTicketDetail = computed(() => this.currentUrl().includes('/tickets/'));
 
@@ -723,7 +725,8 @@ export class DashboardPage implements OnInit, OnDestroy {
   }
 
   async ngOnInit(): Promise<void> {
-    this.notificationApi.startUnreadPolling();
+    // Idempotent: also covers the first run, when the app was configured after it started.
+    this.notificationAlertService.start();
     if (typeof window !== 'undefined') {
       this.mql = window.matchMedia('(max-width: 1023px)');
       this.isMobile.set(this.mql.matches);
@@ -741,7 +744,6 @@ export class DashboardPage implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
-    this.notificationApi.stopUnreadPolling();
     if (this.mql && this.mqlListener) {
       this.mql.removeEventListener('change', this.mqlListener);
     }

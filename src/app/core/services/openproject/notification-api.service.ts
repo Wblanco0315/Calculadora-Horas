@@ -1,10 +1,13 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { invoke } from '@tauri-apps/api/core';
+import { Subject } from 'rxjs';
 import { OpenprojectNotification, OpenprojectNotificationPage } from '../../interfaces/openproject.interface';
 import { OpenprojectService } from './openproject.service';
 
-/** How often the unread counter is refreshed while the dashboard is open. */
+/** How often the unread counter is refreshed while the app runs. */
 const UNREAD_POLL_MS = 60_000;
+/** Newest unread notifications read when the counter goes up, to find the new ones. */
+const NEW_NOTIFICATION_PEEK = 10;
 const MAX_PAGE_SIZE = 100;
 
 function idFromHref(href: unknown): string | null {
@@ -55,6 +58,14 @@ export class NotificationApiService {
   /** Unread notifications; null until the first successful count. */
   readonly unreadCount = signal<number | null>(null);
 
+  /**
+   * Notifications that arrived since the previous poll (newest first). The first poll only sets the
+   * baseline, so what was already pending when the app started is not announced again.
+   */
+  readonly newNotifications = new Subject<OpenprojectNotification[]>();
+  /** Highest notification id already known; null until the baseline is set. */
+  private lastSeenId: number | null = null;
+
   /** Refreshes the unread counter now and then every minute (idempotent). */
   startUnreadPolling(): void {
     void this.refreshUnreadCount();
@@ -69,10 +80,25 @@ export class NotificationApiService {
 
   async refreshUnreadCount(): Promise<void> {
     try {
-      this.unreadCount.set(await this.fetchUnreadCount());
+      const previous = this.unreadCount();
+      const count = await this.fetchUnreadCount();
+      this.unreadCount.set(count);
+      if (this.lastSeenId === null || (previous !== null && count > previous)) {
+        await this.detectNewNotifications();
+      }
     } catch {
       // Keep the last known value when OpenProject is unreachable.
     }
+  }
+
+  private async detectNewNotifications(): Promise<void> {
+    const page = await this.getNotifications({ unreadOnly: true, page: 1, pageSize: NEW_NOTIFICATION_PEEK });
+    const newestId = page.items.reduce((max, item) => Math.max(max, item.id), this.lastSeenId ?? 0);
+    if (this.lastSeenId !== null) {
+      const fresh = page.items.filter((item) => item.id > (this.lastSeenId ?? 0));
+      if (fresh.length > 0) this.newNotifications.next(fresh);
+    }
+    this.lastSeenId = newestId;
   }
 
   async getNotifications(params: {

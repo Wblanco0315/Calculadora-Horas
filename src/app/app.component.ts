@@ -6,6 +6,7 @@ import { UpdateService } from './core/services/update.service';
 import { WindowService } from './core/window/window.service';
 import { McpActionService } from './core/services/mcp-action.service';
 import { McpCompatibilityService } from './core/services/mcp-compatibility.service';
+import { NotificationAlertService } from './core/services/notification-alert.service';
 import { hideAppLoader } from './core/utils/app-loader.util';
 import { UpdateDialogComponent } from './shared/components/update-dialog/update-dialog.component';
 import { McpUpdateDialogComponent } from './shared/components/mcp-update-dialog/mcp-update-dialog.component';
@@ -25,6 +26,7 @@ export class AppComponent implements OnInit {
   private readonly windowService = inject(WindowService);
   private readonly mcpActionService = inject(McpActionService);
   private readonly mcpCompatibilityService = inject(McpCompatibilityService);
+  private readonly notificationAlertService = inject(NotificationAlertService);
 
   async ngOnInit(): Promise<void> {
     try {
@@ -41,6 +43,8 @@ export class AppComponent implements OnInit {
       this.mcpActionService.start();
       // Warns with a dialog when this app version requires a newer pocketproject-mcp.
       this.mcpCompatibilityService.start();
+      // Unread OpenProject notifications (sidebar badge) and system alerts for new ones.
+      if (config.is_configured) this.notificationAlertService.start();
     } finally {
       // The index.html loader covers the boot, the config load and the window placement.
       hideAppLoader();

@@ -10,7 +10,7 @@ import {
   tablerCheck,
   tablerDownload,
   tablerRobot,
-  tablerBrandBitbucket,
+  tablerBrandBitbucket, tablerBell,
 } from '@ng-icons/tabler-icons';
 import { TranslatePipe } from '../../../../shared/pipes/translate.pipe';
 import { NotificationService } from '../../../../core/services/notification.service';
@@ -22,6 +22,7 @@ import { LunchStepComponent } from '../lunch-step/lunch-step.component';
 import { OpenprojectStepComponent } from '../openproject-step/openproject-step.component';
 import { McpSectionComponent } from '../mcp-section/mcp-section.component';
 import { BitbucketSectionComponent } from '../bitbucket-section/bitbucket-section.component';
+import { NotificationSectionComponent } from '../notification-section/notification-section.component';
 import { UpdateSectionComponent } from '../../../../shared/components/update-section/update-section.component';
 
 /** Settings tabs in display order; `step` is the `SetupService.activeStep` value of each one. */
@@ -33,6 +34,7 @@ export const SETTINGS_TABS = [
   { step: 5, key: 'update', label: 'setup.step5', icon: 'tablerDownload' },
   { step: 6, key: 'mcp', label: 'setup.step6', icon: 'tablerRobot' },
   { step: 7, key: 'bitbucket', label: 'setup.step7', icon: 'tablerBrandBitbucket' },
+  { step: 8, key: 'notifications', label: 'notification.title', icon: 'tablerBell' },
 ] as const;
 
 export type SettingsTabKey = (typeof SETTINGS_TABS)[number]['key'];
@@ -64,9 +66,10 @@ export type SettingsTabKey = (typeof SETTINGS_TABS)[number]['key'];
     UpdateSectionComponent,
     McpSectionComponent,
     BitbucketSectionComponent,
+    NotificationSectionComponent,
   ],
   viewProviders: [
-    provideIcons({ tablerPalette, tablerCalendar, tablerCoffee, tablerLink, tablerCheck, tablerDownload, tablerRobot, tablerBrandBitbucket }),
+    provideIcons({ tablerPalette, tablerCalendar, tablerCoffee, tablerLink, tablerCheck, tablerDownload, tablerRobot, tablerBrandBitbucket, tablerBell }),
   ],
   templateUrl: './settings-panel.component.html',
   host: { class: 'flex min-h-0 flex-1 flex-col' },

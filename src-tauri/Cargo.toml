@@ -32,6 +32,7 @@ tauri-plugin-dialog = "2"
 tauri-plugin-single-instance = "2"
 tauri-plugin-log = "2"
 log = "0.4"
+tauri-plugin-notification = "2"
 
 [target.'cfg(windows)'.dependencies]
 # Single-step window move + resize (SetWindowPos) for the compact/full mode switch.

@@ -1,0 +1,47 @@
+<section class="space-y-4 sm:space-y-5">
+  <div class="border-b border-slate-100 pb-2.5 sm:pb-3 dark:border-zinc-800">
+    <h2 class="flex items-center gap-2 text-sm font-bold text-slate-800 sm:text-base dark:text-zinc-200">
+      <ng-icon name="tablerBell" size="1.25rem" class="text-primary-600 dark:text-primary-400" />
+      {{ 'notification.alert.settingsTitle' | translate }}
+    </h2>
+  </div>
+
+  @if (!available) {
+    <p class="flex items-center gap-2 text-sm text-slate-500 dark:text-zinc-400">
+      <ng-icon name="tablerDeviceDesktop" size="1rem" />
+      {{ 'work.error.desktop_only' | translate }}
+    </p>
+  } @else {
+    <div class="flex items-center justify-between gap-4 rounded-xl border border-slate-200 px-4 py-3 dark:border-zinc-800">
+      <label for="notification-alerts" class="text-sm font-semibold text-slate-700 dark:text-zinc-300">
+        {{ 'notification.alert.enable' | translate }}
+      </label>
+      <p-toggleswitch inputId="notification-alerts" [ngModel]="enabled()" (ngModelChange)="setEnabled($event)" />
+    </div>
+
+    <fieldset class="space-y-2" [disabled]="!enabled()" [class.opacity-50]="!enabled()">
+      <legend class="mb-2 text-xs font-semibold text-slate-700 dark:text-zinc-300">
+        {{ 'notification.alert.reasons' | translate }}
+      </legend>
+      <div class="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+        @for (reason of reasons; track reason) {
+          <label class="flex cursor-pointer items-center gap-2 text-sm text-slate-700 dark:text-zinc-300">
+            <p-checkbox
+              [inputId]="'alert-reason-' + reason"
+              [value]="reason"
+              [ngModel]="selected()"
+              (ngModelChange)="setSelected($event)"
+              [disabled]="!enabled()"
+            />
+            {{ 'notification.reason.' + reason | translate }}
+          </label>
+        }
+      </div>
+    </fieldset>
+
+    <button pButton type="button" size="small" severity="secondary" variant="outlined" (click)="test()">
+      <ng-icon name="tablerBellRinging" size="1rem" />
+      <span>{{ 'notification.alert.test' | translate }}</span>
+    </button>
+  }
+</section>
