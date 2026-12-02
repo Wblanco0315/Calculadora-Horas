@@ -631,6 +631,7 @@ export const en = {
     continueComment: 'Continue your unsent comment...',
     discardComment: 'Discard',
     postComment: 'Comment',
+    editComment: 'Edit comment',
     localPendingTotal: 'Pending sync',
     openTimeEntries: 'View time entries',
     timeEntryDate: 'Spent on',

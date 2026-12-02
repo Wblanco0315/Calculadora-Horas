@@ -490,9 +490,58 @@
                         <time class="ml-auto shrink-0 font-mono text-[10px] text-slate-500 dark:text-zinc-400">
                           {{ formatDateTime(comment.createdAt || comment.created_at || '') }}
                         </time>
+                        @if (entry.showComment && comment.canEdit && editingCommentId() !== comment.id) {
+                          <button
+                            pButton
+                            type="button"
+                            size="small"
+                            variant="text"
+                            severity="secondary"
+                            class="!size-6 !p-0"
+                            [attr.aria-label]="'ticketDetail.editComment' | translate"
+                            [title]="'ticketDetail.editComment' | translate"
+                            (click)="startEditComment(comment)"
+                          >
+                            <ng-icon pButtonIcon name="tablerEdit" size="0.85rem" />
+                          </button>
+                        }
                       </div>
                       <div class="space-y-2 p-2.5">
-                        @if (entry.showComment && commentHtml(comment); as html) {
+                        @if (editingCommentId() === comment.id) {
+                          <div class="space-y-2">
+                            <app-rich-text-editor
+                              [(value)]="commentEditDraft"
+                              [workPackageId]="ticketId()"
+                              [compact]="true"
+                              [autofocus]="true"
+                              [disabled]="isUpdatingComment()"
+                              [mentionUsers]="mentionUsers()"
+                              (submitShortcut)="saveEditedComment()"
+                              (cancelShortcut)="cancelEditComment()"
+                            />
+                            @if (commentEditError(); as error) {
+                              <p class="flex items-center gap-1.5 text-xs text-red-600 dark:text-red-400">
+                                <ng-icon name="tablerAlertCircle" size="0.9rem" />
+                                {{ error }}
+                              </p>
+                            }
+                            <div class="flex justify-end gap-2">
+                              <button pButton type="button" size="small" severity="secondary" variant="outlined" (click)="cancelEditComment()">
+                                <span pButtonLabel>{{ 'common.cancel' | translate }}</span>
+                              </button>
+                              <button
+                                pButton
+                                type="button"
+                                size="small"
+                                [disabled]="!commentEditDraft().trim() || isUpdatingComment()"
+                                [loading]="isUpdatingComment()"
+                                (click)="saveEditedComment()"
+                              >
+                                <span pButtonLabel>{{ 'common.save' | translate }}</span>
+                              </button>
+                            </div>
+                          </div>
+                        } @else if (entry.showComment && commentHtml(comment); as html) {
                           <div
                             class="op-rich-content op-rich-content--compact text-xs leading-relaxed text-slate-700 dark:text-zinc-300"
                             [innerHTML]="html"

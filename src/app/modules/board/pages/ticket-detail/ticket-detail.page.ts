@@ -196,6 +196,11 @@ export class TicketDetailPage {
   readonly isComposingComment = signal<boolean>(false);
   /** The comment in the editor was drafted by the AI (MCP): the user reviews it and sends it. */
   readonly isAiCommentDraft = signal<boolean>(false);
+  /** Activity id of the comment being edited inline, if any. */
+  readonly editingCommentId = signal<string | null>(null);
+  readonly commentEditDraft = signal<string>('');
+  readonly isUpdatingComment = signal<boolean>(false);
+  readonly commentEditError = signal<string | null>(null);
   /** The AI asked the user to upload a file: the upload button is highlighted. */
   readonly isUploadRequested = signal<boolean>(false);
   readonly isUploadingAttachment = signal<boolean>(false);
@@ -755,6 +760,39 @@ export class TicketDetailPage {
     this.newComment.set('');
     this.isComposingComment.set(false);
     this.isAiCommentDraft.set(false);
+  }
+
+  startEditComment(comment: TicketComment): void {
+    this.editingCommentId.set(String(comment.id));
+    this.commentEditDraft.set(comment.commentRaw || comment.comment_raw || '');
+    this.commentEditError.set(null);
+  }
+
+  cancelEditComment(): void {
+    this.editingCommentId.set(null);
+    this.commentEditDraft.set('');
+    this.commentEditError.set(null);
+  }
+
+  async saveEditedComment(): Promise<void> {
+    const id = this.ticketId();
+    const activityId = this.editingCommentId();
+    const text = this.commentEditDraft().trim();
+    if (!id || !activityId || !text || this.isUpdatingComment()) return;
+
+    this.isUpdatingComment.set(true);
+    this.commentEditError.set(null);
+    try {
+      const res = await this.workPackageFormApi.updateWorkPackageComment(activityId, text);
+      if (res.ok) {
+        this.cancelEditComment();
+        await this.loadTicket(id);
+      } else {
+        this.commentEditError.set(res.error || 'Could not update the comment.');
+      }
+    } finally {
+      this.isUpdatingComment.set(false);
+    }
   }
 
   /** Uploads the files the user picked in the Attachments tab. */

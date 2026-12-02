@@ -167,6 +167,8 @@ export interface TicketComment {
   createdAt: string;
   userName: string;
   details?: TicketActivityDetail[];
+  /** The current user may edit this comment (OpenProject exposes an `update` link). */
+  canEdit?: boolean;
   // Resilient fallback properties for snake_case IPC
   comment_raw?: string;
   comment_html?: string;

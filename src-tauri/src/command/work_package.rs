@@ -87,6 +87,16 @@ pub(crate) async fn add_work_package_comment(
 }
 
 #[tauri::command]
+pub(crate) async fn update_work_package_comment(
+    url: String,
+    token: String,
+    activity_id: String,
+    comment: String,
+) -> Result<(), String> {
+    work_package_edit::update_work_package_comment(url, token, activity_id, comment).await
+}
+
+#[tauri::command]
 pub(crate) async fn fetch_work_package_cost_summary(
     url: String,
     token: String,

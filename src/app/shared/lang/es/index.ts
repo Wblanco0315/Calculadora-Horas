@@ -631,6 +631,7 @@ export const es = {
     continueComment: 'Continuar el comentario sin enviar...',
     discardComment: 'Descartar',
     postComment: 'Comentar',
+    editComment: 'Editar comentario',
     localPendingTotal: 'Pendiente por sincronizar',
     openTimeEntries: 'Ver entradas de tiempo',
     timeEntryDate: 'Fecha pasada',

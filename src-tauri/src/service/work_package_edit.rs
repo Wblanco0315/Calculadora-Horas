@@ -214,3 +214,43 @@ pub(crate) async fn add_work_package_comment(
 
     Ok(())
 }
+
+/// Replaces the text of an existing comment (journal) via `PATCH /api/v3/activities/{id}`.
+pub(crate) async fn update_work_package_comment(
+    url: String,
+    token: String,
+    activity_id: String,
+    comment: String,
+) -> Result<(), String> {
+    let clean_url = sanitize_url(&url);
+    let raw_id = activity_id.trim();
+    if raw_id.is_empty() || !raw_id.chars().all(|c| c.is_ascii_digit()) {
+        return Err("Invalid activity id".to_string());
+    }
+    let endpoint = format!("{}/api/v3/activities/{}", clean_url, raw_id);
+    let auth_value = build_auth_header(&token);
+    let client = build_http_client(15)?;
+
+    let res = client
+        .patch(&endpoint)
+        .header("Authorization", &auth_value)
+        .header("Accept", "application/hal+json, application/json")
+        .header("Content-Type", "application/json")
+        .json(&serde_json::json!({
+            "comment": {
+                "format": "markdown",
+                "raw": comment
+            }
+        }))
+        .send()
+        .await
+        .map_err(|e| e.to_string())?;
+
+    if !res.status().is_success() {
+        let status = res.status();
+        let err_text = res.text().await.unwrap_or_default();
+        return Err(format!("HTTP {}: {}", status, err_text));
+    }
+
+    Ok(())
+}

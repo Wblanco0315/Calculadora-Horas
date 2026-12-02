@@ -325,4 +325,47 @@ export class WorkPackageFormApiService {
       return { ok: false, error: err instanceof Error ? err.message : String(err) };
     }
   }
+
+  /** Replaces the text of an existing comment (activity / journal). */
+  async updateWorkPackageComment(
+    activityId: string,
+    comment: string
+  ): Promise<{ ok: boolean; error?: string }> {
+    const rawId = activityId.trim();
+    if (!/^\d+$/.test(rawId)) return { ok: false, error: 'Invalid activity id' };
+    const trimmed = comment.trim();
+    if (!trimmed) return { ok: false, error: 'Comment is empty' };
+    const token = this.openprojectService.getToken();
+    if (!token) return { ok: false, error: 'No token' };
+    const url = this.openprojectService.sanitizeUrl();
+
+    if (this.openprojectService.isTauriApp()) {
+      try {
+        await invoke('update_work_package_comment', {
+          url,
+          token,
+          activityId: rawId,
+          comment: trimmed,
+        });
+        return { ok: true };
+      } catch (err: unknown) {
+        return { ok: false, error: err instanceof Error ? err.message : String(err) };
+      }
+    }
+
+    try {
+      const res = await fetch(`${url}/api/v3/activities/${rawId}`, {
+        method: 'PATCH',
+        headers: this.openprojectService.buildAuthHeaders(token),
+        body: JSON.stringify({ comment: { format: 'markdown', raw: trimmed } }),
+      });
+      if (!res.ok) {
+        const errJson = await res.json().catch(() => null);
+        return { ok: false, error: errJson?.message || `HTTP ${res.status}` };
+      }
+      return { ok: true };
+    } catch (err: unknown) {
+      return { ok: false, error: err instanceof Error ? err.message : String(err) };
+    }
+  }
 }
