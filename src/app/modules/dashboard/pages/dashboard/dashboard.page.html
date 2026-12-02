@@ -30,6 +30,7 @@
                   <input #sidebarSearch pInputText type="search" pSize="small" class="w-full text-xs"
                     [value]="sidebarQuery()" (input)="onSidebarQueryChange(sidebarSearch.value)"
                     (keydown.enter)="onSidebarSearchSubmit()" (keydown.escape)="onSidebarQueryChange('')"
+                    (focus)="isSearchFocused.set(true)" (blur)="isSearchFocused.set(false)"
                     [placeholder]="'dashboard.sidebarSearch' | translate"
                     [attr.aria-label]="'dashboard.sidebarSearch' | translate" />
                 </p-iconfield>
@@ -48,6 +49,30 @@
 
           <!-- Sidebar Content Navigation -->
           <p-sidebar-content>
+            @if (showRecentSearches()) {
+            <p-sidebar-group>
+              <p-sidebar-group-label>{{ 'dashboard.recentSearches' | translate }}</p-sidebar-group-label>
+              <p-sidebar-group-content>
+                <p-sidebar-menu>
+                  @for (query of recentSearches(); track query) {
+                  <p-sidebar-menu-item>
+                    <!-- mousedown keeps the focus in the search box, so the list stays until the click lands -->
+                    <button pSidebarMenuButton
+                      class="group w-full flex items-center gap-2.5 px-3 py-1.5 rounded-xl cursor-pointer hover:bg-slate-100 dark:hover:bg-zinc-800"
+                      (mousedown)="$event.preventDefault()" (click)="useRecentSearch(query)" [title]="query">
+                      <ng-icon name="tablerHistory" size="1rem" class="shrink-0 text-slate-400 dark:text-zinc-500" />
+                      <span class="min-w-0 flex-1 truncate text-left text-xs">{{ query }}</span>
+                      <ng-icon name="tablerX" size="0.85rem"
+                        class="shrink-0 text-slate-400 opacity-0 transition-opacity hover:text-slate-700 group-hover:opacity-100 dark:hover:text-zinc-200"
+                        role="button" [attr.aria-label]="'dashboard.removeRecentSearch' | translate"
+                        (click)="removeRecentSearch(query, $event)" />
+                    </button>
+                  </p-sidebar-menu-item>
+                  }
+                </p-sidebar-menu>
+              </p-sidebar-group-content>
+            </p-sidebar-group>
+            }
             @if (sidebarQuery().trim()) {
             <p-sidebar-group>
               <p-sidebar-group-label>{{ 'dashboard.ticketMatches' | translate }}</p-sidebar-group-label>
@@ -57,7 +82,7 @@
                   <p-sidebar-menu-item>
                     <button pSidebarMenuButton
                       class="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl cursor-pointer hover:bg-slate-100 dark:hover:bg-zinc-800"
-                      [disabled]="openingTicketId() !== null" (click)="openTicket(ticketId)">
+                      [attr.aria-busy]="openingTicketId() === ticketId" (click)="openTicket(ticketId)">
                       <ng-icon [name]="openingTicketId() === ticketId ? 'tablerLoader2' : 'tablerTicket'" size="1.1rem"
                         class="shrink-0 text-primary-600 dark:text-primary-400" [class.animate-spin]="openingTicketId() === ticketId" />
                       <span class="text-xs sm:text-sm">{{ 'dashboard.goToTicket' | translate: { id: ticketId } }}</span>
@@ -68,7 +93,7 @@
                   <p-sidebar-menu-item>
                     <button pSidebarMenuButton
                       class="w-full flex items-start gap-2.5 px-3 py-1.5 rounded-xl cursor-pointer hover:bg-slate-100 dark:hover:bg-zinc-800 h-auto!"
-                      [disabled]="openingTicketId() !== null" (click)="openTicket(ticket.id)"
+                      [attr.aria-busy]="openingTicketId() === ticket.id" (click)="openTicket(ticket.id)"
                       [title]="'#' + ticket.id + ' ' + ticket.subject">
                       <ng-icon [name]="openingTicketId() === ticket.id ? 'tablerLoader2' : 'tablerTicket'" size="1rem"
                         class="mt-0.5 shrink-0 text-primary-600 dark:text-primary-400" [class.animate-spin]="openingTicketId() === ticket.id" />
@@ -84,11 +109,12 @@
                   </p-sidebar-menu-item>
                   } @empty {
                     @if (isSearchingTickets()) {
-                      @for (i of [1, 2]; track i) {
                       <p-sidebar-menu-item>
-                        <p-skeleton width="85%" height="1.75rem" styleClass="my-1 ml-3" />
+                        <span class="flex items-center gap-2 px-3 py-1.5 text-[11px] text-primary-600 dark:text-primary-400" role="status">
+                          <ng-icon name="tablerLoader2" size="1rem" class="shrink-0 animate-spin" />
+                          {{ 'dashboard.searchingTickets' | translate }}
+                        </span>
                       </p-sidebar-menu-item>
-                      }
                     } @else if (!showGoToTicket()) {
                       <p-sidebar-menu-item>
                         <span class="block px-3 py-1.5 text-[11px] text-slate-400 dark:text-zinc-500">{{ 'dashboard.noTicketMatches' | translate }}</span>
