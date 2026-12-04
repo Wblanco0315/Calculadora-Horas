@@ -30,7 +30,6 @@ import { BitbucketApiService } from '../../../../core/services/bitbucket/bitbuck
 import { LanguageService } from '../../../../core/services/language.service';
 import { TranslatePipe } from '../../../../shared/pipes/translate.pipe';
 import { codeRefIcon, codeStateKey, codeStateSeverity, shortRef } from '../../utils/code-ref.util';
-import { WORK_PACKAGES_ENABLED } from '../../../../core/utils/features.util';
 
 /**
  * "Repositorios" section: the pull requests, branches and commits linked to one ticket (ticket
@@ -92,8 +91,8 @@ export class CodeLinkSectionComponent {
   readonly showTitle = input(true);
 
   protected readonly isAvailable = this.api.isAvailable;
-  /** Editing a link only changes its package. */
-  protected readonly canEdit = WORK_PACKAGES_ENABLED;
+  /** Links can always be edited (git reference, package, or ticket when not fixed). */
+  protected readonly canEdit = true;
   protected readonly includeDescendants = signal(true);
   protected readonly formRequest = signal<CodeLinkFormRequest | null>(null);
   protected readonly isRefreshing = signal(false);
@@ -187,9 +186,15 @@ export class CodeLinkSectionComponent {
     });
   }
 
-  /** Opens the form on an existing link to change its package. */
+  /** Opens the form on an existing link to edit its reference, ticket (if unfixed) or package. */
   protected editLink(link: CodeLink): void {
-    this.formRequest.set({ ticketId: link.ticketId, ticketSubject: link.ticketSubject, workNodeId: link.workNodeId, link });
+    this.formRequest.set({
+      ticketId: this.ticketId(),
+      ticketSubject: link.ticketSubject,
+      ticketProject: link.ticketProject,
+      workNodeId: this.workNodeId(),
+      link,
+    });
   }
 
   protected openSettings(): void {

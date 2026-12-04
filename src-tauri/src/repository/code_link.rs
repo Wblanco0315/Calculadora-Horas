@@ -155,9 +155,60 @@ pub(crate) fn upsert(
     )
 }
 
-/// Changes the editable part of a link: its package (may be cleared).
-pub(crate) fn update_link(conn: &Connection, id: i64, work_node_id: Option<&str>) -> Result<usize> {
-    conn.execute("UPDATE code_link SET work_node_id = ?2 WHERE id = ?1", params![id, work_node_id])
+/// Changes the ticket and package of a link without touching its cached reference.
+pub(crate) fn update_link(
+    conn: &Connection,
+    id: i64,
+    ticket_id: i64,
+    meta: &LinkMeta,
+) -> Result<usize> {
+    conn.execute(
+        "UPDATE code_link
+         SET ticket_id = ?2, ticket_subject = ?3, ticket_project = ?4, work_node_id = ?5
+         WHERE id = ?1",
+        params![id, ticket_id, meta.ticket_subject, meta.ticket_project, meta.work_node_id],
+    )
+}
+
+/// Changes the ticket, package, and Bitbucket reference of an existing link.
+pub(crate) fn update_link_ref(
+    conn: &Connection,
+    id: i64,
+    ticket_id: i64,
+    workspace: &str,
+    meta: &LinkMeta,
+    code_ref: &CodeRef,
+    synced_at: i64,
+) -> Result<usize> {
+    conn.execute(
+        "UPDATE code_link
+         SET kind = ?2, ticket_id = ?3, ticket_subject = ?4, ticket_project = ?5,
+             workspace = ?6, repo_slug = ?7, ref_id = ?8, work_node_id = ?9,
+             title = ?10, detail = ?11, state = ?12, author = ?13,
+             source_branch = ?14, destination_branch = ?15, url = ?16,
+             ref_date = ?17, synced_at = ?18
+         WHERE id = ?1",
+        params![
+            id,
+            code_ref.kind,
+            ticket_id,
+            meta.ticket_subject,
+            meta.ticket_project,
+            workspace,
+            code_ref.repo_slug,
+            code_ref.ref_id,
+            meta.work_node_id,
+            code_ref.title,
+            code_ref.detail,
+            code_ref.state,
+            code_ref.author,
+            code_ref.source_branch,
+            code_ref.destination_branch,
+            code_ref.url,
+            code_ref.date,
+            synced_at,
+        ],
+    )
 }
 
 /// Fills the ticket subject and project of every link of a ticket (values that are `None` are kept).

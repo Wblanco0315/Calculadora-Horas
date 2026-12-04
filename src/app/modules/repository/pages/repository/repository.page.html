@@ -5,7 +5,13 @@
   </div>
 } @else {
   <div class="animate-fadeIn flex min-h-0 w-full flex-1 flex-col bg-slate-50 dark:bg-zinc-950">
-    <app-code-reference-table [links]="rows()" [loading]="links.isLoading() && !links.hasValue()">
+    <app-code-reference-table
+      [links]="rows()"
+      [loading]="links.isLoading() && !links.hasValue()"
+      [editable]="true"
+      (edit)="editLink($event)"
+      (unlink)="confirmUnlink($event)"
+    >
       @if (canRefresh()) {
         <button
           toolbar-end
@@ -24,4 +30,6 @@
       }
     </app-code-reference-table>
   </div>
+  <app-code-link-form [request]="formRequest()" (closed)="formRequest.set(null)" (linked)="onLinked()" />
+  <p-confirmdialog styleClass="p-dialog-rounded" [style]="{ width: '92vw', maxWidth: '420px' }" />
 }

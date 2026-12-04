@@ -55,10 +55,10 @@ pub(crate) async fn link_code_ref(app: AppHandle, link: CodeLinkInput) -> Result
     code_link::link(&app, link).await
 }
 
-/// Changes the type and package of a link.
+/// Changes the ticket, code reference, or package of an existing link.
 #[tauri::command]
-pub(crate) fn update_code_link(app: AppHandle, update: CodeLinkUpdate) -> Result<CodeLink, String> {
-    code_link::update(&app, update)
+pub(crate) async fn update_code_link(app: AppHandle, update: CodeLinkUpdate) -> Result<CodeLink, String> {
+    code_link::update(&app, update).await
 }
 
 /// Stores the ticket subject and OpenProject project on every link of the ticket.

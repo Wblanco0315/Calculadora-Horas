@@ -97,16 +97,6 @@
       </div>
     }
 
-    @if (editing(); as link) {
-      <!-- Edit mode: the reference cannot change -->
-      <div>
-        <span class="mb-1 block text-xs font-semibold text-slate-700 dark:text-zinc-300">{{ 'work.code.reference' | translate }}</span>
-        <div class="flex min-w-0 items-center gap-2 rounded-xl border border-slate-200 px-3 py-2 dark:border-zinc-800">
-          <ng-container [ngTemplateOutlet]="refItem" [ngTemplateOutletContext]="{ $implicit: { kind: link.kind, refId: link.refId, title: link.title, state: link.state, date: link.refDate } }" />
-        </div>
-        <small class="mt-1 block truncate font-mono text-[11px] text-slate-500 dark:text-zinc-400">{{ link.workspace }}/{{ link.repoSlug }}</small>
-      </div>
-    } @else {
     <!-- Workspace, then repository -->
     <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
       <div>
@@ -237,7 +227,6 @@
           }
         </div>
       </div>
-    }
     }
   </form>
 

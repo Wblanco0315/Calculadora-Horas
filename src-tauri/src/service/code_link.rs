@@ -75,12 +75,55 @@ pub(crate) async fn link(app: &AppHandle, input: CodeLinkInput) -> Result<CodeLi
         .ok_or_else(|| work_error::NOT_FOUND.to_string())
 }
 
-/// Changes the package of a link; the reference itself cannot change.
-pub(crate) fn update(app: &AppHandle, update: CodeLinkUpdate) -> Result<CodeLink, String> {
+/// Changes the ticket, code reference, or package of an existing link.
+/// Fetches from Bitbucket only when the reference itself changed.
+pub(crate) async fn update(app: &AppHandle, update: CodeLinkUpdate) -> Result<CodeLink, String> {
+    code_ref::validate_kind(&update.kind)?;
+    let existing = {
+        let conn = open_connection(app).map_err(|e| e.to_string())?;
+        validate_work_node(&conn, update.work_node_id.as_deref())?;
+        code_link::find_by_ids(&conn, &[update.id])
+            .map_err(|e| e.to_string())?
+            .pop()
+            .ok_or_else(|| work_error::NOT_FOUND.to_string())?
+    };
+
+    let workspace = update.workspace.trim();
+    let repo_slug = update.repo_slug.trim();
+    let ref_id = update.ref_id.trim();
+    let ref_changed = existing.workspace != workspace
+        || existing.repo_slug != repo_slug
+        || existing.kind != update.kind
+        || existing.ref_id != ref_id;
+
+    let fetched = if ref_changed {
+        let config = require_config(app)?;
+        let client = BitbucketClient::new(&config)?;
+        Some(code_ref::fetch(&client, workspace, repo_slug, &update.kind, ref_id).await?)
+    } else {
+        None
+    };
+
     let conn = open_connection(app).map_err(|e| e.to_string())?;
-    validate_work_node(&conn, update.work_node_id.as_deref())?;
-    let changed = code_link::update_link(&conn, update.id, update.work_node_id.as_deref())
-        .map_err(|e| e.to_string())?;
+    let meta = LinkMeta {
+        ticket_subject: non_empty(update.ticket_subject.as_deref()),
+        ticket_project: non_empty(update.ticket_project.as_deref()),
+        work_node_id: update.work_node_id.as_deref(),
+    };
+    let changed = match fetched.as_ref() {
+        Some(reference) => code_link::update_link_ref(
+            &conn,
+            update.id,
+            update.ticket_id,
+            workspace,
+            &meta,
+            reference,
+            now_millis(),
+        ),
+        None => code_link::update_link(&conn, update.id, update.ticket_id, &meta),
+    }
+    .map_err(|e| e.to_string())?;
+
     if changed == 0 {
         return Err(work_error::NOT_FOUND.to_string());
     }
@@ -302,17 +345,34 @@ mod tests {
     }
 
     #[test]
-    fn edits_package_and_fills_ticket_info() {
+    fn edits_link_metadata_and_reference() {
         let conn = setup();
         let id = upsert_test(&conn, 100, None, Some("child"), &reference("pr", "1", "OPEN"), 1).unwrap();
         upsert_test(&conn, 100, None, None, &reference("branch", "feature/x", ""), 1).unwrap();
 
-        assert_eq!(code_link::update_link(&conn, id, None).unwrap(), 1);
+        let cleared = LinkMeta::default();
+        assert_eq!(code_link::update_link(&conn, id, 100, &cleared).unwrap(), 1);
         code_link::set_ticket_info(&conn, 100, Some("Login"), Some("Banco X")).unwrap();
         let links = code_link::find_by_ticket(&conn, 100).unwrap();
         let pr = links.iter().find(|l| l.id == id).unwrap();
         assert_eq!(pr.work_node_id, None);
         assert!(links.iter().all(|l| l.ticket_project.as_deref() == Some("Banco X")));
+
+        let moved_meta = LinkMeta {
+            ticket_subject: Some("Signup"),
+            ticket_project: Some("Banco Y"),
+            work_node_id: Some("grandchild"),
+        };
+        assert_eq!(
+            code_link::update_link_ref(&conn, id, 200, "ws", &moved_meta, &reference("commit", "deadbeef", ""), 9).unwrap(),
+            1
+        );
+        let updated = code_link::find_by_ids(&conn, &[id]).unwrap().pop().unwrap();
+        assert_eq!(updated.ticket_id, 200);
+        assert_eq!(updated.kind, "commit");
+        assert_eq!(updated.ref_id, "deadbeef");
+        assert_eq!(updated.work_node_id.as_deref(), Some("grandchild"));
+        assert_eq!(updated.synced_at, 9);
     }
 
     #[test]

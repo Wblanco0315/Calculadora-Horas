@@ -1,10 +1,16 @@
 import { Component, computed, effect, inject, resource, signal, untracked } from '@angular/core';
 import { ButtonDirective } from 'primeng/button';
+import { ConfirmDialog } from 'primeng/confirmdialog';
+import { ConfirmationService } from 'primeng/api';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { tablerDeviceDesktop, tablerRefresh } from '@ng-icons/tabler-icons';
 import { TranslatePipe } from '../../../../shared/pipes/translate.pipe';
+import { LanguageService } from '../../../../core/services/language.service';
+import { CodeLink, CodeLinkFormRequest } from '../../../work/interfaces/code-link.interface';
 import { CODE_LINK_STALE_MS, CodeLinkApiService } from '../../../work/services/code-link-api.service';
+import { CodeLinkFormComponent } from '../../../work/modals/code-link-form/code-link-form.component';
 import { CodeReferenceTableComponent } from '../../../work/components/code-reference-table/code-reference-table.component';
+import { shortRef } from '../../../work/utils/code-ref.util';
 import { WorkPackageApiService } from '../../../../core/services/openproject/work-package-api.service';
 
 /**
@@ -15,17 +21,21 @@ import { WorkPackageApiService } from '../../../../core/services/openproject/wor
 @Component({
   selector: 'app-repository-page',
   standalone: true,
-  imports: [ButtonDirective, NgIcon, TranslatePipe, CodeReferenceTableComponent],
+  imports: [ButtonDirective, ConfirmDialog, NgIcon, TranslatePipe, CodeLinkFormComponent, CodeReferenceTableComponent],
+  providers: [ConfirmationService],
   viewProviders: [provideIcons({ tablerDeviceDesktop, tablerRefresh })],
   host: { class: 'flex flex-1 min-h-0 w-full' },
   templateUrl: './repository.page.html',
 })
 export class RepositoryPage {
   private readonly api = inject(CodeLinkApiService);
+  private readonly confirmation = inject(ConfirmationService);
+  private readonly languageService = inject(LanguageService);
   private readonly workPackageApi = inject(WorkPackageApiService);
 
   protected readonly isAvailable = this.api.isAvailable;
   protected readonly isRefreshing = signal(false);
+  protected readonly formRequest = signal<CodeLinkFormRequest | null>(null);
 
   protected readonly links = resource({
     params: () => (this.isAvailable ? true : undefined),
@@ -96,6 +106,44 @@ export class RepositoryPage {
       else this.api.logError('refresh', error);
     } finally {
       this.isRefreshing.set(false);
+    }
+  }
+
+  protected editLink(link: CodeLink): void {
+    this.formRequest.set({
+      ticketId: null,
+      ticketSubject: link.ticketSubject,
+      ticketProject: link.ticketProject,
+      workNodeId: null,
+      link,
+    });
+  }
+
+  protected onLinked(): void {
+    this.links.reload();
+  }
+
+  protected confirmUnlink(link: CodeLink): void {
+    this.confirmation.confirm({
+      header: this.languageService.t('work.code.unlinkTitle'),
+      message: this.languageService.t('work.code.unlinkConfirm', {
+        ref: shortRef(link.kind, link.refId),
+        ticket: link.ticketId,
+      }),
+      acceptLabel: this.languageService.t('work.code.unlink'),
+      rejectLabel: this.languageService.t('common.cancel'),
+      acceptButtonProps: { severity: 'danger', size: 'small' },
+      rejectButtonProps: { severity: 'secondary', variant: 'outlined', size: 'small' },
+      accept: () => void this.unlink(link),
+    });
+  }
+
+  private async unlink(link: CodeLink): Promise<void> {
+    try {
+      await this.api.unlink(link.id);
+      this.links.update((rows) => rows?.filter((row) => row.id !== link.id));
+    } catch (error) {
+      this.api.notifyError('unlink', error);
     }
   }
 }

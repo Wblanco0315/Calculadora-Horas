@@ -53,6 +53,22 @@ function storeLastChoice(value: LastChoice): void {
   localStorage.setItem(LAST_CHOICE_KEY, JSON.stringify(value));
 }
 
+function linkToCodeRef(link: CodeLink): CodeRef {
+  return {
+    kind: link.kind,
+    refId: link.refId,
+    repoSlug: link.repoSlug,
+    title: link.title,
+    detail: link.detail,
+    state: link.state,
+    author: link.author,
+    sourceBranch: link.sourceBranch,
+    destinationBranch: link.destinationBranch,
+    url: link.url,
+    date: link.refDate,
+  };
+}
+
 /** Ticket lookup when the ticket is typed (form opened from a package). */
 type TicketLookup = 'idle' | 'loading' | 'found' | 'missing';
 
@@ -110,10 +126,10 @@ export class CodeLinkFormComponent {
 
   /** The link being edited (edit mode), or `null` when creating one. */
   protected readonly editing = computed(() => this.request()?.link ?? null);
-  /** Requests that search Bitbucket: open and creating (not editing). */
-  private readonly creating = computed(() => !!this.request() && !this.editing());
+  /** Requests that search Bitbucket (both creating and editing). */
+  private readonly isOpen = computed(() => !!this.request());
 
-  protected readonly ticketFixed = computed(() => this.request()?.ticketId != null || !!this.editing());
+  protected readonly ticketFixed = computed(() => this.request()?.ticketId != null);
   /** The package can be chosen when editing, or when the form is opened from a ticket. */
   protected readonly nodeSelectable = computed(
     () => WORK_PACKAGES_ENABLED && (!!this.editing() || (this.request()?.ticketId != null && !this.request()?.workNodeId))
@@ -126,27 +142,27 @@ export class CodeLinkFormComponent {
   protected readonly ticketProject = linkedSignal<string | null>(
     () => this.request()?.link?.ticketProject ?? this.request()?.ticketProject ?? null
   );
-  protected readonly ticketLookup = linkedSignal<TicketLookup>(() => (this.ticketFixed() ? 'found' : 'idle'));
+  protected readonly ticketLookup = linkedSignal<TicketLookup>(() => (this.ticketFixed() || !!this.editing() ? 'found' : 'idle'));
   protected readonly workNodeId = linkedSignal<string | null>(() => {
     const request = this.request();
     return request?.link ? request.link.workNodeId : request?.workNodeId ?? null;
   });
-  /** Start on the last workspace, repository and kind used. */
+  /** Start on the edited link's values, or the last workspace, repository and kind used. */
   protected readonly workspace = linkedSignal<CodeLinkFormRequest | null, string | null>({
     source: this.request,
-    computation: (request) => (request ? readLastChoice()?.workspace ?? null : null),
+    computation: (request) => request?.link?.workspace ?? (request ? readLastChoice()?.workspace ?? null : null),
   });
   protected readonly repoSlug = linkedSignal<CodeLinkFormRequest | null, string | null>({
     source: this.request,
-    computation: (request) => (request ? readLastChoice()?.repoSlug ?? null : null),
+    computation: (request) => request?.link?.repoSlug ?? (request ? readLastChoice()?.repoSlug ?? null : null),
   });
   protected readonly kind = linkedSignal<CodeLinkFormRequest | null, CodeRefKind>({
     source: this.request,
-    computation: () => readLastChoice()?.kind ?? 'pr',
+    computation: (request) => request?.link?.kind ?? readLastChoice()?.kind ?? 'pr',
   });
   protected readonly selected = linkedSignal<CodeLinkFormRequest | null, CodeRef | null>({
     source: this.request,
-    computation: () => null,
+    computation: (request) => (request?.link ? linkToCodeRef(request.link) : null),
   });
   /** Text typed in the list filter, sent to Bitbucket after a short pause. */
   protected readonly query = linkedSignal<CodeLinkFormRequest | null, string>({
@@ -167,7 +183,7 @@ export class CodeLinkFormComponent {
   });
 
   protected readonly workspaces = resource({
-    params: () => (this.creating() ? true : undefined),
+    params: () => (this.isOpen() ? true : undefined),
     loader: () => this.bitbucketApi.getWorkspaces(),
   });
 
@@ -179,7 +195,7 @@ export class CodeLinkFormComponent {
     params: () => {
       // Waits for the workspace list, so a failed login reports one error instead of two.
       const workspace = this.workspace();
-      return this.creating() && workspace && this.workspaces.hasValue() ? { workspace } : undefined;
+      return this.isOpen() && workspace && this.workspaces.hasValue() ? { workspace } : undefined;
     },
     loader: ({ params }) => this.bitbucketApi.getRepositories(params.workspace),
   });
@@ -193,7 +209,7 @@ export class CodeLinkFormComponent {
     params: () => {
       const workspace = this.workspace();
       const repoSlug = this.repoSlug();
-      return this.creating() && workspace && repoSlug && this.repositories.hasValue()
+      return this.isOpen() && workspace && repoSlug && this.repositories.hasValue()
         ? { workspace, repoSlug, kind: this.kind(), query: this.query() }
         : undefined;
     },
@@ -214,7 +230,7 @@ export class CodeLinkFormComponent {
       const workspace = this.workspace();
       const repoSlug = this.repoSlug();
       const kind = this.kind();
-      return this.creating() && ticketId && workspace && repoSlug && this.ticketLookup() === 'found'
+      return this.isOpen() && ticketId && workspace && repoSlug && this.ticketLookup() === 'found'
         ? { ticketId, workspace, repoSlug, kind }
         : undefined;
     },
@@ -235,13 +251,12 @@ export class CodeLinkFormComponent {
 
   protected readonly canSave = computed(
     () =>
-      (!!this.editing() && !this.isSaving()) ||
-      (!!this.ticketId() &&
+      !!this.ticketId() &&
       this.ticketLookup() === 'found' &&
       !!this.workspace() &&
       !!this.repoSlug() &&
       !!this.selected() &&
-      !this.isSaving())
+      !this.isSaving()
   );
 
   protected readonly iconOf = codeRefIcon;
@@ -298,8 +313,8 @@ export class CodeLinkFormComponent {
   protected onTicketChange(value: number | null): void {
     this.ticketId.set(value);
     this.ticketSubject.set(null);
+    this.ticketProject.set(null);
     this.ticketLookup.set('idle');
-    this.selected.set(null);
   }
 
   /** Validates the typed ticket against OpenProject and keeps its subject. */
@@ -368,9 +383,24 @@ export class CodeLinkFormComponent {
   }
 
   private async saveEdit(link: CodeLink): Promise<void> {
+    const ticketId = this.ticketId();
+    const workspace = this.workspace();
+    const repoSlug = this.repoSlug();
+    const selected = this.selected();
+    if (!this.canSave() || !ticketId || !workspace || !repoSlug || !selected) return;
     this.isSaving.set(true);
     try {
-      const updated = await this.api.update({ id: link.id, workNodeId: this.workNodeId() });
+      const updated = await this.api.update({
+        id: link.id,
+        ticketId,
+        ticketSubject: this.ticketSubject(),
+        ticketProject: this.ticketProject(),
+        workspace,
+        repoSlug,
+        kind: selected.kind,
+        refId: selected.refId,
+        workNodeId: this.workNodeId(),
+      });
       this.linked.emit(updated);
       this.close();
     } catch (error) {

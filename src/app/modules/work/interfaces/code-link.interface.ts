@@ -39,15 +39,22 @@ export interface CodeLinkInput {
   workNodeId: string | null;
 }
 
-/** Editable part of an existing link: its package. */
+/** Editable fields of an existing link. */
 export interface CodeLinkUpdate {
   id: number;
+  ticketId: number;
+  ticketSubject: string | null;
+  ticketProject: string | null;
+  workspace: string;
+  repoSlug: string;
+  kind: CodeRefKind;
+  refId: string;
   workNodeId: string | null;
 }
 
 /**
  * What the link form starts with: a fixed ticket (ticket detail) or a fixed package (package
- * detail). With `link` the form edits that link (its package) instead of creating one.
+ * detail). With `link` the form edits that link instead of creating one.
  */
 export interface CodeLinkFormRequest {
   ticketId: number | null;

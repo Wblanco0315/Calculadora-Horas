@@ -48,10 +48,18 @@ pub(crate) struct CodeLinkInput {
     pub work_node_id: Option<String>,
 }
 
-/// Editable part of an existing link (the reference itself cannot change).
+/// Editable fields of an existing link (ticket, code reference, and package).
 #[derive(Debug, Deserialize, Clone)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct CodeLinkUpdate {
     pub id: i64,
+    pub ticket_id: i64,
+    pub ticket_subject: Option<String>,
+    #[serde(default)]
+    pub ticket_project: Option<String>,
+    pub workspace: String,
+    pub repo_slug: String,
+    pub kind: String,
+    pub ref_id: String,
     pub work_node_id: Option<String>,
 }
