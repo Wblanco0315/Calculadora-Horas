@@ -272,6 +272,7 @@ pub(crate) async fn fetch_ticket_context(
                                     created_at,
                                     user_name,
                                     details: details_list,
+                                    can_edit: a["_links"]["update"]["href"].is_string(),
                                 });
                             }
                         }

@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy, signal, computed, effect, inject, untracked } from '@angular/core';
+import { Component, ElementRef, OnInit, OnDestroy, signal, computed, effect, inject, untracked, viewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router, RouterOutlet, RouterLink, NavigationEnd } from '@angular/router';
 import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
@@ -9,6 +9,7 @@ import { ButtonDirective } from 'primeng/button';
 import { Breadcrumb } from 'primeng/breadcrumb';
 import { Menu } from 'primeng/menu';
 import { Skeleton } from 'primeng/skeleton';
+import { Popover } from 'primeng/popover';
 import { Toast } from 'primeng/toast';
 import { IconField } from 'primeng/iconfield';
 import { InputIcon } from 'primeng/inputicon';
@@ -35,6 +36,11 @@ import {
   tablerTicket,
   tablerLoader2,
   tablerClockHour4,
+  tablerBinaryTree2,
+  tablerBrandGit,
+  tablerHistory,
+  tablerX,
+  tablerBell,
 } from '@ng-icons/tabler-icons';
 import { StorageService } from '../../../../core/services/storage.service';
 import { ThemeService } from '../../../../core/services/theme.service';
@@ -42,6 +48,8 @@ import { LanguageService } from '../../../../core/services/language.service';
 import { WindowService } from '../../../../core/window/window.service';
 import { UpdateService } from '../../../../core/services/update.service';
 import { BreadcrumbService } from '../../../../core/services/breadcrumb.service';
+import { NotificationApiService } from '../../../../core/services/openproject/notification-api.service';
+import { NotificationAlertService } from '../../../../core/services/notification-alert.service';
 import { WorkPackageApiService } from '../../../../core/services/openproject/work-package-api.service';
 import { ProjectApiService } from '../../../../core/services/openproject/project-api.service';
 import { BoardApiService } from '../../../../core/services/openproject/board-api.service';
@@ -50,6 +58,7 @@ import { TranslatePipe } from '../../../../shared/pipes/translate.pipe';
 import { AppHeaderComponent } from '../../../../shared/components/app-header/app-header.component';
 import { AppLogoComponent } from '../../../../shared/components/app-logo/app-logo.component';
 import { SETTINGS_TABS } from '../../../setup/components/settings-panel/settings-panel.component';
+import { WORK_PACKAGES_ENABLED } from '../../../../core/utils/features.util';
 
 export interface NavItem {
   icon: string;
@@ -78,6 +87,7 @@ export interface NavGroup {
     Breadcrumb,
     Menu,
     Skeleton,
+    Popover,
     Toast,
     IconField,
     InputIcon,
@@ -108,6 +118,11 @@ export interface NavGroup {
       tablerTicket,
       tablerLoader2,
       tablerClockHour4,
+      tablerBinaryTree2,
+      tablerBrandGit,
+      tablerHistory,
+      tablerX,
+      tablerBell,
     }),
   ],
   templateUrl: './dashboard.page.html',
@@ -181,6 +196,15 @@ export class DashboardPage implements OnInit, OnDestroy {
   readonly ticketMatches = signal<WorkPackageSearchItem[]>([]);
   readonly isSearchingTickets = signal<boolean>(false);
 
+  /** Last searches that led somewhere (most recent first), shown while the empty search box has focus. */
+  readonly recentSearches = signal<string[]>(readRecentSearches());
+  readonly isSearchFocused = signal<boolean>(false);
+  readonly showRecentSearches = computed(
+    () => this.isSearchFocused() && !this.sidebarQuery().trim() && this.recentSearches().length > 0
+  );
+  private readonly sidebarSearchInput = viewChild<ElementRef<HTMLInputElement>>('sidebarSearch');
+  private readonly recentSearchPopover = viewChild<Popover>('recentSearchPopover');
+
   /** Show the "go to ticket" shortcut only when the typed ID is not already among the matches. */
   readonly showGoToTicket = computed(() => {
     const ticketId = this.searchTicketId();
@@ -235,7 +259,18 @@ export class DashboardPage implements OnInit, OnDestroy {
 
   readonly isReports = computed(() => this.currentUrl().startsWith('/dashboard/reports'));
 
+  readonly isWork = computed(() => this.currentUrl().startsWith('/dashboard/work'));
+
+  readonly isRepositories = computed(() => this.currentUrl().startsWith('/dashboard/repositories'));
+  readonly isNotifications = computed(() => this.currentUrl().startsWith('/dashboard/notifications'));
+  /** Unread OpenProject notifications, refreshed every minute (sidebar badge). */
+  private readonly notificationApi = inject(NotificationApiService);
+  private readonly notificationAlertService = inject(NotificationAlertService);
+
   readonly isTicketDetail = computed(() => this.currentUrl().includes('/tickets/'));
+
+  /** Child views that fill the content area edge to edge and scroll on their own. */
+  readonly isFullBleed = computed(() => this.isTicketDetail() || this.isWork() || this.isRepositories());
 
   readonly userInitials = computed(() => {
     const name = this.storageService.userName();
@@ -354,6 +389,12 @@ export class DashboardPage implements OnInit, OnDestroy {
       }
     } else if (this.isTimeEntries()) {
       items.push({ label: this.languageService.t('timeEntry.title') });
+    } else if (this.isWork()) {
+      items.push({ label: this.languageService.t('work.title') });
+    } else if (this.isRepositories()) {
+      items.push({ label: this.languageService.t('repository.title') });
+    } else if (this.isNotifications()) {
+      items.push({ label: this.languageService.t('notification.title') });
     } else if (this.isReports()) {
       items.push({
         label: this.languageService.t('report.title'),
@@ -381,6 +422,12 @@ export class DashboardPage implements OnInit, OnDestroy {
     return items;
   });
 
+  private readonly unreadBadge = computed(() => {
+    const count = this.notificationApi.unreadCount();
+    if (!count) return undefined;
+    return count > 99 ? '99+' : String(count);
+  });
+
   readonly navGroups = computed<NavGroup[]>(() => {
     this.languageService.currentLang();
 
@@ -402,6 +449,24 @@ export class DashboardPage implements OnInit, OnDestroy {
             isActive: this.isTimeEntries(),
             action: () => this.navigateTo('/dashboard/time-entries'),
           },
+          ...(WORK_PACKAGES_ENABLED
+            ? [
+                {
+                  id: 'work',
+                  icon: 'tablerBinaryTree2',
+                  label: this.languageService.t('work.title'),
+                  isActive: this.isWork(),
+                  action: () => this.navigateTo('/dashboard/work'),
+                },
+              ]
+            : []),
+          {
+            id: 'repositories',
+            icon: 'tablerBrandGit',
+            label: this.languageService.t('repository.title'),
+            isActive: this.isRepositories(),
+            action: () => this.navigateTo('/dashboard/repositories'),
+          },
           {
             id: 'compact',
             icon: 'tablerAppWindow',
@@ -420,6 +485,14 @@ export class DashboardPage implements OnInit, OnDestroy {
             label: this.languageService.t('dashboard.projects'),
             isActive: this.isProjects(),
             action: () => this.navigateTo('/dashboard/projects'),
+          },
+          {
+            id: 'notifications',
+            icon: 'tablerBell',
+            label: this.languageService.t('notification.title'),
+            isActive: this.isNotifications(),
+            badge: this.unreadBadge(),
+            action: () => this.navigateTo('/dashboard/notifications'),
           },
           {
             id: 'reports',
@@ -473,6 +546,21 @@ export class DashboardPage implements OnInit, OnDestroy {
         this.isSearchingTickets.set(false);
       });
 
+    // Recent searches popover follows the focused, empty search box.
+    effect(() => {
+      const show = this.showRecentSearches();
+      const popover = this.recentSearchPopover();
+      const input = this.sidebarSearchInput()?.nativeElement;
+      if (!popover) return;
+      untracked(() => {
+        if (show && input) {
+          if (!popover.overlayVisible()) popover.show(null, input);
+        } else if (popover.overlayVisible()) {
+          popover.hide();
+        }
+      });
+    });
+
     // Reveal the active project in the sidebar and load the names the breadcrumb needs.
     effect(() => {
       const route = this.activeBoardRoute();
@@ -501,8 +589,31 @@ export class DashboardPage implements OnInit, OnDestroy {
     if (value.trim()) void this.ensureProjectsLoaded();
   }
 
+  /** Runs a recent search again. */
+  useRecentSearch(query: string): void {
+    this.onSidebarQueryChange(query);
+  }
+
+  removeRecentSearch(query: string, event: Event): void {
+    event.stopPropagation();
+    this.recentSearches.update((list) => list.filter((item) => item !== query));
+    writeRecentSearches(this.recentSearches());
+  }
+
+  /** Saves the current search text as the most recent one (only searches that opened something). */
+  private rememberSearch(): void {
+    const query = this.sidebarQuery().trim();
+    if (!query) return;
+    const key = query.toLowerCase();
+    this.recentSearches.update((list) =>
+      [query, ...list.filter((item) => item.toLowerCase() !== key)].slice(0, RECENT_SEARCH_LIMIT)
+    );
+    writeRecentSearches(this.recentSearches());
+  }
+
   /** Enter: open the ticket when the search is an ID, otherwise the first match. */
   onSidebarSearchSubmit(): void {
+    this.rememberSearch();
     const ticketId = this.searchTicketId();
     if (ticketId) {
       void this.openTicket(ticketId);
@@ -530,6 +641,7 @@ export class DashboardPage implements OnInit, OnDestroy {
    */
   async openTicket(ticketId: number): Promise<void> {
     if (this.openingTicketId() !== null) return;
+    this.rememberSearch();
     this.openingTicketId.set(ticketId);
     try {
       const ticket = await this.workPackageApi.getTicketContext(String(ticketId), {
@@ -568,6 +680,7 @@ export class DashboardPage implements OnInit, OnDestroy {
   }
 
   openProject(project: Project): void {
+    this.rememberSearch();
     this.navigateTo(`/dashboard/boards/${project.id}`, {
       name: project.name,
       identifier: project.identifier || '',
@@ -612,6 +725,8 @@ export class DashboardPage implements OnInit, OnDestroy {
   }
 
   async ngOnInit(): Promise<void> {
+    // Idempotent: also covers the first run, when the app was configured after it started.
+    this.notificationAlertService.start();
     if (typeof window !== 'undefined') {
       this.mql = window.matchMedia('(max-width: 1023px)');
       this.isMobile.set(this.mql.matches);
@@ -654,6 +769,28 @@ export class DashboardPage implements OnInit, OnDestroy {
 /** Lowercases and strips accents so searches match regardless of diacritics. */
 function normalizeSearch(value: string): string {
   return value.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().trim();
+}
+
+const RECENT_SEARCH_KEY = 'pocketproject.sidebar.recentSearches';
+const RECENT_SEARCH_LIMIT = 5;
+
+function readRecentSearches(): string[] {
+  try {
+    const parsed: unknown = JSON.parse(localStorage.getItem(RECENT_SEARCH_KEY) ?? '[]');
+    return Array.isArray(parsed)
+      ? parsed.filter((item): item is string => typeof item === 'string' && !!item.trim()).slice(0, RECENT_SEARCH_LIMIT)
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeRecentSearches(list: string[]): void {
+  try {
+    localStorage.setItem(RECENT_SEARCH_KEY, JSON.stringify(list));
+  } catch {
+    // Storage unavailable: recent searches only last for this session.
+  }
 }
 
 /** Pause after the last keystroke before searching tickets. */

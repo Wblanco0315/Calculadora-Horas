@@ -32,6 +32,7 @@ Recreates OpenProject's Kanban board and ticket detail experience in Full Mode, 
 - Attachments tab: each file has a **Download** button. On desktop, the Tauri command `download_work_package_attachment` fetches the content (shared `request_attachment` helper: authenticated, redirect-safe) and writes it to the OS Downloads folder, sanitizing the name and adding ` (n)` instead of overwriting; a **Show in folder** button then reveals it with the opener plugin's `revealItemInDir`. On the web, `OpenprojectService.downloadAttachment()` triggers a browser download from an object URL.
 - Shortcuts: `Ctrl/Cmd + Enter` saves the description or posts the comment; `Esc` cancels description editing.
 - The comment composer follows OpenProject: it starts collapsed as a single-line field ("Add a comment. Type @ to notify people"); clicking it opens the editor (`isComposingComment`) with **Discard** (clears the draft) and **Comment** buttons. `Esc` collapses it while keeping the draft, and the collapsed field then reads "Continue your unsent comment".
+- Editing a comment: comments the user may edit (`canEdit`, from the activity's `_links.update` in OpenProject) show a pencil button in their header. It opens the rich text editor inline with the comment `raw` (`editingCommentId`, `commentEditDraft`); **Save** (or `Ctrl/Cmd + Enter`) sends `PATCH /api/v3/activities/{id}` through `WorkPackageFormApiService.updateWorkPackageComment` (Tauri command `update_work_package_comment`) and reloads the ticket; **Cancel** / `Esc` discards the edit. Errors show under the editor (`commentEditError`).
 - Dark theme: CKEditor 49 resolves its derived tokens (`--ck-color-surface-*`, `--ck-color-text-*`, `--ck-color-interactive-*`) on `:root`, so the app overrides the base tokens on `html:root` / `html.dark:root` in `src/styles.css` (element-level overrides would leave the editor white). Content text uses `--ck-content-font-color`, mapped to the base text token so it follows the theme. The comment editor opens at 8rem tall (up to 20rem).
 - Icons inside PrimeNG buttons use `pButtonIcon` / `pButtonLabel`; a global `.p-button > ng-icon` rule centers every `ng-icon` placed in a button.
 - Mentions: typing `@` in the editor lists the work package's available assignees and responsibles (`TicketDetailPage.mentionUsers`). They are stored with the same markup as OpenProject's editor, `<mention class="mention" data-id="{id}" data-type="user" data-text="@Name">@Name</mention>`, kept as raw HTML by the GFM processor (`keepHtml('mention')`), so OpenProject links the user and sends the mention notification.
@@ -41,6 +42,12 @@ Recreates OpenProject's Kanban board and ticket detail experience in Full Mode, 
 - `request_attachment_upload` opens the **Archivos** tab with the **Adjuntar archivo** button highlighted (`isUploadRequested`). The button (also available without the AI) opens the file picker and uploads with `AttachmentApiService.uploadWorkPackageAttachment`; errors show under it.
 - When the MCP changes the ticket (status, fields, column), the open detail reloads (`TicketIntentService.ticketUpdate`).
 
+## Relations Tab
+
+- `relations` is a `resource()` over `WorkPackageRelationApiService.getWorkPackageRelations` (Tauri command `fetch_work_package_relations`). It merges OpenProject relations (`GET /api/v3/relations?filters=[{"involved":…}]`, each one seen from the current ticket: `reverseType` when the ticket is the `to` side), the parent (`_links.parent`) and the children (`parent` filter), then loads subject, type, status and project of the related work packages in one `id` filter query.
+- `relationGroups` groups them by type in OpenProject's order (parent, children, related, blocks, …) and the tab label shows the total (`Relaciones (n)`). Clicking a relation opens that ticket (`/dashboard/tickets/:id?returnUrl=…`).
+- Back button: a ticket opened from another in-app view (a relation, the Repositories page or tab) carries `returnUrl` (validated to start with `/dashboard`), and **back** returns there with `navigateByUrl`, so a chain of relations walks back one ticket at a time. Without `returnUrl` it falls back to the board, then to the project's board list.
+
 ## Activity Filters
 - The activity tab mirrors OpenProject's options: `activityFilter` (`all`, `changes`, `comments`) and `activityOrder` (`oldestFirst` = newest at the bottom, `newestFirst`). `visibleActivities` hides the comment body or the change details of each journal entry depending on the filter. Both choices persist in `localStorage`.
 
@@ -49,6 +56,12 @@ Recreates OpenProject's Kanban board and ticket detail experience in Full Mode, 
 
 ## PocketProject Utils
 - The last section of the ticket detail main column, `PocketProject Utils`, groups app-specific features that do not exist in OpenProject. It only shows local PocketProject time not yet synced to OpenProject (`pendingLocalActivities`): the pending total plus each pending entry (date, name, duration). OpenProject's own spent time is not repeated there: it lives in the `Spent time` field, which links to the time & cost report, so the page no longer fetches the ticket's platform time entries. The activity tab only shows the OpenProject journal (comments and changes).
+
+## Repositories Tab
+- The activity column has a fourth tab, **Repositorios** (desktop only, `codeLinksAvailable`). It embeds `CodeLinkSectionComponent` from `modules/work` in `list` layout with the ticket fixed (`ticketId`, `ticketSubject`).
+- The section lists the pull requests, branches and commits linked to the ticket and refreshes stale PRs and branches from Bitbucket.
+- It links new references with `CodeLinkFormComponent`, which offers PR / branch / commit, ticket-number suggestions and an optional package, and unlinks with confirmation.
+- It is only created while the tab is active.
 
 ## Responsive Field Layout
 - Ticket sections use `.ticket-field-grid` / `.ticket-field` (component styles in `ticket-detail.page.ts`) driven by a container query on `.ticket-detail-main`, so the layout follows the main column width instead of the viewport: label above value below 26rem, label and value side by side from 26rem, and two field columns from 44rem. `.ticket-field--wide` spans both columns for list values.

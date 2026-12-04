@@ -38,13 +38,32 @@ core/services/
 │   ├── attachment-api.service.ts   # AttachmentApiService: download, content, inline images, uploads
 │   ├── project-api.service.ts      # ProjectApiService: projects, statuses, project versions (cached)
 │   ├── board-api.service.ts        # BoardApiService: boards, columns, column moves, board containing a ticket (cached)
-│   └── time-entry-api.service.ts   # TimeEntryApiService: activities, create/update time entries, cost report, ticket time entries
+│   ├── time-entry-api.service.ts   # TimeEntryApiService: activities, create/update time entries, cost report, ticket time entries
+│   ├── work-package-relation-api.service.ts # WorkPackageRelationApiService: relations, parent and children of a ticket
+│   └── notification-api.service.ts # NotificationApiService: OpenProject notifications, unread counter (polled), read state
+├── bitbucket/
+│   └── bitbucket-api.service.ts    # BitbucketApiService (desktop only): saved credentials, connection test, workspace repositories (cached per session), PR search, ticket-number suggestions
 ├── activity.service.ts             # Local activities (SQLite), day navigation, sync to OpenProject, activity modal state
 ├── favorite.service.ts             # Favorite tickets (SQLite + localStorage mirror, legacy migration)
 ├── notification.service.ts         # Translated toasts
+├── error-report.service.ts         # ErrorReportService + describeError: friendly toast for a failure, technical detail to the log
 ├── breadcrumb.service.ts           # Ticket label for the dashboard breadcrumb
 └── storage, theme, language, schedule, update, window, work-package-change services
 ```
+
+## Error handling and logs
+
+Tauri commands reject with plain strings (stable codes such as `bitbucket_unauthorized` or `name_required`), and Angular's `resource()` wraps those in an `Error` whose `cause` holds the original value. Never show `String(error)` to the user. Use `ErrorReportService` instead:
+
+- `report(context, error, { knownCodes, prefix, fallbackKey })` shows a translated toast:
+  - for a known code, `${prefix}${code}` (default prefix `work.error.`);
+  - for anything else, a generic message (`work.error.generic`).
+
+  It never shows codes, stack traces or raw messages, and it also logs the failure.
+- `log(context, error)` writes `[context] code | detail` to the application log only, for background work such as stale-link refreshes and suggestions.
+- `describeError(error)` follows the `cause` chain and returns `{ code, detail }`.
+
+Logs go through `tauri-plugin-log` (`@tauri-apps/plugin-log` on the frontend, `log::` macros in Rust) to stdout and to `pocketproject.log` in the app log folder. On Windows that is `%LOCALAPPDATA%\com.dev.wilsonblanco\logs`. The log rotates at 2 MB and keeps 5 files. On the web it falls back to `console.error`.
 
 Dependency direction inside `openproject/`: every domain service depends on `OpenprojectService`; `WorkPackageApiService` also uses `ProjectApiService`, and `BoardApiService` uses `WorkPackageApiService`. Do not add the reverse edges (Angular would fail with a circular DI error).
 

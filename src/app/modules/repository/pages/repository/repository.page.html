@@ -1,0 +1,35 @@
+@if (!isAvailable) {
+  <div class="flex flex-1 flex-col items-center justify-center gap-2 p-8 text-center">
+    <ng-icon name="tablerDeviceDesktop" size="2rem" class="text-slate-400 dark:text-zinc-500" />
+    <p class="text-sm font-medium text-slate-600 dark:text-zinc-400">{{ 'work.error.desktop_only' | translate }}</p>
+  </div>
+} @else {
+  <div class="animate-fadeIn flex min-h-0 w-full flex-1 flex-col bg-slate-50 dark:bg-zinc-950">
+    <app-code-reference-table
+      [links]="rows()"
+      [loading]="links.isLoading() && !links.hasValue()"
+      [editable]="true"
+      (edit)="editLink($event)"
+      (unlink)="confirmUnlink($event)"
+    >
+      @if (canRefresh()) {
+        <button
+          toolbar-end
+          pButton
+          type="button"
+          iconOnly
+          rounded
+          severity="secondary"
+          size="small"
+          [title]="'work.code.refresh' | translate"
+          [disabled]="isRefreshing()"
+          (click)="refresh()"
+        >
+          <ng-icon name="tablerRefresh" size="1rem" [class.animate-spin]="isRefreshing()" />
+        </button>
+      }
+    </app-code-reference-table>
+  </div>
+  <app-code-link-form [request]="formRequest()" (closed)="formRequest.set(null)" (linked)="onLinked()" />
+  <p-confirmdialog styleClass="p-dialog-rounded" [style]="{ width: '92vw', maxWidth: '420px' }" />
+}

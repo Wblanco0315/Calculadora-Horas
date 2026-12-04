@@ -7,6 +7,7 @@ export const COLOR_STORAGE_KEY = 'pocketproject_color';
 export const LIGHT_STYLE_STORAGE_KEY = 'pocketproject_light_style';
 
 export const PRIMARY_PALETTES: Record<string, string> = {
+  cyan: '#28BBC9',
   indigo: '#6366F1',
   violet: '#5E4DA2',
   blue: '#2563EB',
@@ -16,7 +17,7 @@ export const PRIMARY_PALETTES: Record<string, string> = {
 };
 
 export function resolvePrimaryHex(color?: PrimaryColor | null): string {
-  if (!color) return PRIMARY_PALETTES['violet'];
+  if (!color) return PRIMARY_PALETTES['cyan'];
   if (color in PRIMARY_PALETTES) {
     return PRIMARY_PALETTES[color];
   }
@@ -27,7 +28,7 @@ export function resolvePrimaryHex(color?: PrimaryColor | null): string {
   if (/^[0-9A-Fa-f]{3,8}$/.test(clean)) {
     return `#${clean}`;
   }
-  return PRIMARY_PALETTES['violet'];
+  return PRIMARY_PALETTES['cyan'];
 }
 
 export function getInitialStoredTheme(): ThemeMode {
@@ -74,7 +75,7 @@ export function getInitialStoredColor(): PrimaryColor {
       }
     } catch {}
   }
-  return 'violet';
+  return 'cyan';
 }
 
 @Injectable({

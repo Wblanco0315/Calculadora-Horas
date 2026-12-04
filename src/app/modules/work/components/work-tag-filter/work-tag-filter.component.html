@@ -1,0 +1,73 @@
+@let count = state.filterTagIds().length;
+<p-overlaybadge [value]="count" badgeSize="small" [badgeDisabled]="count === 0">
+  <button
+    pButton
+    type="button"
+    iconOnly
+    variant="outlined"
+    [severity]="count > 0 ? 'primary' : 'secondary'"
+    size="small"
+    [title]="'work.filterByTags' | translate"
+    [attr.aria-label]="'work.filterByTags' | translate"
+    (click)="popover.toggle($event)"
+  >
+    <ng-icon name="tablerFilter" size="0.95rem" />
+  </button>
+</p-overlaybadge>
+
+<p-popover #popover appendTo="body">
+  <div class="flex w-72 flex-col gap-3 text-xs">
+    <div class="flex items-center justify-between gap-2 border-b border-slate-100 dark:border-zinc-800 pb-2">
+      <span class="font-bold text-slate-800 dark:text-zinc-100">{{ 'work.filterByTags' | translate }}</span>
+      @if (count > 0) {
+        <button
+          pButton
+          type="button"
+          variant="text"
+          severity="danger"
+          size="small"
+          class="p-0! text-[11px]"
+          (click)="state.filterTagIds.set([])"
+        >
+          {{ 'work.clearFilter' | translate }}
+        </button>
+      }
+    </div>
+
+    @if (state.tagFilterGroups().length === 0) {
+      <p class="text-slate-500 dark:text-zinc-400">{{ 'work.noTags' | translate }}</p>
+    } @else {
+      <div class="flex max-h-80 flex-col gap-3 overflow-y-auto">
+        @for (category of state.categories(); track category.id) {
+          @if (category.tags.length > 0) {
+            <div class="flex flex-col gap-1.5">
+              <span class="flex items-center gap-1.5 text-[11px] font-semibold text-slate-500 dark:text-zinc-400">
+                <ng-icon name="tablerTag" size="0.85rem" [color]="colorOf(category.color)" />
+                {{ category.name }}
+              </span>
+              @for (tag of category.tags; track tag.id) {
+                <label class="flex cursor-pointer items-center gap-2 pl-1 text-slate-700 dark:text-zinc-300">
+                  <p-checkbox
+                    [binary]="true"
+                    size="small"
+                    [inputId]="'work-filter-' + tag.id"
+                    [ngModel]="state.filterTagSet().has(tag.id)"
+                    (ngModelChange)="state.toggleFilterTag(tag.id)"
+                  />
+                  <span class="truncate">{{ tag.value }}</span>
+                </label>
+              }
+            </div>
+          }
+        }
+      </div>
+    }
+
+    <div class="border-t border-slate-100 dark:border-zinc-800 pt-2">
+      <button pButton type="button" variant="text" severity="secondary" size="small" class="w-full" (click)="openManager(popover)">
+        <ng-icon name="tablerSettings" size="0.95rem" class="mr-1.5" />
+        <span>{{ 'work.manageTags' | translate }}</span>
+      </button>
+    </div>
+  </div>
+</p-popover>

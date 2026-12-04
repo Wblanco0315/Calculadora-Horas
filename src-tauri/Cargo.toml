@@ -1,6 +1,6 @@
 [package]
 name = "pocketproject"
-version = "1.2.1"
+version = "1.3.0"
 description = "PocketProject - OpenProject Time & Schedule Tracker"
 authors = ["Wilson Blanco"]
 edition = "2024"
@@ -30,6 +30,9 @@ tauri-plugin-updater = "2"
 tauri-plugin-autostart = "2"
 tauri-plugin-dialog = "2"
 tauri-plugin-single-instance = "2"
+tauri-plugin-log = "2"
+log = "0.4"
+tauri-plugin-notification = "2"
 
 [target.'cfg(windows)'.dependencies]
 # Single-step window move + resize (SetWindowPos) for the compact/full mode switch.

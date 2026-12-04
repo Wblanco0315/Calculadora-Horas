@@ -472,6 +472,7 @@ export class WorkPackageApiService {
                   createdAt: a.createdAt || '',
                   userName,
                   details,
+                  canEdit: typeof a._links?.update?.href === 'string',
                 });
               }
             }

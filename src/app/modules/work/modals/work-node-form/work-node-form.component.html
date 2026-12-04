@@ -1,0 +1,152 @@
+<p-dialog
+  [visible]="!!request()"
+  (visibleChange)="!$event && close()"
+  [modal]="true"
+  [draggable]="false"
+  [resizable]="false"
+  [style]="{ width: '92vw', maxWidth: '520px' }"
+  styleClass="p-dialog-rounded"
+>
+  <ng-template #header>
+    <div class="flex min-w-0 items-center gap-2.5">
+      <ng-icon [name]="isEdit() ? 'tablerPencil' : 'tablerFolderPlus'" size="1.15rem" class="shrink-0" />
+      <h3 class="truncate text-sm sm:text-base font-bold text-slate-900 dark:text-zinc-100">
+        @if (isEdit()) {
+          {{ 'work.editPackage' | translate }}
+        } @else if (parentName()) {
+          {{ 'work.newSubpackageIn' | translate: { name: parentName()! } }}
+        } @else {
+          {{ 'work.newPackage' | translate }}
+        }
+      </h3>
+    </div>
+  </ng-template>
+
+  <form id="work-node-form" class="space-y-3 py-1" (submit)="$event.preventDefault(); save()">
+    <!-- Name -->
+    <div>
+      <label for="work-node-name" class="mb-1 block text-xs font-semibold text-slate-700 dark:text-zinc-300">
+        {{ 'work.form.name' | translate }}
+      </label>
+      <input
+        id="work-node-name"
+        pInputText
+        autocomplete="off"
+        [formField]="nodeForm.name"
+        [placeholder]="'work.form.namePlaceholder' | translate"
+        class="w-full text-xs font-medium"
+      />
+      @if (nodeForm.name().invalid() && nodeForm.name().touched()) {
+        <small class="mt-1 block text-[11px] text-red-600 dark:text-red-400">{{ 'work.error.name_required' | translate }}</small>
+      }
+    </div>
+
+    <!-- Icon and color -->
+    <div class="grid grid-cols-1 gap-3 sm:grid-cols-[7rem_1fr]">
+      <div>
+        <label for="work-node-icon" class="mb-1 block text-xs font-semibold text-slate-700 dark:text-zinc-300">
+          {{ 'work.form.icon' | translate }}
+        </label>
+        <p-select inputId="work-node-icon" [options]="icons" [formField]="nodeForm.icon" appendTo="body" class="w-full">
+          <ng-template #selectedItem let-icon>
+            <ng-icon [name]="icon" size="1.1rem" [style.color]="selectedColor()" />
+          </ng-template>
+          <ng-template #item let-icon>
+            <ng-icon [name]="icon" size="1.1rem" />
+          </ng-template>
+        </p-select>
+      </div>
+
+      <div>
+        <span class="mb-1 block text-xs font-semibold text-slate-700 dark:text-zinc-300">{{ 'work.form.color' | translate }}</span>
+        <div class="flex min-h-10 flex-wrap items-center gap-1.5">
+          @for (color of colors; track color) {
+            <button
+              pButton
+              type="button"
+              rounded
+              iconOnly
+              size="small"
+              class="size-7! border-2!"
+              [style.background-color]="color"
+              [style.border-color]="selectedColor() === color ? 'var(--p-text-color)' : color"
+              [attr.aria-label]="color"
+              (click)="pickColor(color)"
+            >
+              @if (selectedColor() === color) {
+                <ng-icon name="tablerCheck" size="0.85rem" class="text-white" />
+              }
+            </button>
+          }
+          <p-colorpicker [formField]="nodeForm.color" format="hex" appendTo="body" />
+        </div>
+      </div>
+    </div>
+
+    <!-- Tags -->
+    <div>
+      <div class="mb-1 flex items-center justify-between gap-2">
+        <label for="work-node-tags" class="text-xs font-semibold text-slate-700 dark:text-zinc-300">
+          {{ 'work.form.tags' | translate }}
+        </label>
+        <button
+          pButton
+          type="button"
+          iconOnly
+          rounded
+          severity="secondary"
+          size="small"
+          [title]="'work.manageTags' | translate"
+          [attr.aria-label]="'work.manageTags' | translate"
+          (click)="manageTags.emit()"
+        >
+          <ng-icon name="tablerSettings" size="1rem" />
+        </button>
+      </div>
+      <p-multiselect
+        inputId="work-node-tags"
+        [options]="state.tagFilterGroups()"
+        [group]="true"
+        optionGroupLabel="label"
+        optionGroupChildren="items"
+        optionLabel="label"
+        optionValue="value"
+        display="chip"
+        [filter]="true"
+        [showToggleAll]="false"
+        [disabled]="state.tagFilterGroups().length === 0"
+        [formField]="nodeForm.tagIds"
+        [placeholder]="'work.form.tagsPlaceholder' | translate"
+        appendTo="body"
+        class="w-full text-xs"
+      />
+      @if (inheritedTags().length > 0) {
+        <div class="mt-2 flex flex-wrap gap-1.5">
+          @for (tag of inheritedTags(); track tag.id) {
+            <app-tag-chip [tag]="tag" />
+          }
+        </div>
+      }
+    </div>
+  </form>
+
+  <ng-template #footer>
+    <div class="flex items-center justify-end gap-2 pt-2">
+      <button pButton type="button" variant="outlined" severity="secondary" size="small" class="text-xs" (click)="close()">
+        {{ 'common.cancel' | translate }}
+      </button>
+      <button
+        pButton
+        type="submit"
+        form="work-node-form"
+        size="small"
+        class="text-xs font-semibold"
+        [loading]="isSaving()"
+        [disabled]="isSaving()"
+      >
+        <ng-icon name="tablerDeviceFloppy" size="0.95rem" class="mr-1.5" />
+        <span>{{ 'common.save' | translate }}</span>
+      </button>
+    </div>
+  </ng-template>
+</p-dialog>

@@ -1,0 +1,273 @@
+<!-- Toolbar: kind, search, filters and the host's actions -->
+<div class="flex shrink-0 flex-wrap items-center gap-3 border-b border-slate-200 bg-white px-6 py-2.5 dark:border-zinc-800 dark:bg-zinc-900 lg:px-8">
+  <p-selectbutton
+    [options]="kindOptions()"
+    optionValue="kind"
+    [allowEmpty]="false"
+    [ngModel]="kind()"
+    (ngModelChange)="onKindChange($event)"
+    size="small"
+  >
+    <ng-template #item let-option>
+      <span class="flex items-center gap-1.5 text-xs">
+        <ng-icon [name]="option.icon" size="0.9rem" />
+        <span>{{ option.text }}</span>
+        <span class="font-mono text-[10px] opacity-60">{{ option.count }}</span>
+      </span>
+    </ng-template>
+  </p-selectbutton>
+
+  <p-iconfield class="min-w-[14rem] flex-1 sm:max-w-sm">
+    <p-inputicon>
+      <ng-icon name="tablerSearch" size="0.9rem" />
+    </p-inputicon>
+    <input
+      #search
+      pInputText
+      type="search"
+      pSize="small"
+      class="w-full text-xs"
+      [value]="query()"
+      (input)="query.set(search.value)"
+      (keydown.escape)="query.set('')"
+      [placeholder]="'repository.search' | translate"
+      [attr.aria-label]="'repository.search' | translate"
+    />
+  </p-iconfield>
+
+  <p-select
+    [options]="repoOptions()"
+    [ngModel]="repoFilter()"
+    (ngModelChange)="repoFilter.set($event ?? null)"
+    optionLabel="label"
+    optionValue="value"
+    [filter]="repoOptions().length > 8"
+    [showClear]="true"
+    [placeholder]="'repository.filter.repository' | translate"
+    [ariaLabel]="'repository.filter.repository' | translate"
+    appendTo="body"
+    size="small"
+    class="w-48"
+    styleClass="text-xs!"
+  />
+  @if (stateOptions().length > 0) {
+    <p-select
+      [options]="stateOptions()"
+      [ngModel]="stateFilter()"
+      (ngModelChange)="stateFilter.set($event ?? null)"
+      optionLabel="label"
+      optionValue="value"
+      [showClear]="true"
+      [placeholder]="'repository.filter.state' | translate"
+      [ariaLabel]="'repository.filter.state' | translate"
+      appendTo="body"
+      size="small"
+      class="w-36"
+      styleClass="text-xs!"
+    />
+  }
+  <p-select
+    [options]="projectOptions()"
+    [ngModel]="projectFilter()"
+    (ngModelChange)="projectFilter.set($event ?? null)"
+    optionLabel="label"
+    optionValue="value"
+    [filter]="projectOptions().length > 8"
+    [showClear]="true"
+    [placeholder]="'repository.filter.project' | translate"
+    [ariaLabel]="'repository.filter.project' | translate"
+    appendTo="body"
+    size="small"
+    class="w-44"
+    styleClass="text-xs!"
+  />
+  @if (hasFilters()) {
+    <button
+      pButton
+      type="button"
+      text
+      severity="secondary"
+      size="small"
+      class="text-xs!"
+      (click)="clearFilters()"
+    >
+      <ng-icon name="tablerFilterOff" size="0.9rem" />
+      <span>{{ 'repository.filter.clear' | translate }}</span>
+    </button>
+  }
+
+  <div class="ml-auto flex items-center gap-2">
+    <ng-content select="[toolbar-end]" />
+  </div>
+</div>
+
+<div class="min-h-0 flex-1 overflow-y-auto">
+  @if (loading()) {
+    <div class="space-y-2 px-6 py-5 lg:px-8">
+      @for (i of [1, 2, 3, 4]; track i) {
+        <p-skeleton height="2.25rem" />
+      }
+    </div>
+  } @else {
+    <p-treetable [value]="pageNodes()" size="small" [rowHover]="true" [tableStyle]="{ 'table-layout': 'fixed', width: '100%' }">
+      <ng-template #header>
+        <tr>
+          <th class="w-32 pl-6! lg:pl-8!">{{ 'repository.reference' | translate }}</th>
+          <th class="w-[30%]">{{ 'repository.name' | translate }}</th>
+          <th class="w-[20%] truncate">{{ 'repository.branch' | translate }}</th>
+          <th class="w-[16%] truncate">{{ 'work.code.repository' | translate }}</th>
+          <th class="w-28">{{ 'work.code.state' | translate }}</th>
+          <th class="w-20 text-right">{{ 'repository.tickets' | translate }}</th>
+          <th class="w-28 pr-6! text-right lg:pr-8!">{{ 'repository.updated' | translate }}</th>
+        </tr>
+      </ng-template>
+
+      <ng-template #body let-rowNode let-row="rowData">
+        <tr [ttRow]="rowNode" class="cursor-pointer" (click)="onRowClick(rowNode.node)">
+          @if (row.type === 'reference') {
+            @let link = row.link;
+            <td class="pl-6! lg:pl-8!">
+              <div class="flex min-w-0 items-center gap-1.5">
+                <span class="flex shrink-0" (click)="$event.stopPropagation(); toggle(rowNode.node.key)">
+                  <p-treetable-toggler [rowNode]="rowNode" />
+                </span>
+                <ng-icon [name]="iconOf(link.kind)" size="1rem" class="shrink-0 text-slate-400" />
+                @if (link.kind !== 'branch') {
+                  <span class="truncate font-mono text-xs text-slate-500 dark:text-zinc-400">{{ shortRef(link.kind, link.refId) }}</span>
+                }
+              </div>
+            </td>
+            <td>
+              <div class="flex min-w-0 items-center gap-1.5">
+                <span
+                  class="truncate text-sm font-medium text-slate-800 dark:text-zinc-100"
+                  [class.font-mono]="link.kind === 'branch'"
+                  [class.line-through]="link.state === 'DELETED'"
+                  [title]="link.title"
+                >
+                  {{ link.title }}
+                </span>
+                <button
+                  pButton
+                  type="button"
+                  iconOnly
+                  rounded
+                  severity="secondary"
+                  size="small"
+                  class="size-7! shrink-0"
+                  [title]="'repository.openInBitbucket' | translate"
+                  (click)="open(link, $event)"
+                >
+                  <ng-icon name="tablerExternalLink" size="0.85rem" />
+                </button>
+              </div>
+            </td>
+            <td>
+              @switch (link.kind) {
+                @case ('pr') {
+                  <span class="flex min-w-0 items-center gap-1 font-mono text-xs text-slate-600 dark:text-zinc-300" [title]="link.sourceBranch + ' → ' + link.destinationBranch">
+                    <ng-icon name="tablerGitBranch" size="0.8rem" class="shrink-0 text-slate-400" />
+                    <span class="truncate">{{ link.sourceBranch }} → {{ link.destinationBranch }}</span>
+                  </span>
+                }
+                @case ('branch') {
+                  <span class="flex min-w-0 items-center gap-1 font-mono text-xs text-slate-600 dark:text-zinc-300" [title]="link.refId">
+                    <ng-icon name="tablerGitBranch" size="0.8rem" class="shrink-0 text-slate-400" />
+                    <span class="truncate">{{ link.refId }}</span>
+                  </span>
+                }
+                @default {
+                  <span class="truncate text-xs text-slate-400">{{ link.author }}</span>
+                }
+              }
+            </td>
+            <td class="truncate font-mono text-xs text-slate-500 dark:text-zinc-400" [title]="link.workspace + '/' + link.repoSlug">
+              {{ link.workspace }}/{{ link.repoSlug }}
+            </td>
+            <td>
+              @if (link.state && link.state !== 'SUPERSEDED') {
+                <p-tag [severity]="stateSeverity(link.state)" [value]="stateKey(link.state) | translate" />
+              }
+            </td>
+            <td class="text-right font-mono text-xs text-slate-600 dark:text-zinc-300">{{ row.ticketCount }}</td>
+            <td class="pr-6! text-right text-xs text-slate-500 dark:text-zinc-400 lg:pr-8!">
+              {{ link.refDate | date: 'dd/MM/yy' }}
+            </td>
+          } @else {
+            @let link = row.link;
+            <td colspan="2" class="pl-6! lg:pl-8!">
+              <div class="flex min-w-0 items-center gap-2 pl-8">
+                <ng-icon name="tablerTicket" size="0.95rem" class="shrink-0 text-slate-400" />
+                <span class="shrink-0 font-mono text-xs text-primary-600 dark:text-primary-400">#{{ link.ticketId }}</span>
+                <span class="truncate text-sm text-slate-700 dark:text-zinc-300" [title]="link.ticketSubject ?? ''">
+                  {{ link.ticketSubject }}
+                </span>
+              </div>
+            </td>
+            <td colspan="2">
+              @if (link.ticketProject) {
+                <span class="flex min-w-0 items-center gap-1.5 text-xs text-slate-500 dark:text-zinc-400" [title]="link.ticketProject">
+                  <ng-icon name="tablerFolder" size="0.9rem" class="shrink-0" />
+                  <span class="truncate">{{ link.ticketProject }}</span>
+                </span>
+              }
+            </td>
+            <td colspan="3" class="pr-6! lg:pr-8!">
+              @if (editable()) {
+                <div class="flex items-center justify-end gap-1">
+                  <button
+                    pButton
+                    type="button"
+                    iconOnly
+                    rounded
+                    severity="secondary"
+                    size="small"
+                    class="size-7!"
+                    [title]="'work.code.edit' | translate"
+                    (click)="onEdit(link, $event)"
+                  >
+                    <ng-icon name="tablerPencil" size="0.9rem" />
+                  </button>
+                  <button
+                    pButton
+                    type="button"
+                    iconOnly
+                    rounded
+                    severity="secondary"
+                    size="small"
+                    class="size-7!"
+                    [title]="'work.code.unlink' | translate"
+                    (click)="onUnlink(link, $event)"
+                  >
+                    <ng-icon name="tablerUnlink" size="0.9rem" />
+                  </button>
+                </div>
+              }
+            </td>
+          }
+        </tr>
+      </ng-template>
+
+      <ng-template #emptymessage>
+        <tr>
+          <td colspan="7" class="py-10 text-center text-sm text-slate-400 dark:text-zinc-500">
+            {{ (hasFilters() ? 'repository.noMatches' : emptyKey()) | translate }}
+          </td>
+        </tr>
+      </ng-template>
+    </p-treetable>
+  }
+</div>
+
+@if (nodes().length > pageSizes[0]) {
+  <p-paginator
+    class="shrink-0 border-t border-slate-200 bg-white dark:border-zinc-800 dark:bg-zinc-900"
+    [first]="first()"
+    [rows]="rows()"
+    [totalRecords]="nodes().length"
+    [rowsPerPageOptions]="pageSizes"
+    [showCurrentPageReport]="true"
+    [currentPageReportTemplate]="'repository.pageReport' | translate"
+    (onPageChange)="onPage($event)"
+  />
+}

@@ -1,0 +1,44 @@
+<p-dialog
+  [visible]="visible()"
+  (visibleChange)="!$event && closed.emit()"
+  [modal]="true"
+  [draggable]="false"
+  [resizable]="false"
+  [style]="{ width: '92vw', maxWidth: '560px' }"
+  styleClass="p-dialog-rounded"
+>
+  <ng-template #header>
+    <div class="flex items-center gap-2.5">
+      <ng-icon name="tablerTags" size="1.15rem" class="shrink-0" />
+      <h3 class="text-sm sm:text-base font-bold text-slate-900 dark:text-zinc-100">
+        {{ 'work.tagManager.title' | translate }}
+      </h3>
+    </div>
+  </ng-template>
+
+  <div class="flex flex-col gap-3 py-1">
+    <form class="flex items-center gap-2" (submit)="$event.preventDefault(); addCategory()">
+      <input
+        pInputText
+        autocomplete="off"
+        [formField]="categoryForm.name"
+        [placeholder]="'work.tagManager.newCategory' | translate"
+        class="flex-1 text-xs"
+      />
+      <button pButton type="submit" size="small" class="text-xs font-semibold">
+        <ng-icon name="tablerPlus" size="0.95rem" class="mr-1" />
+        <span>{{ 'work.tagManager.addCategory' | translate }}</span>
+      </button>
+    </form>
+
+    @if (state.categories().length === 0) {
+      <p class="py-6 text-center text-xs text-slate-400 dark:text-zinc-500">{{ 'work.tagManager.empty' | translate }}</p>
+    } @else {
+      <div class="flex max-h-[60vh] flex-col gap-2.5 overflow-y-auto pr-1">
+        @for (category of state.categories(); track category.id) {
+          <app-tag-category-editor [category]="category" />
+        }
+      </div>
+    }
+  </div>
+</p-dialog>

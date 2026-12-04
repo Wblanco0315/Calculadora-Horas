@@ -1,0 +1,163 @@
+<div class="animate-fadeIn flex min-h-0 w-full flex-1 flex-col gap-4">
+  <div class="flex shrink-0 flex-col justify-between gap-3 sm:flex-row sm:items-center">
+    <div class="flex min-w-0 items-center gap-2.5">
+      <ng-icon name="tablerBell" size="1.4rem" class="shrink-0 text-primary-600 dark:text-primary-400" />
+      <h1 class="truncate text-xl font-bold tracking-tight text-slate-900 sm:text-2xl dark:text-zinc-100">
+        {{ 'notification.title' | translate }}
+      </h1>
+      @if (unreadCount(); as count) {
+        <span class="shrink-0 font-mono text-xs text-slate-400 dark:text-zinc-500">({{ count }})</span>
+      }
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2">
+      <p-selectbutton
+        [options]="scopeOptions()"
+        [ngModel]="unreadOnly()"
+        (ngModelChange)="setUnreadOnly($event)"
+        optionLabel="label"
+        optionValue="value"
+        [allowEmpty]="false"
+        size="small"
+      />
+      <p-select
+        [options]="reasonOptions()"
+        [ngModel]="reason()"
+        (ngModelChange)="setReason($event)"
+        optionLabel="label"
+        optionValue="value"
+        [showClear]="true"
+        [placeholder]="'notification.allReasons' | translate"
+        appendTo="body"
+        size="small"
+        styleClass="w-44 !text-xs"
+      />
+      <button
+        pButton
+        type="button"
+        size="small"
+        severity="secondary"
+        variant="outlined"
+        [disabled]="!unreadCount() || isMarkingAll()"
+        [loading]="isMarkingAll()"
+        (click)="markAllRead()"
+      >
+        <ng-icon name="tablerChecks" size="1rem" />
+        <span>{{ 'notification.markAllRead' | translate }}</span>
+      </button>
+      <button
+        pButton
+        type="button"
+        iconOnly
+        rounded
+        severity="secondary"
+        [title]="'dashboard.refresh' | translate"
+        [disabled]="notifications.isLoading()"
+        (click)="refresh()"
+      >
+        <ng-icon name="tablerRefresh" size="1.15rem" [class.animate-spin]="notifications.isLoading()" />
+      </button>
+    </div>
+  </div>
+
+  <div class="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-zinc-800 dark:bg-zinc-900">
+    <div class="min-h-0 flex-1 overflow-y-auto">
+      @if (notifications.isLoading() && !notifications.hasValue()) {
+        <div class="space-y-3 p-4">
+          @for (i of [1, 2, 3, 4]; track i) {
+            <p-skeleton height="3.25rem" />
+          }
+        </div>
+      } @else if (notifications.error()) {
+        <p class="flex items-center justify-center gap-1.5 py-12 text-sm text-red-600 dark:text-red-400">
+          <ng-icon name="tablerAlertCircle" size="1rem" />
+          {{ 'notification.loadError' | translate }}
+        </p>
+      } @else {
+        <ul class="divide-y divide-slate-100 dark:divide-zinc-800">
+          @for (notification of items(); track notification.id) {
+            <li>
+              <div
+                role="button"
+                tabindex="0"
+                (click)="open(notification)"
+                (keydown.enter)="open(notification)"
+                class="group flex cursor-pointer items-start gap-3 px-4 py-3 transition-colors hover:bg-slate-50 dark:hover:bg-zinc-800/60"
+                [class.bg-primary-50/40]="!notification.read"
+                [class.dark:bg-primary-950/20]="!notification.read"
+              >
+                <span
+                  class="mt-3 size-2 shrink-0 rounded-full"
+                  [class.bg-primary-500]="!notification.read"
+                  [attr.aria-label]="(notification.read ? 'notification.read' : 'notification.unreadOne') | translate"
+                ></span>
+                <p-avatar
+                  [label]="initials(notification.actorName)"
+                  shape="circle"
+                  styleClass="!size-8 !text-[11px] shrink-0 bg-primary-100 text-primary-700 dark:bg-primary-950 dark:text-primary-300 font-bold"
+                />
+                <div class="min-w-0 flex-1">
+                  <p class="truncate text-sm text-slate-800 dark:text-zinc-100" [class.font-semibold]="!notification.read">
+                    @if (notification.workPackageId) {
+                      <span class="font-mono text-slate-500 dark:text-zinc-400">#{{ notification.workPackageId }}</span>
+                    }
+                    {{ notification.workPackageSubject || ('notification.noSubject' | translate) }}
+                  </p>
+                  <p class="mt-0.5 truncate text-xs text-slate-500 dark:text-zinc-400">
+                    <span class="font-medium text-primary-600 dark:text-primary-400">{{ reasonLabel(notification.reason) | translate }}</span>
+                    @if (notification.actorName) {
+                      · {{ notification.actorName }}
+                    }
+                    @if (notification.projectName) {
+                      · {{ notification.projectName }}
+                    }
+                  </p>
+                </div>
+                <time
+                  class="mt-0.5 shrink-0 text-[11px] text-slate-400 dark:text-zinc-500"
+                  [attr.datetime]="notification.createdAt"
+                  [title]="absoluteTime(notification.createdAt)"
+                >
+                  {{ relativeTime(notification.createdAt) }}
+                </time>
+                <button
+                  pButton
+                  type="button"
+                  size="small"
+                  variant="text"
+                  severity="secondary"
+                  class="!size-7 shrink-0 !p-0"
+                  [disabled]="busyIds().has(notification.id)"
+                  [title]="(notification.read ? 'notification.markUnread' : 'notification.markRead') | translate"
+                  [attr.aria-label]="(notification.read ? 'notification.markUnread' : 'notification.markRead') | translate"
+                  (click)="toggleRead(notification, $event)"
+                  (keydown.enter)="$event.stopPropagation()"
+                >
+                  <ng-icon [name]="notification.read ? 'tablerMail' : 'tablerMailOpened'" size="1rem" />
+                </button>
+              </div>
+            </li>
+          } @empty {
+            <li class="flex flex-col items-center gap-2 py-16 text-center">
+              <ng-icon name="tablerBell" size="2rem" class="text-slate-300 dark:text-zinc-600" />
+              <p class="text-sm text-slate-500 dark:text-zinc-400">
+                {{ (unreadOnly() ? 'notification.emptyUnread' : 'notification.empty') | translate }}
+              </p>
+            </li>
+          }
+        </ul>
+      }
+    </div>
+
+    @if (total() > pageSizes[0]) {
+      <p-paginator
+        class="shrink-0 border-t border-slate-200 dark:border-zinc-800"
+        [first]="first()"
+        [rows]="rows()"
+        [totalRecords]="total()"
+        [rowsPerPageOptions]="pageSizes"
+        (onPageChange)="onPage($event)"
+      />
+    }
+  </div>
+</div>

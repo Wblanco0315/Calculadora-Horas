@@ -1,4 +1,4 @@
-import { Component, DestroyRef, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, input, output, resource, signal, untracked } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
@@ -35,6 +35,7 @@ import { BreadcrumbService } from '../../../../core/services/breadcrumb.service'
 import { OpenprojectService } from '../../../../core/services/openproject/openproject.service';
 import { WorkPackageApiService } from '../../../../core/services/openproject/work-package-api.service';
 import { WorkPackageFormApiService } from '../../../../core/services/openproject/work-package-form-api.service';
+import { WorkPackageRelationApiService } from '../../../../core/services/openproject/work-package-relation-api.service';
 import { AttachmentApiService } from '../../../../core/services/openproject/attachment-api.service';
 import { BoardApiService } from '../../../../core/services/openproject/board-api.service';
 import { ActivityService } from '../../../../core/services/activity.service';
@@ -47,12 +48,15 @@ import {
   TicketContextResult,
   UpdateWorkPackagePayload,
   WorkPackageFormSchema,
+  WorkPackageRelation,
 } from '../../../../core/interfaces/openproject.interface';
 import { Activity } from '../../../../core/interfaces/activity.interface';
 import { formatIsoDuration, formatTimeMinutes } from '../../../../shared/format/time';
 import { TranslatePipe } from '../../../../shared/pipes/translate.pipe';
 import { ActivityFormModalComponent } from '../../../time-entry/modals/activity-form-modal/activity-form-modal.component';
 import { RichTextEditorComponent } from '../../../../shared/components/rich-text-editor/rich-text-editor.component';
+import { CodeLinkSectionComponent } from '../../../work/components/code-link-section/code-link-section.component';
+import { CodeLinkApiService } from '../../../work/services/code-link-api.service';
 
 const ACTIVITY_FILTERS = ['all', 'changes', 'comments'] as const;
 const ACTIVITY_ORDERS = ['oldestFirst', 'newestFirst'] as const;
@@ -60,6 +64,28 @@ const ACTIVITY_FILTER_KEY = 'pocketproject.ticketDetail.activityFilter';
 const ACTIVITY_ORDER_KEY = 'pocketproject.ticketDetail.activityOrder';
 type ActivityFilter = (typeof ACTIVITY_FILTERS)[number];
 type ActivityOrder = (typeof ACTIVITY_ORDERS)[number];
+
+/** Display order of relation groups (OpenProject's order, hierarchy first). */
+const RELATION_TYPE_ORDER = [
+  'parent',
+  'child',
+  'relates',
+  'blocks',
+  'blocked',
+  'precedes',
+  'follows',
+  'duplicates',
+  'duplicated',
+  'includes',
+  'partof',
+  'requires',
+  'required',
+];
+
+interface RelationGroup {
+  type: string;
+  relations: WorkPackageRelation[];
+}
 
 interface VisibleActivity {
   comment: TicketComment;
@@ -101,6 +127,7 @@ function readStoredOption<T extends string>(key: string, allowed: readonly T[], 
     TranslatePipe,
     RichTextEditorComponent,
     ActivityFormModalComponent,
+    CodeLinkSectionComponent,
   ],
   viewProviders: [
     provideIcons({
@@ -129,6 +156,7 @@ export class TicketDetailPage {
   private readonly openprojectService = inject(OpenprojectService);
   private readonly workPackageApi = inject(WorkPackageApiService);
   private readonly workPackageFormApi = inject(WorkPackageFormApiService);
+  private readonly workPackageRelationApi = inject(WorkPackageRelationApiService);
   private readonly attachmentApi = inject(AttachmentApiService);
   private readonly boardApi = inject(BoardApiService);
   private readonly activityService = inject(ActivityService);
@@ -158,6 +186,11 @@ export class TicketDetailPage {
   readonly projectId = computed(() => this.routeParams().get('projectId') || '');
   readonly boardId = computed(() => this.routeParams().get('boardId') || '');
   readonly projectIdentifier = computed(() => this.routeQueryParams().get('identifier') || '');
+  /** In-app view that opened this ticket (relation, repositories…); back returns there. */
+  readonly returnUrl = computed(() => {
+    const value = this.routeQueryParams().get('returnUrl');
+    return value && value.startsWith('/dashboard') ? value : null;
+  });
   readonly boardColumns = signal<BoardColumnOption[]>([]);
   readonly selectedStatusColor = computed(() => {
     const selectedStatus = this.statusOptions().find((status) => status.id === this.selectedStatusId());
@@ -181,6 +214,29 @@ export class TicketDetailPage {
     versions: [],
   });
   readonly activeTab = signal<string>('comments');
+  /** Ticket ↔ code links: pull requests, branches and commits (owned by `modules/work`); desktop only. */
+  readonly codeLinksAvailable = inject(CodeLinkApiService).isAvailable;
+
+  /** Related work packages (OpenProject relations, parent and children). */
+  readonly relations = resource({
+    params: () => this.ticketId() ?? undefined,
+    loader: ({ params }) => this.workPackageRelationApi.getWorkPackageRelations(String(params)),
+  });
+  readonly relationCount = computed(() => (this.relations.hasValue() ? this.relations.value().length : null));
+  readonly relationGroups = computed<RelationGroup[]>(() => {
+    if (!this.relations.hasValue()) return [];
+    const byType = new Map<string, WorkPackageRelation[]>();
+    for (const relation of this.relations.value()) {
+      const list = byType.get(relation.relationType) ?? [];
+      list.push(relation);
+      byType.set(relation.relationType, list);
+    }
+    const rank = (type: string) => {
+      const index = RELATION_TYPE_ORDER.indexOf(type);
+      return index === -1 ? RELATION_TYPE_ORDER.length : index;
+    };
+    return Array.from(byType, ([type, relations]) => ({ type, relations })).sort((a, b) => rank(a.type) - rank(b.type));
+  });
 
   // Inline edit state
   readonly isEditingSubject = signal<boolean>(false);
@@ -191,6 +247,13 @@ export class TicketDetailPage {
   readonly isComposingComment = signal<boolean>(false);
   /** The comment in the editor was drafted by the AI (MCP): the user reviews it and sends it. */
   readonly isAiCommentDraft = signal<boolean>(false);
+  /** Activity id of the comment being edited inline, if any. */
+  readonly editingCommentId = signal<string | null>(null);
+  readonly commentEditDraft = signal<string>('');
+  readonly isUpdatingComment = signal<boolean>(false);
+  readonly commentEditError = signal<string | null>(null);
+  /** The text in the comment edit was proposed by the AI (MCP): the user reviews it and saves it. */
+  readonly isAiCommentEdit = signal<boolean>(false);
   /** The AI asked the user to upload a file: the upload button is highlighted. */
   readonly isUploadRequested = signal<boolean>(false);
   readonly isUploadingAttachment = signal<boolean>(false);
@@ -301,6 +364,18 @@ export class TicketDetailPage {
           this.isComposingComment.set(true);
         });
       }
+      const edit = this.ticketIntents.commentEditDraft(id);
+      if (edit !== null) {
+        untracked(() => {
+          this.ticketIntents.clearCommentEditDraft(id);
+          this.activeTab.set('comments');
+          if (this.activityFilter() === 'changes') this.activityFilter.set('all');
+          this.editingCommentId.set(edit.commentId);
+          this.commentEditDraft.set(edit.text);
+          this.commentEditError.set(null);
+          this.isAiCommentEdit.set(true);
+        });
+      }
       if (this.ticketIntents.uploadRequest() === id) {
         untracked(() => {
           this.ticketIntents.clearUploadRequest();
@@ -389,6 +464,11 @@ export class TicketDetailPage {
   goBackToBoard(): void {
     if (this.embedded()) {
       this.closeRequested.emit();
+      return;
+    }
+    const returnUrl = this.returnUrl();
+    if (returnUrl) {
+      void this.router.navigateByUrl(returnUrl);
       return;
     }
     if (this.projectId() && this.boardId()) {
@@ -752,6 +832,41 @@ export class TicketDetailPage {
     this.isAiCommentDraft.set(false);
   }
 
+  startEditComment(comment: TicketComment): void {
+    this.isAiCommentEdit.set(false);
+    this.editingCommentId.set(String(comment.id));
+    this.commentEditDraft.set(comment.commentRaw || comment.comment_raw || '');
+    this.commentEditError.set(null);
+  }
+
+  cancelEditComment(): void {
+    this.isAiCommentEdit.set(false);
+    this.editingCommentId.set(null);
+    this.commentEditDraft.set('');
+    this.commentEditError.set(null);
+  }
+
+  async saveEditedComment(): Promise<void> {
+    const id = this.ticketId();
+    const activityId = this.editingCommentId();
+    const text = this.commentEditDraft().trim();
+    if (!id || !activityId || !text || this.isUpdatingComment()) return;
+
+    this.isUpdatingComment.set(true);
+    this.commentEditError.set(null);
+    try {
+      const res = await this.workPackageFormApi.updateWorkPackageComment(activityId, text);
+      if (res.ok) {
+        this.cancelEditComment();
+        await this.loadTicket(id);
+      } else {
+        this.commentEditError.set(res.error || 'Could not update the comment.');
+      }
+    } finally {
+      this.isUpdatingComment.set(false);
+    }
+  }
+
   /** Uploads the files the user picked in the Attachments tab. */
   async uploadAttachments(event: Event): Promise<void> {
     const input = event.target as HTMLInputElement;
@@ -882,8 +997,15 @@ export class TicketDetailPage {
     });
   }
 
-  getSelectedColumnName(): string {
-    return this.boardColumns().find((column) => column.queryId === this.selectedColumnQueryId())?.name || '—';
+  /** Translation key of a relation group; unknown types fall back to the raw OpenProject name. */
+  relationTypeLabel(type: string): string {
+    return RELATION_TYPE_ORDER.includes(type) ? `ticketDetail.relationType.${type}` : type;
+  }
+
+  openRelatedTicket(workPackageId: number): void {
+    void this.router.navigate(['/dashboard/tickets', workPackageId], {
+      queryParams: { returnUrl: this.router.url },
+    });
   }
 
   private toIsoDate(date: Date): string {

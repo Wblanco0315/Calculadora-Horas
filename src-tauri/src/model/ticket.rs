@@ -48,6 +48,9 @@ pub(crate) struct TicketCommentItem {
     pub user_name: String,
     #[serde(default)]
     pub details: Vec<TicketActivityDetailItem>,
+    /// OpenProject exposes an `update` link when the current user may edit the comment.
+    #[serde(default, alias = "can_edit")]
+    pub can_edit: bool,
 }
 
 #[derive(Debug, Serialize, Deserialize, Clone)]

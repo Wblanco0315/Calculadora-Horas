@@ -1,0 +1,199 @@
+@let item = node();
+<div class="animate-fadeIn flex min-h-0 w-full flex-1 flex-col">
+  <p-tabs [value]="state.detailTab()" (valueChange)="state.detailTab.set($any($event))" class="flex min-h-0 flex-1 flex-col">
+    <!-- Tab bar with the package actions on the right -->
+    <div class="flex shrink-0 flex-wrap items-center gap-2 border-b border-slate-200 bg-white pr-4 dark:border-zinc-800 dark:bg-zinc-900 lg:pr-6">
+      <p-tablist class="min-w-0 flex-1 border-none!">
+        <p-tab value="info" class="px-4! py-3! lg:first:pl-6!">
+          <span class="flex items-center gap-1.5 text-xs font-semibold">
+            <ng-icon name="tablerInfoCircle" size="1rem" />
+            {{ 'work.info' | translate }}
+          </span>
+        </p-tab>
+        <p-tab value="subpackages" class="px-4! py-3!">
+          <span class="flex items-center gap-1.5 text-xs font-semibold">
+            <ng-icon name="tablerBinaryTree2" size="1rem" />
+            {{ 'work.subpackages' | translate }}
+          </span>
+        </p-tab>
+        <p-tab value="repositories" class="px-4! py-3!">
+          <span class="flex items-center gap-1.5 text-xs font-semibold">
+            <ng-icon name="tablerBrandGit" size="1rem" />
+            {{ 'work.code.title' | translate }}
+          </span>
+        </p-tab>
+      </p-tablist>
+
+      <div class="flex shrink-0 items-center gap-1.5 py-1.5">
+        @if (!item.archived) {
+          <button pButton type="button" size="small" class="text-xs font-semibold" (click)="addChild.emit(item.id)">
+            <ng-icon name="tablerPlus" size="0.95rem" class="mr-1" />
+            <span>{{ 'work.newSubpackage' | translate }}</span>
+          </button>
+        }
+        <button
+          pButton
+          type="button"
+          iconOnly
+          rounded
+          severity="secondary"
+          size="small"
+          [title]="'work.edit' | translate"
+          (click)="edit.emit(item)"
+        >
+          <ng-icon name="tablerPencil" size="1rem" />
+        </button>
+        <button
+          pButton
+          type="button"
+          iconOnly
+          rounded
+          severity="secondary"
+          size="small"
+          [title]="(item.archived ? 'work.restore' : 'work.archive') | translate"
+          (click)="toggleArchived()"
+        >
+          <ng-icon [name]="item.archived ? 'tablerArchiveOff' : 'tablerArchive'" size="1rem" />
+        </button>
+        <button
+          pButton
+          type="button"
+          iconOnly
+          rounded
+          severity="danger"
+          size="small"
+          [title]="'work.delete' | translate"
+          (click)="confirmDelete()"
+        >
+          <ng-icon name="tablerTrash" size="1rem" />
+        </button>
+      </div>
+    </div>
+
+    <p-tabpanels class="flex min-h-0 flex-1 flex-col p-0! bg-transparent!">
+      <!-- Tags (own and inherited) and the Markdown description, which scrolls on its own -->
+      <p-tabpanel value="info" class="min-h-0 flex-1 overflow-y-auto p-0!">
+        <div class="flex h-full w-full flex-col gap-5 px-6 py-5 lg:px-8">
+          <section class="flex shrink-0 flex-col gap-1.5">
+            <h3 class="text-xs font-semibold text-slate-500 dark:text-zinc-400">{{ 'work.tags' | translate }}</h3>
+            @if (tags().length > 0) {
+              <div class="flex flex-wrap gap-1.5">
+                @for (tag of tags(); track tag.id) {
+                  <app-tag-chip [tag]="tag" />
+                }
+              </div>
+            } @else {
+              <p class="text-sm text-slate-400 dark:text-zinc-500">{{ 'work.noTags' | translate }}</p>
+            }
+          </section>
+          <section class="flex min-h-40 flex-1 flex-col gap-1.5">
+            <div class="flex shrink-0 items-center justify-between gap-2">
+              <h3 class="text-xs font-semibold text-slate-500 dark:text-zinc-400">{{ 'work.form.description' | translate }}</h3>
+              @if (!isEditingDescription()) {
+                <button pButton type="button" size="small" severity="secondary" variant="text" class="text-xs!" (click)="startEditDescription()">
+                  <ng-icon name="tablerPencil" size="0.9rem" />
+                  <span>{{ 'common.edit' | translate }}</span>
+                </button>
+              }
+            </div>
+            @if (isEditingDescription()) {
+              <div class="min-h-0 flex-1 overflow-y-auto">
+                <app-rich-text-editor
+                  [(value)]="descriptionDraft"
+                  [placeholder]="'work.descriptionPlaceholder' | translate"
+                  [disabled]="isSavingDescription()"
+                  [autofocus]="true"
+                  (submitShortcut)="saveDescription()"
+                  (cancelShortcut)="isEditingDescription.set(false)"
+                />
+              </div>
+              <div class="flex shrink-0 justify-end gap-2">
+                <button pButton type="button" size="small" severity="secondary" variant="outlined" (click)="isEditingDescription.set(false)">
+                  {{ 'common.cancel' | translate }}
+                </button>
+                <button pButton type="button" size="small" [disabled]="isSavingDescription()" (click)="saveDescription()">
+                  <ng-icon name="tablerDeviceFloppy" size="0.95rem" class="mr-1" />
+                  {{ 'common.save' | translate }}
+                </button>
+              </div>
+            } @else if (item.description) {
+              <div class="min-h-0 flex-1 overflow-y-auto rounded-lg border border-slate-200 bg-white px-4 py-3 dark:border-zinc-800 dark:bg-zinc-900">
+                <app-markdown-view [text]="item.description" />
+              </div>
+            } @else {
+              <button
+                type="button"
+                class="cursor-pointer rounded-lg border border-dashed border-slate-300 px-4 py-6 text-center text-sm text-slate-400 hover:border-primary-400 hover:text-primary-600 dark:border-zinc-700 dark:text-zinc-500 dark:hover:text-primary-400"
+                (click)="startEditDescription()"
+              >
+                {{ 'work.addDescription' | translate }}
+              </button>
+            }
+          </section>
+        </div>
+      </p-tabpanel>
+
+      <!-- Sub-packages: the whole sub-tree, expandable in place -->
+      <p-tabpanel value="subpackages" class="min-h-0 flex-1 overflow-y-auto p-0!">
+        <p-treetable
+          [value]="subtree()"
+          size="small"
+          [rowHover]="true"
+          (onNodeExpand)="state.setExpanded($event.node.data.node.id, true)"
+          (onNodeCollapse)="state.setExpanded($event.node.data.node.id, false)"
+        >
+          <ng-template #header>
+            <tr>
+              <th class="pl-6! lg:pl-8!">{{ 'work.column.name' | translate }}</th>
+              <th>{{ 'work.tags' | translate }}</th>
+              <th class="w-32 pr-6! text-right lg:pr-8!">{{ 'work.subpackages' | translate }}</th>
+            </tr>
+          </ng-template>
+          <ng-template #body let-rowNode let-row="rowData">
+            <tr [ttRow]="rowNode" class="cursor-pointer" (click)="state.select(row.node.id)">
+              <td class="pl-6! lg:pl-8!">
+                <div class="flex min-w-0 items-center gap-2">
+                  <span class="flex shrink-0" (click)="$event.stopPropagation()">
+                    <p-treetable-toggler [rowNode]="rowNode" />
+                  </span>
+                  <ng-icon [name]="iconOf(row.node.icon)" size="1.05rem" class="shrink-0" [style.color]="colorOf(row.node.color)" />
+                  <span
+                    class="truncate text-sm font-medium text-slate-800 dark:text-zinc-100"
+                    [class.line-through]="row.node.archived"
+                    [class.opacity-60]="row.node.archived"
+                    [title]="row.node.name"
+                  >
+                    {{ row.node.name }}
+                  </span>
+                </div>
+              </td>
+              <td>
+                <div class="flex flex-wrap gap-1">
+                  @for (tag of row.tags; track tag.id) {
+                    <app-tag-chip [tag]="tag" />
+                  }
+                </div>
+              </td>
+              <td class="pr-6! text-right font-mono text-xs text-slate-500 dark:text-zinc-400 lg:pr-8!">{{ row.descendants }}</td>
+            </tr>
+          </ng-template>
+          <ng-template #emptymessage>
+            <tr>
+              <td colspan="3" class="py-8 text-center text-sm text-slate-400 dark:text-zinc-500">
+                {{ 'work.noSubpackages' | translate }}
+              </td>
+            </tr>
+          </ng-template>
+        </p-treetable>
+      </p-tabpanel>
+
+      <!-- Pull requests, branches and commits linked to tickets of this package (and its sub-tree) -->
+      <p-tabpanel value="repositories" class="min-h-0 flex-1 overflow-y-auto p-0!">
+        @if (state.detailTab() === 'repositories') {
+          <app-code-link-section [workNodeId]="item.id" layout="table" [showTitle]="false" class="h-full" />
+        }
+      </p-tabpanel>
+
+    </p-tabpanels>
+  </p-tabs>
+</div>

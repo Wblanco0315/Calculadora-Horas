@@ -30,9 +30,32 @@
                   <input #sidebarSearch pInputText type="search" pSize="small" class="w-full text-xs"
                     [value]="sidebarQuery()" (input)="onSidebarQueryChange(sidebarSearch.value)"
                     (keydown.enter)="onSidebarSearchSubmit()" (keydown.escape)="onSidebarQueryChange('')"
+                    (focus)="isSearchFocused.set(true)" (blur)="isSearchFocused.set(false)"
                     [placeholder]="'dashboard.sidebarSearch' | translate"
                     [attr.aria-label]="'dashboard.sidebarSearch' | translate" />
                 </p-iconfield>
+                <!-- Recent searches: suggestions under the search box while it is focused and empty -->
+                <p-popover #recentSearchPopover [dismissable]="false" [focusOnShow]="false" appendTo="body"
+                  styleClass="p-popover-sm shadow-xl">
+                  <div class="w-60 space-y-0.5" role="listbox" [attr.aria-label]="'dashboard.recentSearches' | translate">
+                    <p class="px-2 pb-1 text-[10px] font-semibold uppercase tracking-wide text-slate-400 dark:text-zinc-500">
+                      {{ 'dashboard.recentSearches' | translate }}
+                    </p>
+                    @for (query of recentSearches(); track query) {
+                    <!-- mousedown keeps the focus in the search box, so the popover stays until the click lands -->
+                    <button type="button" role="option"
+                      class="group flex w-full cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-left hover:bg-slate-100 dark:hover:bg-zinc-800"
+                      (mousedown)="$event.preventDefault()" (click)="useRecentSearch(query)" [title]="query">
+                      <ng-icon name="tablerHistory" size="0.95rem" class="shrink-0 text-slate-400 dark:text-zinc-500" />
+                      <span class="min-w-0 flex-1 truncate text-xs text-slate-700 dark:text-zinc-200">{{ query }}</span>
+                      <ng-icon name="tablerX" size="0.85rem"
+                        class="shrink-0 text-slate-400 opacity-0 transition-opacity hover:text-slate-700 group-hover:opacity-100 dark:hover:text-zinc-200"
+                        role="button" [attr.aria-label]="'dashboard.removeRecentSearch' | translate"
+                        (click)="removeRecentSearch(query, $event)" />
+                    </button>
+                    }
+                  </div>
+                </p-popover>
               </p-sidebar-menu-item>
               } @else {
               <p-sidebar-menu-item>
@@ -57,9 +80,9 @@
                   <p-sidebar-menu-item>
                     <button pSidebarMenuButton
                       class="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl cursor-pointer hover:bg-slate-100 dark:hover:bg-zinc-800"
-                      [disabled]="openingTicketId() !== null" (click)="openTicket(ticketId)">
+                      [attr.aria-busy]="openingTicketId() === ticketId" (click)="openTicket(ticketId)">
                       <ng-icon [name]="openingTicketId() === ticketId ? 'tablerLoader2' : 'tablerTicket'" size="1.1rem"
-                        class="shrink-0 text-primary-600 dark:text-primary-400" [class.animate-spin]="openingTicketId() === ticketId" />
+                        class="shrink-0 [&_svg]:text-primary-600! dark:[&_svg]:text-primary-400!" [class.animate-spin]="openingTicketId() === ticketId" />
                       <span class="text-xs sm:text-sm">{{ 'dashboard.goToTicket' | translate: { id: ticketId } }}</span>
                     </button>
                   </p-sidebar-menu-item>
@@ -68,10 +91,10 @@
                   <p-sidebar-menu-item>
                     <button pSidebarMenuButton
                       class="w-full flex items-start gap-2.5 px-3 py-1.5 rounded-xl cursor-pointer hover:bg-slate-100 dark:hover:bg-zinc-800 h-auto!"
-                      [disabled]="openingTicketId() !== null" (click)="openTicket(ticket.id)"
+                      [attr.aria-busy]="openingTicketId() === ticket.id" (click)="openTicket(ticket.id)"
                       [title]="'#' + ticket.id + ' ' + ticket.subject">
                       <ng-icon [name]="openingTicketId() === ticket.id ? 'tablerLoader2' : 'tablerTicket'" size="1rem"
-                        class="mt-0.5 shrink-0 text-primary-600 dark:text-primary-400" [class.animate-spin]="openingTicketId() === ticket.id" />
+                        class="mt-0.5 shrink-0 [&_svg]:text-primary-600! dark:[&_svg]:text-primary-400!" [class.animate-spin]="openingTicketId() === ticket.id" />
                       <span class="min-w-0 flex-1 text-left">
                         <span class="block truncate text-xs">
                           <span class="font-mono text-slate-500 dark:text-zinc-400">#{{ ticket.id }}</span> {{ ticket.subject }}
@@ -84,11 +107,12 @@
                   </p-sidebar-menu-item>
                   } @empty {
                     @if (isSearchingTickets()) {
-                      @for (i of [1, 2]; track i) {
                       <p-sidebar-menu-item>
-                        <p-skeleton width="85%" height="1.75rem" styleClass="my-1 ml-3" />
+                        <span class="flex items-center gap-2 px-3 py-1.5 text-[11px] text-primary-600 dark:text-primary-400" role="status">
+                          <ng-icon name="tablerLoader2" size="1rem" class="shrink-0 animate-spin" />
+                          {{ 'dashboard.searchingTickets' | translate }}
+                        </span>
                       </p-sidebar-menu-item>
-                      }
                     } @else if (!showGoToTicket()) {
                       <p-sidebar-menu-item>
                         <span class="block px-3 py-1.5 text-[11px] text-slate-400 dark:text-zinc-500">{{ 'dashboard.noTicketMatches' | translate }}</span>
@@ -265,7 +289,7 @@
 
       <!-- Main Content Container for Child Views -->
       <main
-        [class.ticket-detail-shell]="isTicketDetail()"
+        [class.full-bleed-shell]="isFullBleed()"
         class="flex w-full min-w-0 flex-1 min-h-0 overflow-y-auto p-4 sm:p-6 lg:p-8 flex flex-col"
       >
         <router-outlet />

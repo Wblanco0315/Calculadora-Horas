@@ -11,12 +11,12 @@ pub(crate) fn setup(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
 
     // Start the local IPC server for real-time communication with the PocketProject MCP
     if let Err(e) = ipc::start_ipc_server(handle.clone()) {
-        eprintln!("[PocketProject IPC] Failed to start local server: {}", e);
+        log::error!("[PocketProject IPC] Failed to start local server: {}", e);
     }
 
     // Publish the MCP compatibility contract (protocol version + system prompt) for pocketproject-mcp
     if let Err(e) = mcp_contract::write_contract_file(handle) {
-        eprintln!("[PocketProject MCP] Failed to write contract file: {}", e);
+        log::error!("[PocketProject MCP] Failed to write contract file: {}", e);
     }
 
     // Keep every project's injected AI rules in sync with the prompt of this app version

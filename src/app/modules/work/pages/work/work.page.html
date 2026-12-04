@@ -1,0 +1,153 @@
+@defer (when state.isLoaded(); prefetch on idle) {
+  @if (!state.isAvailable) {
+    <div class="flex flex-1 flex-col items-center justify-center gap-2 p-8 text-center">
+      <ng-icon name="tablerDeviceDesktop" size="2rem" class="text-slate-400 dark:text-zinc-500" />
+      <p class="text-sm font-medium text-slate-600 dark:text-zinc-400">{{ 'work.error.desktop_only' | translate }}</p>
+    </div>
+  } @else {
+    <p-sidebar-layout class="animate-fadeIn relative! flex-1 min-h-0! h-full w-full">
+      <p-sidebar id="work-tree" collapsible="offcanvas" width="20rem" [(open)]="state.treeOpen">
+        <p-sidebar-spacer />
+        <p-sidebar-aside>
+          <p-sidebar-panel class="bg-white dark:bg-zinc-900 border-r border-slate-200 dark:border-zinc-800">
+            <!-- Search (same pattern as the app sidebar) and tag filter -->
+            <p-sidebar-header class="border-b border-slate-100 dark:border-zinc-800">
+              <div class="flex items-center gap-2">
+                <p-iconfield class="min-w-0 flex-1">
+                  <p-inputicon>
+                    <ng-icon name="tablerSearch" size="0.9rem" />
+                  </p-inputicon>
+                  <input
+                    #search
+                    pInputText
+                    type="search"
+                    pSize="small"
+                    class="w-full text-xs"
+                    [value]="state.textQuery()"
+                    (input)="state.textQuery.set(search.value)"
+                    (keydown.escape)="state.textQuery.set('')"
+                    [placeholder]="'work.searchPlaceholder' | translate"
+                    [attr.aria-label]="'work.searchPlaceholder' | translate"
+                  />
+                </p-iconfield>
+                <app-work-tag-filter (manageTags)="showTagManager.set(true)" />
+              </div>
+            </p-sidebar-header>
+
+            <p-sidebar-content>
+              <app-work-node-tree (addChild)="createNode($event)" />
+            </p-sidebar-content>
+
+            <p-sidebar-footer class="border-t border-slate-100 dark:border-zinc-800">
+              <p-sidebar-menu>
+                <p-sidebar-menu-item>
+                  <button
+                    pSidebarMenuButton
+                    type="button"
+                    [isActive]="state.showArchived()"
+                    (click)="state.showArchived.set(!state.showArchived())"
+                  >
+                    <ng-icon [name]="state.showArchived() ? 'tablerSquareCheck' : 'tablerSquare'" />
+                    <span>{{ 'work.showArchived' | translate }}</span>
+                  </button>
+                </p-sidebar-menu-item>
+              </p-sidebar-menu>
+            </p-sidebar-footer>
+            <button pSidebarRail></button>
+          </p-sidebar-panel>
+        </p-sidebar-aside>
+      </p-sidebar>
+
+      <!-- Content: everything to the right of the tree -->
+      <p-sidebar-main class="min-w-0 h-full flex flex-col bg-slate-50 dark:bg-zinc-950">
+        <div class="flex h-12 shrink-0 items-center gap-2 border-b border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-3">
+          <button
+            pButton
+            pSidebarTrigger
+            target="work-tree"
+            type="button"
+            iconOnly
+            rounded
+            severity="secondary"
+            size="small"
+            [title]="'work.togglePackages' | translate"
+          >
+            <ng-icon [name]="state.treeOpen() ? 'tablerLayoutSidebarLeftCollapse' : 'tablerLayoutSidebarLeftExpand'" size="1.1rem" />
+          </button>
+
+          @if (pathItems().length > 0) {
+            <p-breadcrumb [model]="pathItems()" class="min-w-0 border-none! bg-transparent! p-0! text-sm">
+              <ng-template #item let-item>
+                @if (item.id) {
+                  <a
+                    class="flex min-w-0 cursor-pointer items-center gap-1.5 font-medium text-slate-500 hover:text-primary-600 dark:text-zinc-400 dark:hover:text-primary-400 transition-colors"
+                    [title]="item.label"
+                    (click)="state.select(item.id)"
+                  >
+                    <ng-icon [name]="item.nodeIcon" size="0.95rem" class="shrink-0" [style.color]="item.nodeColor" />
+                    <span class="max-w-[12rem] truncate">{{ item.label }}</span>
+                  </a>
+                } @else {
+                  <span class="flex min-w-0 items-center gap-1.5" [title]="item.label">
+                    <ng-icon [name]="item.nodeIcon" size="1.05rem" class="shrink-0" [style.color]="item.nodeColor" />
+                    <span class="max-w-[28rem] truncate font-semibold text-slate-900 dark:text-zinc-100" [class.line-through]="item.archived">
+                      {{ item.label }}
+                    </span>
+                    @if (item.archived) {
+                      <p-tag severity="secondary" [value]="'work.archived' | translate" class="shrink-0 text-[10px]!" />
+                    }
+                  </span>
+                }
+              </ng-template>
+              <ng-template #separator>
+                <ng-icon name="tablerChevronRight" size="0.85rem" class="shrink-0 text-slate-400 dark:text-zinc-500" />
+              </ng-template>
+            </p-breadcrumb>
+          }
+        </div>
+
+        <div class="min-h-0 flex-1 overflow-y-auto">
+          @if (state.tree().nodes.length === 0) {
+            <div class="flex h-full flex-col items-center justify-center gap-3 p-8 text-center">
+              <ng-icon name="tablerBinaryTree2" size="2.2rem" class="text-slate-400 dark:text-zinc-500" />
+              <p class="text-sm font-semibold text-slate-700 dark:text-zinc-300">{{ 'work.empty' | translate }}</p>
+              <button pButton type="button" size="small" (click)="createNode(null)">
+                <ng-icon name="tablerPlus" size="1rem" class="mr-1.5" />
+                <span>{{ 'work.newPackage' | translate }}</span>
+              </button>
+            </div>
+          } @else if (state.selectedNode(); as node) {
+            <app-work-node-detail [node]="node" (edit)="editNode($event)" (addChild)="createNode($event)" />
+          } @else {
+            <div class="flex h-full flex-col items-center justify-center gap-2 p-8 text-center">
+              <ng-icon name="tablerPointer" size="1.8rem" class="text-slate-400 dark:text-zinc-500" />
+              <p class="text-sm text-slate-500 dark:text-zinc-400">{{ 'work.selectHint' | translate }}</p>
+            </div>
+          }
+        </div>
+      </p-sidebar-main>
+    </p-sidebar-layout>
+  }
+
+  <app-work-node-form
+    [request]="formRequest()"
+    (closed)="formRequest.set(null)"
+    (manageTags)="showTagManager.set(true)"
+  />
+  <app-tag-manager [visible]="showTagManager()" (closed)="showTagManager.set(false)" />
+  <p-confirmdialog styleClass="p-dialog-rounded" [style]="{ width: '92vw', maxWidth: '420px' }" />
+} @placeholder (minimum 300ms) {
+  <div class="flex flex-1 min-h-0 h-full w-full">
+    <div class="w-80 shrink-0 space-y-3 border-r border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-4">
+      <p-skeleton width="8rem" height="1.25rem" borderRadius="0.5rem" />
+      <p-skeleton width="100%" height="2rem" borderRadius="0.75rem" />
+      @for (i of [1, 2, 3, 4, 5]; track i) {
+        <p-skeleton width="85%" height="1.5rem" borderRadius="0.5rem" />
+      }
+    </div>
+    <div class="flex-1 space-y-4 p-6">
+      <p-skeleton width="16rem" height="1.75rem" borderRadius="0.5rem" />
+      <p-skeleton width="100%" height="10rem" borderRadius="1rem" />
+    </div>
+  </div>
+}

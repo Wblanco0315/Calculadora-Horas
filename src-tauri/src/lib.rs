@@ -1,6 +1,7 @@
 //! PocketProject Tauri backend. See `docs/backend.md` for the layer overview.
 
 mod app;
+mod bitbucket;
 mod command;
 mod ipc;
 mod model;
@@ -9,10 +10,13 @@ mod repository;
 mod service;
 
 use tauri_plugin_autostart::MacosLauncher;
+use tauri_plugin_log::{RotationStrategy, Target, TargetKind};
 
 use crate::command::{
-    activity, app as app_command, attachment, board, config, connection, favorite_ticket, mcp,
-    project, report, statistic, ticket, time_entry, window as window_command, work_package,
+    activity, app as app_command, attachment, bitbucket as bitbucket_command, board, config, connection, favorite_ticket, mcp,
+    notification,
+    code_link, project, report, statistic, tag, ticket, time_entry, window as window_command, work_node,
+    work_package,
 };
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -23,10 +27,25 @@ pub fn run() {
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             app::window::show_main_window(app);
         }))
+        // Application log: stdout in development and `pocketproject.log` in the app log folder,
+        // rotated at 2 MB keeping 5 files. The frontend writes to it through @tauri-apps/plugin-log.
+        .plugin(
+            tauri_plugin_log::Builder::new()
+                .clear_targets()
+                .targets([
+                    Target::new(TargetKind::Stdout),
+                    Target::new(TargetKind::LogDir { file_name: Some("pocketproject".into()) }),
+                ])
+                .level(log::LevelFilter::Info)
+                .max_file_size(2_000_000)
+                .rotation_strategy(RotationStrategy::KeepSome(5))
+                .build(),
+        )
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_autostart::init(
             MacosLauncher::LaunchAgent,
             Some(vec!["--minimized"]),
@@ -63,6 +82,12 @@ pub fn run() {
             work_package::fetch_work_package_update_stream,
             work_package::update_work_package,
             work_package::add_work_package_comment,
+            work_package::update_work_package_comment,
+            work_package::fetch_work_package_relations,
+            notification::fetch_notifications,
+            notification::fetch_unread_notification_count,
+            notification::set_notification_read,
+            notification::mark_all_notifications_read,
             attachment::upload_work_package_attachment,
             work_package::fetch_work_package_cost_summary,
             connection::fetch_current_user_id,
@@ -84,6 +109,30 @@ pub fn run() {
             mcp::get_mcp_contract,
             mcp::get_mcp_status,
             mcp::refresh_mcp_rules,
+            work_node::get_work_tree,
+            work_node::save_work_node,
+            work_node::move_work_node,
+            work_node::set_work_node_archived,
+            work_node::delete_work_node,
+            tag::save_tag_category,
+            tag::delete_tag_category,
+            tag::save_tag,
+            tag::delete_tag,
+            bitbucket_command::get_bitbucket_config,
+            bitbucket_command::save_bitbucket_config,
+            bitbucket_command::test_bitbucket_connection,
+            bitbucket_command::get_bitbucket_workspaces,
+            bitbucket_command::get_bitbucket_repositories,
+            code_link::search_code_refs,
+            code_link::get_code_link_suggestions,
+            code_link::get_code_links,
+            code_link::get_ticket_code_links,
+            code_link::get_work_node_code_links,
+            code_link::link_code_ref,
+            code_link::update_code_link,
+            code_link::set_code_link_ticket_info,
+            code_link::unlink_code_ref,
+            code_link::refresh_code_links,
             app_command::exit_app
         ])
         .run(tauri::generate_context!())

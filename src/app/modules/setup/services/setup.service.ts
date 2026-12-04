@@ -5,6 +5,9 @@ import { ThemeService } from '../../../core/services/theme.service';
 import { LanguageService } from '../../../core/services/language.service';
 import { ScheduleService } from '../../../core/services/schedule.service';
 import { WindowService } from '../../../core/window/window.service';
+import { BitbucketApiService } from '../../../core/services/bitbucket/bitbucket-api.service';
+import { ErrorReportService } from '../../../core/services/error-report.service';
+import { BITBUCKET_ERRORS, BitbucketConnectionTest } from '../../../core/interfaces/bitbucket.interface';
 import {
   AppConfig,
   AppLanguage,
@@ -22,6 +25,9 @@ import {
 } from '../../../core/interfaces/config.interface';
 import { ColorOption, DayMeta, ScheduleModeOption } from '../interfaces/setup.interface';
 
+/** Result of the last Bitbucket connection test: the account and workspace, or a translated error. */
+export type BitbucketTestResult = { ok: true; value: BitbucketConnectionTest } | { ok: false; message: string };
+
 @Injectable({
   providedIn: 'root',
 })
@@ -32,6 +38,8 @@ export class SetupService {
   readonly scheduleService = inject(ScheduleService);
   private readonly windowService = inject(WindowService);
   private readonly router = inject(Router);
+  private readonly bitbucketApi = inject(BitbucketApiService);
+  private readonly errorReport = inject(ErrorReportService);
 
   // Stepper State
   readonly activeStep = signal<number>(1);
@@ -69,10 +77,11 @@ export class SetupService {
 
   // Step 2: Appearance & Language State
   readonly themeMode = signal<ThemeMode>('system');
-  readonly primaryColor = signal<PrimaryColor>('violet');
+  readonly primaryColor = signal<PrimaryColor>('cyan');
   readonly language = signal<AppLanguage>(this.languageService.currentLang());
 
   readonly availableColors: ColorOption[] = [
+    { id: 'cyan', name: 'Cian', bgClass: 'bg-cyan-500', hex: '#28BBC9' },
     { id: 'violet', name: 'Violeta', bgClass: 'bg-violet-600', hex: '#5E4DA2' },
     { id: 'indigo', name: 'Índigo', bgClass: 'bg-indigo-500', hex: '#4F46E5' },
     { id: 'blue', name: 'Azul', bgClass: 'bg-blue-500', hex: '#2563EB' },
@@ -87,6 +96,16 @@ export class SetupService {
   readonly showToken = signal<boolean>(false);
   readonly isTestingConnection = signal<boolean>(false);
   readonly testResult = signal<ConnectionTestResult | null>(null);
+
+  // Bitbucket Cloud (desktop only; saved in its own table, not in app_config)
+  readonly bitbucketAvailable = this.bitbucketApi.isAvailable;
+  readonly bitbucketEmail = signal<string>('');
+  readonly bitbucketToken = signal<string>('');
+  readonly isTestingBitbucket = signal<boolean>(false);
+  readonly bitbucketTest = signal<BitbucketTestResult | null>(null);
+  readonly canTestBitbucket = computed(
+    () => !!this.bitbucketEmail().trim() && !!this.bitbucketToken().trim()
+  );
 
   // General State
   readonly isSaving = signal<boolean>(false);
@@ -212,6 +231,43 @@ export class SetupService {
       this.scheduleService.initFromConfig(null);
       this.syncScheduleDays();
     }
+    await this.loadBitbucketConfig();
+  }
+
+  private async loadBitbucketConfig(): Promise<void> {
+    this.bitbucketTest.set(null);
+    if (!this.bitbucketAvailable) return;
+    try {
+      const config = await this.bitbucketApi.getConfig();
+      this.bitbucketEmail.set(config?.email ?? '');
+      this.bitbucketToken.set(config?.token ?? '');
+    } catch (err) {
+      this.errorReport.log('bitbucket.config', err);
+    }
+  }
+
+  /** Tests the Bitbucket credentials currently typed (not saved yet). */
+  async testBitbucketConnection(): Promise<void> {
+    if (!this.canTestBitbucket()) return;
+    this.isTestingBitbucket.set(true);
+    this.bitbucketTest.set(null);
+    try {
+      const value = await this.bitbucketApi.testConnection(this.bitbucketDraft());
+      this.bitbucketTest.set({ ok: true, value });
+    } catch (err) {
+      const { code } = this.errorReport.log('bitbucket.test', err);
+      const key = (BITBUCKET_ERRORS as readonly string[]).includes(code) ? `work.error.${code}` : 'work.error.generic';
+      this.bitbucketTest.set({ ok: false, message: this.languageService.t(key) });
+    } finally {
+      this.isTestingBitbucket.set(false);
+    }
+  }
+
+  private bitbucketDraft() {
+    return {
+      email: this.bitbucketEmail().trim(),
+      token: this.bitbucketToken().trim(),
+    };
   }
 
   async saveSchedule(): Promise<void> {
@@ -462,6 +518,9 @@ export class SetupService {
 
     try {
       await this.storageService.saveConfig(configToSave);
+      if (this.bitbucketAvailable) {
+        await this.bitbucketApi.saveConfig(this.bitbucketDraft());
+      }
       this.themeService.setTheme(configToSave.theme_mode);
       this.themeService.setPrimaryColor(configToSave.primary_color);
       return true;

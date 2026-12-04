@@ -23,6 +23,7 @@ import {
   tablerAlertCircle,
   tablerPlus,
   tablerArrowsSort,
+  tablerBrandGit,
 } from '@ng-icons/tabler-icons';
 import { openUrl } from '@tauri-apps/plugin-opener';
 import { ActivityService } from '../../../../core/services/activity.service';
@@ -43,6 +44,8 @@ import {
 } from '../../../../core/interfaces/openproject.interface';
 import { formatIsoDuration } from '../../../../shared/format/time';
 import { TranslatePipe } from '../../../../shared/pipes/translate.pipe';
+import { CodeLinkSectionComponent } from '../../../work/components/code-link-section/code-link-section.component';
+import { CodeLinkApiService } from '../../../work/services/code-link-api.service';
 
 @Component({
   selector: 'app-ticket-context-modal',
@@ -63,6 +66,7 @@ import { TranslatePipe } from '../../../../shared/pipes/translate.pipe';
     Avatar,
     NgIcon,
     TranslatePipe,
+    CodeLinkSectionComponent,
   ],
   viewProviders: [
     provideIcons({
@@ -78,6 +82,7 @@ import { TranslatePipe } from '../../../../shared/pipes/translate.pipe';
       tablerAlertCircle,
       tablerPlus,
       tablerArrowsSort,
+      tablerBrandGit,
     }),
   ],
   styleUrl: './ticket-context-modal.component.css',
@@ -145,6 +150,15 @@ export class TicketContextModalComponent {
 
   readonly currentTicket = computed<string>(() => {
     return this.activityService.contextTicket() || '';
+  });
+
+  /** Code links (Bitbucket) exist only in the desktop app. */
+  readonly codeLinksAvailable = inject(CodeLinkApiService).isAvailable;
+
+  /** Numeric id of the ticket for its code links. */
+  readonly ticketNumber = computed<number | null>(() => {
+    const id = Number(this.currentTicket().replace(/^#/, ''));
+    return Number.isInteger(id) && id > 0 ? id : null;
   });
 
   readonly processedDescription = signal<string>('');

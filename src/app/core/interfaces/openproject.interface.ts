@@ -167,6 +167,8 @@ export interface TicketComment {
   createdAt: string;
   userName: string;
   details?: TicketActivityDetail[];
+  /** The current user may edit this comment (OpenProject exposes an `update` link). */
+  canEdit?: boolean;
   // Resilient fallback properties for snake_case IPC
   comment_raw?: string;
   comment_html?: string;
@@ -267,6 +269,55 @@ export interface CreateTimeEntryParams {
 }
 
 /** Work package match from a typeahead search (subject or ID). */
+/** OpenProject in-app notification (`/api/v3/notifications`). */
+export interface OpenprojectNotification {
+  id: number;
+  /** `mentioned`, `assigned`, `responsible`, `watched`, `dateAlert`, `commented`, `created`… */
+  reason: string;
+  read: boolean;
+  createdAt: string;
+  /** Who triggered it; null for date alerts. */
+  actorName: string | null;
+  projectId: string | null;
+  projectName: string | null;
+  workPackageId: number | null;
+  workPackageSubject: string | null;
+}
+
+export interface OpenprojectNotificationPage {
+  total: number;
+  items: OpenprojectNotification[];
+}
+
+/** Relation type seen from the current work package, plus the parent / child hierarchy. */
+export type WorkPackageRelationType =
+  | 'relates'
+  | 'blocks'
+  | 'blocked'
+  | 'precedes'
+  | 'follows'
+  | 'duplicates'
+  | 'duplicated'
+  | 'includes'
+  | 'partof'
+  | 'requires'
+  | 'required'
+  | 'parent'
+  | 'child';
+
+/** A work package related to the current one. */
+export interface WorkPackageRelation {
+  /** OpenProject relation id; null for the parent / child hierarchy. */
+  relationId: number | null;
+  relationType: WorkPackageRelationType | string;
+  workPackageId: number;
+  subject: string;
+  typeName?: string | null;
+  statusName?: string | null;
+  projectName?: string | null;
+  description?: string | null;
+}
+
 export interface WorkPackageSearchItem {
   id: number;
   subject: string;

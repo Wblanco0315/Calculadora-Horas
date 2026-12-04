@@ -2,9 +2,10 @@
 
 use crate::model::work_package::{
     UpdateWorkPackagePayload, WorkPackageCostSummaryItem, WorkPackageFormSchemaResult,
-    WorkPackageRevisionItem, WorkPackageSearchItem, WorkPackageUpdateStreamResult,
+    WorkPackageRelationItem, WorkPackageRevisionItem, WorkPackageSearchItem,
+    WorkPackageUpdateStreamResult,
 };
-use crate::service::{work_package, work_package_edit};
+use crate::service::{work_package, work_package_edit, work_package_relation};
 
 #[tauri::command]
 pub(crate) async fn update_work_package_status(
@@ -87,10 +88,29 @@ pub(crate) async fn add_work_package_comment(
 }
 
 #[tauri::command]
+pub(crate) async fn update_work_package_comment(
+    url: String,
+    token: String,
+    activity_id: String,
+    comment: String,
+) -> Result<(), String> {
+    work_package_edit::update_work_package_comment(url, token, activity_id, comment).await
+}
+
+#[tauri::command]
 pub(crate) async fn fetch_work_package_cost_summary(
     url: String,
     token: String,
     ticket: String,
 ) -> Result<WorkPackageCostSummaryItem, String> {
     work_package::fetch_work_package_cost_summary(url, token, ticket).await
+}
+
+#[tauri::command]
+pub(crate) async fn fetch_work_package_relations(
+    url: String,
+    token: String,
+    ticket: String,
+) -> Result<Vec<WorkPackageRelationItem>, String> {
+    work_package_relation::fetch_work_package_relations(url, token, ticket).await
 }

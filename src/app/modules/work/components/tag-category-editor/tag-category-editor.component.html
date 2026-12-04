@@ -1,0 +1,94 @@
+<div class="flex flex-col gap-2.5 rounded-2xl border border-slate-200/80 dark:border-zinc-800 p-3">
+  <!-- Category name and color -->
+  <div class="flex items-center gap-2">
+    <p-colorpicker
+      [formField]="categoryForm.color"
+      format="hex"
+      appendTo="body"
+      (onHide)="saveCategory()"
+      [title]="'work.tagManager.categoryColor' | translate"
+    />
+    <input
+      pInputText
+      pSize="small"
+      autocomplete="off"
+      [formField]="categoryForm.name"
+      (blur)="saveCategory()"
+      (keydown.enter)="$any($event.target).blur()"
+      class="flex-1 text-xs font-semibold"
+      [attr.aria-label]="'work.tagManager.categoryName' | translate"
+    />
+    <button
+      pButton
+      type="button"
+      iconOnly
+      rounded
+      severity="danger"
+      size="small"
+      [title]="'work.tagManager.deleteCategory' | translate"
+      (click)="confirmDeleteCategory()"
+    >
+      <ng-icon name="tablerTrash" size="1rem" />
+    </button>
+  </div>
+
+  <!-- Values -->
+  @if (category().tags.length > 0) {
+    <div class="flex flex-wrap gap-1.5">
+      @for (tag of category().tags; track tag.id) {
+        <!-- Not `removable`: PrimeNG hides the chip before the delete is confirmed -->
+        <p-chip
+          (click)="startRename(tag)"
+          [title]="'work.tagManager.renameValue' | translate"
+          class="cursor-pointer gap-1! py-0.5! pr-1! text-xs!"
+          [class.ring-2]="editingTag()?.id === tag.id"
+          [style.--tw-ring-color]="color()"
+        >
+          <span class="size-1.5 rounded-full" [style.background-color]="color()"></span>
+          <span>{{ tag.value }}</span>
+          <button
+            pButton
+            type="button"
+            iconOnly
+            rounded
+            severity="secondary"
+            size="small"
+            class="size-5!"
+            [title]="'work.tagManager.deleteValue' | translate"
+            (click)="$event.stopPropagation(); confirmDeleteTag(tag)"
+          >
+            <ng-icon name="tablerX" size="0.7rem" />
+          </button>
+        </p-chip>
+      }
+    </div>
+  }
+
+  <!-- Add or rename a value -->
+  <form class="flex items-center gap-2" (submit)="$event.preventDefault(); saveValue()">
+    <input
+      pInputText
+      pSize="small"
+      autocomplete="off"
+      [formField]="valueForm.value"
+      (keydown.escape)="resetValue()"
+      [placeholder]="(editingTag() ? 'work.tagManager.renameValue' : 'work.tagManager.newValue') | translate"
+      class="flex-1 text-xs"
+    />
+    @if (editingTag()) {
+      <button pButton type="button" iconOnly rounded severity="secondary" size="small" [title]="'common.cancel' | translate" (click)="resetValue()">
+        <ng-icon name="tablerX" size="1rem" />
+      </button>
+    }
+    <button
+      pButton
+      type="submit"
+      iconOnly
+      rounded
+      size="small"
+      [title]="(editingTag() ? 'common.save' : 'work.tagManager.addValue') | translate"
+    >
+      <ng-icon [name]="editingTag() ? 'tablerCheck' : 'tablerPlus'" size="1rem" />
+    </button>
+  </form>
+</div>

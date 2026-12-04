@@ -102,7 +102,9 @@ src/app/
 │   │   │   ├── attachment-api.service.ts        # Adjuntos: descarga, contenido, imágenes inline, subida
 │   │   │   ├── project-api.service.ts           # Proyectos, estados, versiones (con caché)
 │   │   │   ├── board-api.service.ts             # Tableros, columnas, mover tickets (con caché)
-│   │   │   └── time-entry-api.service.ts        # Tipos de actividad, tiempos, reporte de costos
+│   │   │   ├── time-entry-api.service.ts        # Tipos de actividad, tiempos, reporte de costos
+│   │   │   ├── work-package-relation-api.service.ts # Relaciones, padre e hijos de un ticket
+│   │   │   └── notification-api.service.ts      # Notificaciones de OpenProject y contador de no leídas
 │   │   ├── activity.service.ts   # Actividades locales (SQLite), navegación de día, sincronización, estado de modales
 │   │   ├── favorite.service.ts   # Tickets favoritos
 │   │   ├── notification.service.ts, breadcrumb.service.ts
@@ -126,7 +128,7 @@ src/app/
     └── lang/                     # es/, en/ y primeng-locale.ts
 ```
 
-Módulos actuales: `board` (tableros, listado de tableros y detalle de ticket), `compact` (ventana compacta), `dashboard` (shell), `overview`, `project`, `report`, `setting`, `setup` y `time-entry` (registro de tiempo).
+Módulos actuales: `board` (tableros, listado de tableros y detalle de ticket), `compact` (ventana compacta), `dashboard` (shell), `overview`, `project`, `report`, `setting`, `setup`, `time-entry` (registro de tiempo), `work` (paquetes de trabajo personalizados en árbol con tags y vínculos ticket ↔ código), `notification` (centro de notificaciones de OpenProject) y `repository` (vista general de PRs, ramas y commits con sus tickets vinculados).
 
 ### 4.2. Reglas de Ubicación de Archivos (Frontend)
 
@@ -141,7 +143,7 @@ Módulos actuales: `board` (tableros, listado de tableros y detalle de ticket), 
 | Capas de un componente | Separadas: `.ts` (lógica), `.html` (plantilla) y `.css` solo si tiene estilos propios. Excepción: un componente muy pequeño (plantilla de ~20 líneas o menos, sin estilos propios y con poca lógica) puede quedarse en un solo `.ts` con `template` inline. Las páginas siempre van separadas |
 | Rutas de un módulo | `<module>.routes.ts` en la raíz del módulo (nunca `.router.ts`) |
 
-- **Dueños actuales de componentes compartidos**: `modules/time-entry/components/activity-row` y `modules/time-entry/modals/*` (los usan `compact`, `time-entry` y el detalle de ticket de `board`); `modules/board/pages/ticket-detail.page` (también embebido en el drawer de `time-entry`).
+- **Dueños actuales de componentes compartidos**: `modules/time-entry/components/activity-row` y `modules/time-entry/modals/*` (los usan `compact`, `time-entry` y el detalle de ticket de `board`); `modules/board/pages/ticket-detail.page` (también embebido en el drawer de `time-entry`); `modules/work/components/code-link-section` y `modules/work/modals/code-link-form` (vínculos ticket ↔ pull request, rama o commit, también en la pestaña "Repositorios" del detalle de ticket de `board`).
 - **Prohibido duplicar componentes** entre módulos: si dos módulos necesitan el mismo componente, se mueve al dueño del dominio o a `shared/`.
 - **Prohibido reexportar** componentes desde otra carpeta para "aparentar" que pertenecen a un módulo; se importan desde su ubicación real.
 - **`core/` no depende de `modules/`**; `shared/` no depende de `modules/`.
@@ -179,7 +181,7 @@ src-tauri/src/
 ├── command/           # #[tauri::command] delgados, un archivo por dominio
 ├── service/           # Lógica de negocio por dominio (OpenProject, MCP, reportes, tableros...)
 ├── openproject/       # Infraestructura HTTP: cliente, auth, URLs, parseo de esquemas y respuestas
-├── repository/        # SQLite por tabla: connection, migration, activity, config, favorite_ticket, statistic
+├── repository/        # SQLite por tabla: connection, migration, activity, config, favorite_ticket, statistic, tag, work_node
 └── model/             # DTOs y registros (structs serde) por dominio
 ```
 
