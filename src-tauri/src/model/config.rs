@@ -41,7 +41,7 @@ impl Default for AppConfig {
             openproject_url: "https://openproject.wposs.com/openproject".to_string(),
             openproject_token: String::new(),
             theme_mode: "system".to_string(),
-            primary_color: "indigo".to_string(),
+            primary_color: "cyan".to_string(),
             is_configured: false,
             schedule_json: None,
             language: Some("es".to_string()),

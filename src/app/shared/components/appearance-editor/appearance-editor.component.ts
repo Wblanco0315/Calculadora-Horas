@@ -30,6 +30,7 @@ export interface ColorOption {
 }
 
 export const PRESET_COLORS: ColorOption[] = [
+  { id: 'cyan', name: 'Cian', bgClass: 'bg-cyan-500', hex: '#28BBC9' },
   { id: 'indigo', name: 'Índigo', bgClass: 'bg-indigo-500', hex: '#6366F1' },
   { id: 'violet', name: 'Violeta', bgClass: 'bg-violet-600', hex: '#5E4DA2' },
   { id: 'blue', name: 'Azul', bgClass: 'bg-blue-500', hex: '#2563EB' },

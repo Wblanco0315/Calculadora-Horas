@@ -26,7 +26,7 @@
       gap: 1.5rem;
       background: #f8fafc;
       transition: opacity 200ms ease-out;
-      --app-loader-primary: #5E4DA2;
+      --app-loader-primary: #28BBC9;
       --app-loader-ink: #0f172a;
       --app-loader-track: #e2e8f0;
     }
@@ -77,7 +77,7 @@
     // Apply the saved theme and accent before the first paint (same keys as ThemeService).
     (function () {
       try {
-        var presets = { violet: '#5E4DA2', indigo: '#6366F1', blue: '#2563EB', emerald: '#059669', amber: '#D97706', rose: '#E11D48' };
+        var presets = { cyan: '#28BBC9', violet: '#5E4DA2', indigo: '#6366F1', blue: '#2563EB', emerald: '#059669', amber: '#D97706', rose: '#E11D48' };
         var mode = localStorage.getItem('pocketproject_theme') || 'system';
         var dark = mode === 'dark' || (mode === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
         if (dark) document.documentElement.classList.add('dark');

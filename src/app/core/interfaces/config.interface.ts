@@ -1,7 +1,7 @@
 export type ThemeMode = 'system' | 'light' | 'dark';
 export type LightStyle = 'neutral' | 'warm';
 
-export type PresetColor = 'indigo' | 'blue' | 'emerald' | 'violet' | 'amber' | 'rose';
+export type PresetColor = 'cyan' | 'indigo' | 'blue' | 'emerald' | 'violet' | 'amber' | 'rose';
 
 export type PrimaryColor = PresetColor | (string & {});
 
@@ -123,7 +123,7 @@ export const DEFAULT_APP_CONFIG: AppConfig = {
   openproject_token: '',
   theme_mode: 'system',
   light_style: 'warm',
-  primary_color: 'violet',
+  primary_color: 'cyan',
   is_configured: false,
   language: 'es',
   schedule: DEFAULT_WORK_SCHEDULE,

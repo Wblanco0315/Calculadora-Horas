@@ -77,10 +77,11 @@ export class SetupService {
 
   // Step 2: Appearance & Language State
   readonly themeMode = signal<ThemeMode>('system');
-  readonly primaryColor = signal<PrimaryColor>('violet');
+  readonly primaryColor = signal<PrimaryColor>('cyan');
   readonly language = signal<AppLanguage>(this.languageService.currentLang());
 
   readonly availableColors: ColorOption[] = [
+    { id: 'cyan', name: 'Cian', bgClass: 'bg-cyan-500', hex: '#28BBC9' },
     { id: 'violet', name: 'Violeta', bgClass: 'bg-violet-600', hex: '#5E4DA2' },
     { id: 'indigo', name: 'Índigo', bgClass: 'bg-indigo-500', hex: '#4F46E5' },
     { id: 'blue', name: 'Azul', bgClass: 'bg-blue-500', hex: '#2563EB' },

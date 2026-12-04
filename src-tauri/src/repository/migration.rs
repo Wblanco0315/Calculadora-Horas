@@ -12,7 +12,7 @@ pub(crate) fn init_tables(conn: &Connection) -> Result<()> {
             openproject_url TEXT NOT NULL,
             openproject_token TEXT NOT NULL,
             theme_mode TEXT NOT NULL DEFAULT 'system',
-            primary_color TEXT NOT NULL DEFAULT 'indigo',
+            primary_color TEXT NOT NULL DEFAULT 'cyan',
             is_configured INTEGER NOT NULL DEFAULT 0,
             schedule_json TEXT,
             language TEXT NOT NULL DEFAULT 'es',
