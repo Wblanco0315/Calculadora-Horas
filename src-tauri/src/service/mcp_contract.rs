@@ -11,8 +11,9 @@
 //! Prompt changes need no bump: `rules_version` is a hash of the prompt.
 
 use std::path::PathBuf;
+use std::time::Duration;
 
-use tauri::{AppHandle, Manager};
+use tauri::{AppHandle, Emitter, Manager};
 
 use crate::model::mcp::{McpConnectionStatus, McpContract, McpRuntime};
 
@@ -26,6 +27,7 @@ const SYSTEM_PROMPT: &str = include_str!("../../resources/mcp/system-prompt.md")
 pub(crate) const CONTRACT_FILE: &str = "mcp-contract.json";
 pub(crate) const RUNTIME_FILE: &str = "mcp-runtime.json";
 const LATEST_FILE: &str = "mcp-latest.json";
+pub(crate) const LATEST_CHECK_INTERVAL: Duration = Duration::from_secs(60 * 60);
 /// Files the app injected the AI rules block into; refreshed on every start.
 pub(crate) const RULES_TARGETS_FILE: &str = "mcp-rules-targets.json";
 
@@ -111,9 +113,14 @@ pub(crate) async fn refresh_min_mcp_version(app: &AppHandle) -> Result<(), Strin
         .and_then(|v| v.as_object())
         .ok_or("npm response without versions")?;
     let latest = newest_release(versions, package_major()).ok_or("no release for the package major")?;
+    if min_mcp_version(app) == latest {
+        return Ok(());
+    }
     let json = serde_json::json!({ "version": latest }).to_string();
     std::fs::write(app_data_file(app, LATEST_FILE), json).map_err(|e| e.to_string())?;
-    write_contract_file(app)
+    write_contract_file(app)?;
+    let _ = app.emit("mcp-event", &serde_json::json!({ "event": "contract_updated" }));
+    Ok(())
 }
 
 /// Writes `mcp-contract.json` for the MCP server. Called on every app start.
