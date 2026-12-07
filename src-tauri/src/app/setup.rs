@@ -18,6 +18,12 @@ pub(crate) fn setup(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
     if let Err(e) = mcp_contract::write_contract_file(handle) {
         log::error!("[PocketProject MCP] Failed to write contract file: {}", e);
     }
+    let contract_handle = handle.clone();
+    tauri::async_runtime::spawn(async move {
+        if let Err(e) = mcp_contract::refresh_min_mcp_version(&contract_handle).await {
+            log::warn!("[PocketProject MCP] Could not fetch the latest MCP version: {}", e);
+        }
+    });
 
     // Keep every project's injected AI rules in sync with the prompt of this app version
     let rules_handle = handle.clone();

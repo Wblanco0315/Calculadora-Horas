@@ -215,7 +215,7 @@ fn ping_body(app: &AppHandle) -> serde_json::Value {
         "app": "pocketproject",
         "version": app.package_info().version.to_string(),
         "protocolVersion": mcp_contract::MCP_PROTOCOL_VERSION,
-        "minMcpVersion": mcp_contract::MIN_MCP_VERSION,
+        "minMcpVersion": mcp_contract::min_mcp_version(app),
         "rulesVersion": mcp_contract::rules_version(),
         "capabilities": {
             "operations": mcp_api::OPERATIONS,

@@ -7,8 +7,8 @@
 //!   version is in use and whether it is compatible.
 //!
 //! Bump `MCP_PROTOCOL_VERSION` whenever the SQLite schema, IPC endpoints or tool semantics change in
-//! a way an older MCP cannot handle, and raise `MIN_MCP_VERSION` to the first MCP release that
-//! supports it. Prompt changes need no bump: `rules_version` is a hash of the prompt.
+//! a way an older MCP cannot handle. The minimum MCP version is read from npm, not hardcoded.
+//! Prompt changes need no bump: `rules_version` is a hash of the prompt.
 
 use std::path::PathBuf;
 
@@ -16,19 +16,16 @@ use tauri::{AppHandle, Manager};
 
 use crate::model::mcp::{McpConnectionStatus, McpContract, McpRuntime};
 
-/// 2: the MCP talks to OpenProject and SQLite only through the app (`/api`, `/action`).
-/// 2.1.0 adds `get_my_tickets` and `sync_time_entries` (`/api/my_tickets`, action `sync_time_entries`), which
-/// the system prompt relies on. 2.2.0 adds `get_ticket_relations` and `draft_ticket_comment_edit`, and 2.3.0
-/// adds `get_notifications` and `mark_notifications_read`.
 pub(crate) const MCP_PROTOCOL_VERSION: u32 = 2;
-pub(crate) const MIN_MCP_VERSION: &str = "2.3.0";
 /// Major-version spec: `npx` picks the newest compatible release on every client start.
 pub(crate) const MCP_PACKAGE_SPEC: &str = "pocketproject-mcp@2";
+const NPM_PACKAGE_URL: &str = "https://registry.npmjs.org/pocketproject-mcp";
 
 const SYSTEM_PROMPT: &str = include_str!("../../resources/mcp/system-prompt.md");
 
 pub(crate) const CONTRACT_FILE: &str = "mcp-contract.json";
 pub(crate) const RUNTIME_FILE: &str = "mcp-runtime.json";
+const LATEST_FILE: &str = "mcp-latest.json";
 /// Files the app injected the AI rules block into; refreshed on every start.
 pub(crate) const RULES_TARGETS_FILE: &str = "mcp-rules-targets.json";
 
@@ -51,7 +48,7 @@ pub(crate) fn contract(app: &AppHandle) -> McpContract {
     McpContract {
         app_version: app.package_info().version.to_string(),
         protocol_version: MCP_PROTOCOL_VERSION,
-        min_mcp_version: MIN_MCP_VERSION.to_string(),
+        min_mcp_version: min_mcp_version(app),
         package_spec: MCP_PACKAGE_SPEC.to_string(),
         rules_version: rules_version(),
         rules: system_prompt(),
@@ -62,6 +59,61 @@ pub(crate) fn app_data_file(app: &AppHandle, name: &str) -> PathBuf {
     let dir = app.path().app_data_dir().unwrap_or_else(|_| PathBuf::from("."));
     let _ = std::fs::create_dir_all(&dir);
     dir.join(name)
+}
+
+fn package_major() -> u64 {
+    MCP_PACKAGE_SPEC
+        .rsplit('@')
+        .next()
+        .and_then(|major| major.parse().ok())
+        .unwrap_or(0)
+}
+
+fn major_of(version: &str) -> Option<u64> {
+    version.trim_start_matches('v').split('.').next()?.parse().ok()
+}
+
+pub(crate) fn min_mcp_version(app: &AppHandle) -> String {
+    std::fs::read_to_string(app_data_file(app, LATEST_FILE))
+        .ok()
+        .and_then(|raw| serde_json::from_str::<serde_json::Value>(&raw).ok())
+        .and_then(|json| json.get("version")?.as_str().map(str::to_string))
+        .filter(|version| major_of(version) == Some(package_major()))
+        .unwrap_or_else(|| format!("{}.0.0", package_major()))
+}
+
+fn newest_release(versions: &serde_json::Map<String, serde_json::Value>, major: u64) -> Option<String> {
+    versions
+        .keys()
+        .filter(|version| !version.contains('-') && major_of(version) == Some(major))
+        .fold(None, |best: Option<&String>, version| match best {
+            Some(current) if is_version_at_least(current, version) => Some(current),
+            _ => Some(version),
+        })
+        .cloned()
+}
+
+pub(crate) async fn refresh_min_mcp_version(app: &AppHandle) -> Result<(), String> {
+    let client = crate::openproject::client::build_http_client(15)?;
+    let packument: serde_json::Value = client
+        .get(NPM_PACKAGE_URL)
+        .header("Accept", "application/vnd.npm.install-v1+json")
+        .send()
+        .await
+        .map_err(|e| e.to_string())?
+        .error_for_status()
+        .map_err(|e| e.to_string())?
+        .json()
+        .await
+        .map_err(|e| e.to_string())?;
+    let versions = packument
+        .get("versions")
+        .and_then(|v| v.as_object())
+        .ok_or("npm response without versions")?;
+    let latest = newest_release(versions, package_major()).ok_or("no release for the package major")?;
+    let json = serde_json::json!({ "version": latest }).to_string();
+    std::fs::write(app_data_file(app, LATEST_FILE), json).map_err(|e| e.to_string())?;
+    write_contract_file(app)
 }
 
 /// Writes `mcp-contract.json` for the MCP server. Called on every app start.
@@ -76,7 +128,7 @@ pub(crate) fn connection_status(app: &AppHandle) -> Option<McpConnectionStatus> 
     let runtime: McpRuntime = serde_json::from_str(&raw).ok()?;
     let reason = if runtime.protocol_version != MCP_PROTOCOL_VERSION {
         Some("protocol_mismatch".to_string())
-    } else if !is_version_at_least(&runtime.mcp_version, MIN_MCP_VERSION) {
+    } else if !is_version_at_least(&runtime.mcp_version, &min_mcp_version(app)) {
         Some("mcp_outdated".to_string())
     } else {
         None
@@ -120,6 +172,16 @@ mod tests {
         assert!(is_version_at_least("1.10.0", "1.9.9"));
         assert!(is_version_at_least("v2.0.0-beta.1", "1.1.0"));
         assert!(!is_version_at_least("1.0.5", "1.1.0"));
+    }
+
+    #[test]
+    fn picks_newest_release_of_major() {
+        let versions = serde_json::json!({
+            "2.1.0": {}, "2.10.0": {}, "2.3.0": {}, "2.11.0-beta.1": {}, "3.0.0": {}, "1.9.0": {}
+        });
+        let versions = versions.as_object().unwrap();
+        assert_eq!(newest_release(versions, 2).as_deref(), Some("2.10.0"));
+        assert_eq!(newest_release(versions, 4), None);
     }
 
     #[test]
