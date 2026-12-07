@@ -1,8 +1,12 @@
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { Injectable, computed, effect, inject, signal } from '@angular/core';
 import { invoke, isTauri } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { McpClientStatus, McpInstallResult, McpStatus } from '../interfaces/mcp.interface';
 import { StorageService } from './storage.service';
+import { NotificationAlertService } from './notification-alert.service';
+import { LanguageService } from './language.service';
+
+const NOTIFIED_SITUATION_KEY = 'pocketproject.mcp.notifiedSituation';
 
 /**
  * App <-> pocketproject-mcp compatibility, shared by the settings panel and the global
@@ -11,11 +15,14 @@ import { StorageService } from './storage.service';
  * An update is required when the last MCP that started on this machine is incompatible with this app
  * version (`protocol_mismatch` or `mcp_outdated`, e.g. after a new MCP release)
  * or when a configured AI client still points to an old package spec. The status is checked on app
- * start and every time an MCP server announces itself (`mcp_hello`).
+ * start, every time an MCP server announces itself (`mcp_hello`) and when the hourly npm check
+ * raises the minimum version (`contract_updated`).
  */
 @Injectable({ providedIn: 'root' })
 export class McpCompatibilityService {
   private readonly storageService = inject(StorageService);
+  private readonly notificationAlert = inject(NotificationAlertService);
+  private readonly languageService = inject(LanguageService);
   private started = false;
   /** Situation the user postponed with "Later"; the dialog comes back when it changes or on restart. */
   private readonly dismissedKey = signal<string | null>(null);
@@ -56,6 +63,24 @@ export class McpCompatibilityService {
     return key !== null && key !== this.dismissedKey() && this.storageService.isConfigured();
   });
 
+  constructor() {
+    effect(() => {
+      const key = this.situationKey();
+      const contract = this.status()?.contract;
+      if (key === null || !contract || !this.storageService.isConfigured()) return;
+      try {
+        if (localStorage.getItem(NOTIFIED_SITUATION_KEY) === key) return;
+        localStorage.setItem(NOTIFIED_SITUATION_KEY, key);
+      } catch {
+        return;
+      }
+      void this.notificationAlert.notifySystem(
+        this.languageService.t('mcpUpdate.title'),
+        this.languageService.t('mcpUpdate.osBody', { version: contract.minMcpVersion }),
+      );
+    });
+  }
+
   /** Loads the status and listens for MCP servers starting (called once by `AppComponent`). */
   start(): void {
     if (this.started || !isTauri()) return;
@@ -63,7 +88,8 @@ export class McpCompatibilityService {
     void this.refresh();
     // pocketproject-mcp writes mcp-runtime.json and posts `mcp_hello` to /notify when it starts.
     listen<{ event?: string }>('mcp-event', (event) => {
-      if (event.payload?.event === 'mcp_hello') void this.refresh();
+      const name = event.payload?.event;
+      if (name === 'mcp_hello' || name === 'contract_updated') void this.refresh();
     }).catch((err) => console.warn('Could not listen to MCP events:', err));
   }
 

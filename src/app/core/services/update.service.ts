@@ -3,6 +3,11 @@ import { isTauri } from '@tauri-apps/api/core';
 import { getVersion } from '@tauri-apps/api/app';
 import { check, Update, DownloadEvent } from '@tauri-apps/plugin-updater';
 import { relaunch } from '@tauri-apps/plugin-process';
+import { NotificationAlertService } from './notification-alert.service';
+import { LanguageService } from './language.service';
+
+const CHECK_INTERVAL_MS = 60 * 60 * 1000;
+const NOTIFIED_VERSION_KEY = 'pocketproject.update.notifiedVersion';
 
 export type UpdateStatus = 'idle' | 'checking' | 'available' | 'up-to-date' | 'downloading' | 'installing' | 'error';
 
@@ -23,7 +28,11 @@ export class UpdateService {
   readonly lastCheckDate = signal<Date | null>(null);
   readonly status = signal<UpdateStatus>('idle');
 
+  private readonly notificationAlert = inject(NotificationAlertService);
+  private readonly languageService = inject(LanguageService);
   private pendingUpdate: Update | null = null;
+  private modalShownVersion: string | null = null;
+  private checkTimer: ReturnType<typeof setInterval> | null = null;
 
   constructor() {
     this.initVersion();
@@ -40,6 +49,12 @@ export class UpdateService {
         console.warn('Error fetching Tauri app version:', err);
       }
     }
+  }
+
+  startPeriodicCheck(): void {
+    if (this.checkTimer) return;
+    void this.checkForUpdates(true);
+    this.checkTimer = setInterval(() => void this.checkForUpdates(true), CHECK_INTERVAL_MS);
   }
 
   /**
@@ -74,7 +89,11 @@ export class UpdateService {
         this.updateBody.set(update.body || '');
         this.updateDate.set(update.date || '');
         this.status.set('available');
-        this.showUpdateModal.set(true);
+        if (!silent || this.modalShownVersion !== update.version) {
+          this.modalShownVersion = update.version;
+          this.showUpdateModal.set(true);
+        }
+        this.notifyOnce(update.version);
         return true;
       } else {
         if (this.pendingUpdate) {
@@ -146,6 +165,19 @@ export class UpdateService {
       this.status.set('error');
       this.isDownloading.set(false);
     }
+  }
+
+  private notifyOnce(version: string): void {
+    try {
+      if (localStorage.getItem(NOTIFIED_VERSION_KEY) === version) return;
+      localStorage.setItem(NOTIFIED_VERSION_KEY, version);
+    } catch {
+      return;
+    }
+    void this.notificationAlert.notifySystem(
+      this.languageService.t('updater.title'),
+      this.languageService.t('updater.message', { version }),
+    );
   }
 
   dismissModal(): void {
