@@ -18,9 +18,10 @@ use crate::model::mcp::{McpConnectionStatus, McpContract, McpRuntime};
 
 /// 2: the MCP talks to OpenProject and SQLite only through the app (`/api`, `/action`).
 /// 2.1.0 adds `get_my_tickets` and `sync_time_entries` (`/api/my_tickets`, action `sync_time_entries`), which
-/// the system prompt relies on.
+/// the system prompt relies on. 2.2.0 adds `get_ticket_relations` and `draft_ticket_comment_edit`, and 2.3.0
+/// adds `get_notifications` and `mark_notifications_read`.
 pub(crate) const MCP_PROTOCOL_VERSION: u32 = 2;
-pub(crate) const MIN_MCP_VERSION: &str = "2.1.0";
+pub(crate) const MIN_MCP_VERSION: &str = "2.3.0";
 /// Major-version spec: `npx` picks the newest compatible release on every client start.
 pub(crate) const MCP_PACKAGE_SPEC: &str = "pocketproject-mcp@2";
 
