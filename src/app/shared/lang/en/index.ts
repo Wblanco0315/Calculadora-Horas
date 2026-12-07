@@ -188,6 +188,7 @@ export const en = {
     to: 'to',
   },
   colors: {
+    cyan: 'Cyan',
     indigo: 'Indigo',
     blue: 'Blue',
     emerald: 'Emerald',

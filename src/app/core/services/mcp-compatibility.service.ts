@@ -9,7 +9,7 @@ import { StorageService } from './storage.service';
  * "update your MCP" dialog.
  *
  * An update is required when the last MCP that started on this machine is incompatible with this app
- * version (`protocol_mismatch` or `mcp_outdated`, e.g. after an app update raised `MIN_MCP_VERSION`)
+ * version (`protocol_mismatch` or `mcp_outdated`, e.g. after a new MCP release)
  * or when a configured AI client still points to an old package spec. The status is checked on app
  * start and every time an MCP server announces itself (`mcp_hello`).
  */
