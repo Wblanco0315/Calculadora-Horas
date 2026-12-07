@@ -90,6 +90,11 @@ export class NotificationAlertService {
     return true;
   }
 
+  async notifySystem(title: string, body: string): Promise<void> {
+    if (!this.available || !(await this.ensurePermission())) return;
+    sendNotification({ title, body });
+  }
+
   private async alert(items: OpenprojectNotification[]): Promise<void> {
     const { enabled, reasons } = this.preference();
     if (!enabled) return;

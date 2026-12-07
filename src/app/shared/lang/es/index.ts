@@ -515,6 +515,7 @@ export const es = {
   },
   mcpUpdate: {
     title: 'Actualiza tu MCP',
+    osBody: 'Tu asistente de IA necesita pocketproject-mcp v{version} o superior. Abre PocketProject para actualizarlo.',
     installed: 'MCP instalado',
     required: 'Requerido',
     reasonOutdated: 'PocketProject v{app} necesita pocketproject-mcp v{version} o superior. Hasta que lo actualices, tu asistente de IA puede fallar o no ver las funciones nuevas.',

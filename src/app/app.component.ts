@@ -52,10 +52,7 @@ export class AppComponent implements OnInit {
       hideAppLoader();
     }
 
-    // Check for updates in the background on startup
-    this.updateService.checkForUpdates(true).catch((err) => {
-      console.warn('Silent update check failed:', err);
-    });
+    this.updateService.startPeriodicCheck();
   }
 
   protected isLoaded: boolean = false;
