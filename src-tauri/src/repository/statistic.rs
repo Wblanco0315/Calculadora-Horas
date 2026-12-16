@@ -43,14 +43,14 @@ pub(crate) fn init_tables(conn: &Connection) -> Result<()> {
 /// than `from` and records the refresh time. Rows of another `account` are dropped whatever their date.
 pub(crate) fn replace_time_entry_statistics(
     conn: &mut Connection,
-    account: &str,
+    account: i64,
     from: &str,
     to: &str,
     rows: &[DailyProjectStatistic],
     refreshed_at: i64,
 ) -> Result<()> {
     let tx = conn.transaction()?;
-    if load_meta(&tx, ACCOUNT_KEY)?.as_deref() != Some(account) {
+    if load_account(&tx)? != Some(account) {
         tx.execute("DELETE FROM time_entry_daily_statistic", [])?;
     }
     tx.execute(
@@ -106,8 +106,8 @@ pub(crate) fn load_refreshed_at(conn: &Connection) -> Result<Option<i64>> {
 }
 
 /// Account the cached rows belong to.
-pub(crate) fn load_account(conn: &Connection) -> Result<Option<String>> {
-    load_meta(conn, ACCOUNT_KEY)
+pub(crate) fn load_account(conn: &Connection) -> Result<Option<i64>> {
+    Ok(load_meta(conn, ACCOUNT_KEY)?.and_then(|v| v.parse().ok()))
 }
 
 fn load_meta(conn: &Connection, key: &str) -> Result<Option<String>> {
@@ -116,10 +116,11 @@ fn load_meta(conn: &Connection, key: &str) -> Result<Option<String>> {
 }
 
 /// Local activities not uploaded to OpenProject yet (any date).
-pub(crate) fn load_unsynced(conn: &Connection) -> Result<UnsyncedStatistic> {
+pub(crate) fn load_unsynced(conn: &Connection, account: i64) -> Result<UnsyncedStatistic> {
     conn.query_row(
-        "SELECT COALESCE(SUM(minutes), 0), COUNT(*) FROM activities WHERE COALESCE(synced, 0) = 0",
-        [],
+        "SELECT COALESCE(SUM(minutes), 0), COUNT(*) FROM activities
+         WHERE account_id = ?1 AND COALESCE(synced, 0) = 0",
+        params![account],
         |r| {
             Ok(UnsyncedStatistic {
                 minutes: r.get(0)?,
@@ -129,9 +130,9 @@ pub(crate) fn load_unsynced(conn: &Connection) -> Result<UnsyncedStatistic> {
     )
 }
 
-pub(crate) fn count_ai_activities(conn: &Connection) -> Result<i32> {
-    let mut stmt = conn.prepare("SELECT COUNT(*) FROM activities WHERE created_by_ai = 1")?;
-    let count: i32 = stmt.query_row([], |r| r.get(0))?;
+pub(crate) fn count_ai_activities(conn: &Connection, account: i64) -> Result<i32> {
+    let mut stmt = conn.prepare("SELECT COUNT(*) FROM activities WHERE account_id = ?1 AND created_by_ai = 1")?;
+    let count: i32 = stmt.query_row(params![account], |r| r.get(0))?;
     Ok(count)
 }
 
@@ -160,7 +161,7 @@ mod tests {
         let mut conn = setup();
         replace_time_entry_statistics(
             &mut conn,
-            "a",
+            1,
             "2026-08-01",
             "2026-08-31",
             &[row("2026-08-05", Some("1"), 60), row("2026-08-06", None, 30)],
@@ -170,7 +171,7 @@ mod tests {
         assert_eq!(load_time_entry_statistics(&conn, "2026-01-01").unwrap().len(), 2);
 
         // Next refresh starts later: 2026-08-05 falls out of the window, 2026-08-06 is replaced.
-        replace_time_entry_statistics(&mut conn, "a", "2026-08-06", "2026-09-06", &[row("2026-09-01", Some("2"), 45)], 2)
+        replace_time_entry_statistics(&mut conn, 1, "2026-08-06", "2026-09-06", &[row("2026-09-01", Some("2"), 45)], 2)
             .unwrap();
         let rows = load_time_entry_statistics(&conn, "2026-01-01").unwrap();
         assert_eq!(rows, vec![row("2026-09-01", Some("2"), 45)]);
@@ -181,10 +182,10 @@ mod tests {
     fn another_account_replaces_every_row() {
         let mut conn = setup();
         let future = [row("2026-12-31", Some("1"), 60)];
-        replace_time_entry_statistics(&mut conn, "a", "2026-08-01", "2026-12-31", &future, 1).unwrap();
-        replace_time_entry_statistics(&mut conn, "b", "2026-08-01", "2026-08-31", &[], 2).unwrap();
+        replace_time_entry_statistics(&mut conn, 1, "2026-08-01", "2026-12-31", &future, 1).unwrap();
+        replace_time_entry_statistics(&mut conn, 2, "2026-08-01", "2026-08-31", &[], 2).unwrap();
         assert!(load_time_entry_statistics(&conn, "2026-01-01").unwrap().is_empty());
-        assert_eq!(load_account(&conn).unwrap().as_deref(), Some("b"));
+        assert_eq!(load_account(&conn).unwrap(), Some(2));
     }
 
     #[test]
@@ -197,7 +198,7 @@ mod tests {
                 ('c', 'x', 15, '2026-11-02', 0, 'now');",
         )
         .unwrap();
-        let unsynced = load_unsynced(&conn).unwrap();
+        let unsynced = load_unsynced(&conn, 0).unwrap();
         assert_eq!(unsynced.minutes, 45);
         assert_eq!(unsynced.entry_count, 2);
     }

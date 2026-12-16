@@ -12,10 +12,11 @@ import {
 } from '../interfaces/config.interface';
 import { ThemeService, COLOR_STORAGE_KEY, THEME_STORAGE_KEY } from './theme.service';
 import { LanguageService } from './language.service';
+import { FAVORITES_STORAGE_KEY, LEGACY_STORAGE_KEY } from '../utils/storage-key.util';
 
 const CONFIG_STORAGE_KEY = 'pocketproject_config_storage';
+/** Recent searches of the sidebar. */
 export const RECENT_SEARCH_KEY = 'pocketproject.sidebar.recentSearches';
-const LEGACY_STORAGE_KEY = 'calculadora_horas_data';
 const LEGACY_THEME_KEY = 'calculadora_horas_theme';
 
 /** Identifies the OpenProject server and account, ignoring how the URL was typed. */
@@ -375,10 +376,14 @@ export class StorageService {
   async saveConfig(newConfig: AppConfig): Promise<boolean> {
     const previous = this.config();
     const connectionChanged = previous.is_configured && connectionKey(previous) !== connectionKey(newConfig);
+    // The login identifies the account that owns the local data. If the server does not answer now,
+    // it is fetched again when the configuration loads.
+    const profile = connectionChanged
+      ? await this.testConnection(newConfig.openproject_url, newConfig.openproject_token).catch(() => null)
+      : null;
     const configWithJson: AppConfig = {
       ...newConfig,
-      // The name of the new account is fetched again when the configuration loads.
-      ...(connectionChanged ? { user_name: '', user_login: '' } : {}),
+      ...(connectionChanged ? { user_name: profile?.user_name ?? '', user_login: profile?.user_login ?? '' } : {}),
       is_configured: true,
       schedule_json: newConfig.schedule ? JSON.stringify(newConfig.schedule) : undefined,
     };
@@ -393,6 +398,9 @@ export class StorageService {
         localStorage.setItem(THEME_STORAGE_KEY, configWithJson.theme_mode);
       }
     }
+
+    // The copy of the previous account must not be restored into the new one.
+    if (connectionChanged && this.isTauriApp()) localStorage.setItem(FAVORITES_STORAGE_KEY, '[]');
 
     // 2. Save persistently to SQLite database if in Tauri
     if (this.isTauriApp()) {

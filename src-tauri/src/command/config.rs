@@ -5,6 +5,7 @@ use tauri::AppHandle;
 use crate::model::config::AppConfig;
 use crate::repository::connection::{self, open_connection};
 use crate::repository::config;
+use crate::service;
 
 #[tauri::command]
 pub(crate) fn get_app_config(app: AppHandle) -> Result<Option<AppConfig>, String> {
@@ -14,8 +15,7 @@ pub(crate) fn get_app_config(app: AppHandle) -> Result<Option<AppConfig>, String
 
 #[tauri::command]
 pub(crate) fn save_app_config(app: AppHandle, config: AppConfig) -> Result<(), String> {
-    let conn = open_connection(&app).map_err(|e| e.to_string())?;
-    config::save_config(&conn, &config).map_err(|e| e.to_string())
+    service::config::save(&app, &config)
 }
 
 #[tauri::command]

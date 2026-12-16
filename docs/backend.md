@@ -49,6 +49,7 @@ src-tauri/src/
 │   ├── bitbucket.rs        Bitbucket account credentials (own table, no workspace), connection test, account workspaces (`/user/workspaces`; the old `/workspaces` and `/user/permissions/workspaces` were removed by Atlassian) and repositories
 │   ├── board.rs            Board discovery and column/query loading
 │   ├── board_move.rs       Column move + query order delta (build_query_order_delta)
+│   ├── config.rs           Saves the configuration; on an account change pauses the timers of the previous one
 │   ├── connection.rs
 │   ├── mcp.rs              MCP config injection into AI clients, versioned AI rules block per project (registered and refreshed on startup), client/rules status
 │   ├── mcp_api.rs          MCP local API: operation dispatch (local first, then OpenProject), lock_version / user_authorized / same-origin guards, interface actions
@@ -78,6 +79,7 @@ src-tauri/src/
 │   ├── client.rs           Basic auth (email + API token), GET with stable error codes, `next` pagination, path segment encoding
 │   └── parse.rs            Repository, workspace, pull request, branch and commit parsing, whole-number ticket matching, q-literal escaping
 ├── repository/             SQLite access, one file per table or aggregate
+│   ├── account.rs          openproject_account table: owner (server + login) of the local activities, favorites and cached statistics
 │   ├── activity.rs         activities table (purge of synced activities older than the retention window)
 │   ├── bitbucket_config.rs bitbucket_config table (single row; kept out of app_config so whole-config saves never clear it)
 │   ├── config.rs           app_config table

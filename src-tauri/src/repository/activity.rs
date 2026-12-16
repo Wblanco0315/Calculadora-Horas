@@ -5,7 +5,7 @@ use rusqlite::{params, Connection, Result};
 use crate::model::activity::ActivityRecord;
 use crate::repository::connection::chrono_now;
 
-pub(crate) fn load_activities(conn: &Connection, date: Option<&str>) -> Result<Vec<ActivityRecord>> {
+pub(crate) fn load_activities(conn: &Connection, account: i64, date: Option<&str>) -> Result<Vec<ActivityRecord>> {
     let query = match date {
         Some(_) => {
             "SELECT id, name, minutes, seconds, date, project_id, project_name,
@@ -13,7 +13,7 @@ pub(crate) fn load_activities(conn: &Connection, date: Option<&str>) -> Result<V
                     version_id, version_name, board_id, board_column_id, board_column_name,
                     synced, timer_seconds, timer_state, created_at, activity_type_id, activity_type_name,
                     timer_last_started, created_by_ai
-             FROM activities WHERE date = ?1 ORDER BY created_at ASC"
+             FROM activities WHERE account_id = ?1 AND date = ?2 ORDER BY created_at ASC"
         }
         None => {
             "SELECT id, name, minutes, seconds, date, project_id, project_name,
@@ -21,14 +21,14 @@ pub(crate) fn load_activities(conn: &Connection, date: Option<&str>) -> Result<V
                     version_id, version_name, board_id, board_column_id, board_column_name,
                     synced, timer_seconds, timer_state, created_at, activity_type_id, activity_type_name,
                     timer_last_started, created_by_ai
-             FROM activities ORDER BY date DESC, created_at ASC"
+             FROM activities WHERE account_id = ?1 ORDER BY date DESC, created_at ASC"
         }
     };
 
     let mut stmt = conn.prepare(query)?;
     let mut rows = match date {
-        Some(d) => stmt.query(params![d])?,
-        None => stmt.query([])?,
+        Some(d) => stmt.query(params![account, d])?,
+        None => stmt.query(params![account])?,
     };
 
     let mut activities = Vec::new();
@@ -67,7 +67,8 @@ pub(crate) fn load_activities(conn: &Connection, date: Option<&str>) -> Result<V
     Ok(activities)
 }
 
-pub(crate) fn save_activity(conn: &Connection, act: &ActivityRecord) -> Result<()> {
+/// Inserts or updates an activity; an existing one keeps its account.
+pub(crate) fn save_activity(conn: &Connection, account: i64, act: &ActivityRecord) -> Result<()> {
     let now = chrono_now();
     let created = act.created_at.clone().unwrap_or(now);
     let is_synced = if act.synced.unwrap_or(false) { 1 } else { 0 };
@@ -78,8 +79,8 @@ pub(crate) fn save_activity(conn: &Connection, act: &ActivityRecord) -> Result<(
             id, name, minutes, seconds, date, project_id, project_name, ticket, ticket_title,
             status_id, status_name, status_color, version_id, version_name,
             board_id, board_column_id, board_column_name, synced, timer_seconds,
-            timer_state, created_at, activity_type_id, activity_type_name, timer_last_started, created_by_ai
-        ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?24, ?25)
+            timer_state, created_at, activity_type_id, activity_type_name, timer_last_started, created_by_ai, account_id
+        ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?24, ?25, ?26)
         ON CONFLICT(id) DO UPDATE SET
             name = excluded.name,
             minutes = excluded.minutes,
@@ -130,6 +131,7 @@ pub(crate) fn save_activity(conn: &Connection, act: &ActivityRecord) -> Result<(
             act.activity_type_name,
             act.timer_last_started,
             is_created_by_ai,
+            account,
         ],
     )?;
     Ok(())
@@ -140,9 +142,21 @@ pub(crate) fn delete_activity(conn: &Connection, id: &str) -> Result<()> {
     Ok(())
 }
 
-pub(crate) fn clear_activities_for_date(conn: &Connection, date: &str) -> Result<()> {
-    conn.execute("DELETE FROM activities WHERE date = ?1", params![date])?;
+pub(crate) fn clear_activities_for_date(conn: &Connection, account: i64, date: &str) -> Result<()> {
+    conn.execute("DELETE FROM activities WHERE account_id = ?1 AND date = ?2", params![account, date])?;
     Ok(())
+}
+
+/// Stops the running timers of an account, keeping the time counted until `now_ms`.
+pub(crate) fn pause_running_timers(conn: &Connection, account: i64, now_ms: i64) -> Result<usize> {
+    conn.execute(
+        "UPDATE activities
+         SET timer_seconds = COALESCE(timer_seconds, 0)
+                 + MAX(0, (?2 - COALESCE(timer_last_started, ?2)) / 1000),
+             timer_state = 'paused', timer_last_started = NULL
+         WHERE account_id = ?1 AND timer_state = 'running'",
+        params![account, now_ms],
+    )
 }
 
 /// Local retention: deletes activities dated before `before` (`YYYY-MM-DD`) that are already in

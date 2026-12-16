@@ -1,5 +1,6 @@
 //! SQLite persistence, one module per table or aggregate.
 
+pub(crate) mod account;
 pub(crate) mod activity;
 pub(crate) mod bitbucket_config;
 pub(crate) mod code_link;
