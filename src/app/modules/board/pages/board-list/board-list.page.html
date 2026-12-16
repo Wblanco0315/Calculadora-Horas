@@ -29,7 +29,7 @@
     </div>
   } @else {
     <p-table
-      class="block min-h-48 flex-1"
+      class="block min-h-48 flex-1 overflow-hidden rounded-lg border border-slate-300 bg-(--p-datatable-row-background) dark:border-zinc-700"
       [value]="rows()"
       [rowHover]="true"
       [scrollable]="true"
@@ -41,6 +41,7 @@
       sortField="name"
       [sortOrder]="1"
       styleClass="p-datatable-sm"
+      paginatorStyleClass="rounded-none! border-t! border-b-0!"
     >
       <ng-template #header>
         <tr>

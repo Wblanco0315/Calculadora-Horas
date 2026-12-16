@@ -1,8 +1,13 @@
+/* PrimeNG sets the body cell font from this variable, over any `td` rule. */
+p-table {
+  --p-datatable-body-cell-font-size: 1rem;
+}
+
 th,
 td {
   white-space: nowrap;
-  font-size: 0.75rem;
-  line-height: 1rem;
+  font-size: 1rem;
+  line-height: 1.5rem;
 }
 
 .board-list-th {
