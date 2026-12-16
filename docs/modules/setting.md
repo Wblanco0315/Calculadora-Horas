@@ -26,6 +26,7 @@ src/app/modules/setting/
 - **Guardar**: un único botón guarda todas las pestañas.
   - `layout="compact"` (ventana compacta, `/setup?edit=true`): botón **Cerrar**; al guardar (`saveSettings()`) o cerrar, `WindowService.returnToCompact()` vuelve a `/compact` sin tocar el tamaño, la posición ni el maximizado de la ventana.
   - `layout="full"` (dashboard): sin botón Cerrar; `saveSettings()` guarda sin cambiar de ventana y muestra el toast `toast.settingsSaved`.
+- **Cambio de URL o de token de OpenProject**: `StorageService.saveConfig()` lo detecta (sin contar la barra final ni `/api/v3`), borra el nombre de usuario y las búsquedas recientes de la cuenta anterior y, al terminar de guardar, `WindowService.reloadInterface()` recarga la interfaz. Así se descartan todas las cachés en memoria (tableros, proyectos, estados, versiones, imágenes, notificaciones). Las actividades, los cronómetros y los favoritos viven en SQLite y se conservan.
 - **Responsive**: en compacto ocupa la ventana con contenido `max-w-4xl`; en completo se muestra como tarjeta con bordes dentro del dashboard, contenido `max-w-5xl` y la barra de pestañas con desplazamiento horizontal en anchos pequeños.
 
 ---

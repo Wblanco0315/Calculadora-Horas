@@ -42,7 +42,7 @@ import {
   tablerX,
   tablerBell,
 } from '@ng-icons/tabler-icons';
-import { StorageService } from '../../../../core/services/storage.service';
+import { RECENT_SEARCH_KEY, StorageService } from '../../../../core/services/storage.service';
 import { ThemeService } from '../../../../core/services/theme.service';
 import { LanguageService } from '../../../../core/services/language.service';
 import { WindowService } from '../../../../core/window/window.service';
@@ -771,7 +771,6 @@ function normalizeSearch(value: string): string {
   return value.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().trim();
 }
 
-const RECENT_SEARCH_KEY = 'pocketproject.sidebar.recentSearches';
 const RECENT_SEARCH_LIMIT = 5;
 
 function readRecentSearches(): string[] {

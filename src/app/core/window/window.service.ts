@@ -90,6 +90,11 @@ export class WindowService {
     await this.router.navigate(['/compact']);
   }
 
+  /** Restarts the interface (not the app), dropping everything it keeps in memory. */
+  reloadInterface(): void {
+    window.location.reload();
+  }
+
   private async switchMode(
     mode: AppViewMode,
     navigate: () => Promise<unknown>,

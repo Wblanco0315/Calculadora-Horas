@@ -488,8 +488,8 @@ export class SetupService {
     }
   }
 
-  /** Saves the settings draft (all tabs) without changing the window mode. Returns whether it saved. */
-  async saveSettings(): Promise<boolean> {
+  /** Saves the settings draft (all tabs) without changing the window mode. Returns null if it failed. */
+  async saveSettings(): Promise<{ connectionChanged: boolean } | null> {
     this.isSaving.set(true);
 
     const scheduleConfig: WorkScheduleConfig = {
@@ -517,17 +517,17 @@ export class SetupService {
     };
 
     try {
-      await this.storageService.saveConfig(configToSave);
+      const connectionChanged = await this.storageService.saveConfig(configToSave);
       if (this.bitbucketAvailable) {
         await this.bitbucketApi.saveConfig(this.bitbucketDraft());
       }
       this.themeService.setTheme(configToSave.theme_mode);
       this.themeService.setPrimaryColor(configToSave.primary_color);
-      return true;
+      return { connectionChanged };
     } catch (err) {
       console.error('Error al guardar configuración:', err);
       alert('Error guardando la configuración en la base de datos local SQLite.');
-      return false;
+      return null;
     } finally {
       this.isSaving.set(false);
     }

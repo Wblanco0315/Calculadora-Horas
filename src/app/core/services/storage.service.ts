@@ -14,8 +14,15 @@ import { ThemeService, COLOR_STORAGE_KEY, THEME_STORAGE_KEY } from './theme.serv
 import { LanguageService } from './language.service';
 
 const CONFIG_STORAGE_KEY = 'pocketproject_config_storage';
+export const RECENT_SEARCH_KEY = 'pocketproject.sidebar.recentSearches';
 const LEGACY_STORAGE_KEY = 'calculadora_horas_data';
 const LEGACY_THEME_KEY = 'calculadora_horas_theme';
+
+/** Identifies the OpenProject server and account, ignoring how the URL was typed. */
+function connectionKey(config: AppConfig): string {
+  const url = (config.openproject_url || '').trim().replace(/\/+$/, '').replace(/\/api\/v3$/, '');
+  return `${url}\n${(config.openproject_token || '').trim()}`;
+}
 
 @Injectable({
   providedIn: 'root',
@@ -361,9 +368,17 @@ export class StorageService {
     return cached;
   }
 
-  async saveConfig(newConfig: AppConfig): Promise<void> {
+  /**
+   * Saves the configuration. Returns whether the OpenProject server or account changed: the caller
+   * must then reload the interface (`WindowService.reloadInterface`) to drop the previous data.
+   */
+  async saveConfig(newConfig: AppConfig): Promise<boolean> {
+    const previous = this.config();
+    const connectionChanged = previous.is_configured && connectionKey(previous) !== connectionKey(newConfig);
     const configWithJson: AppConfig = {
       ...newConfig,
+      // The name of the new account is fetched again when the configuration loads.
+      ...(connectionChanged ? { user_name: '', user_login: '' } : {}),
       is_configured: true,
       schedule_json: newConfig.schedule ? JSON.stringify(newConfig.schedule) : undefined,
     };
@@ -389,11 +404,14 @@ export class StorageService {
       }
     }
 
+    if (connectionChanged) localStorage.removeItem(RECENT_SEARCH_KEY);
+
     this.config.set(configWithJson);
     this.isLoaded.set(true);
     this.themeService.setTheme(configWithJson.theme_mode);
     this.themeService.setPrimaryColor(configWithJson.primary_color);
     this.languageService.setLanguage(configWithJson.language);
+    return connectionChanged;
   }
 
   /**
@@ -473,6 +491,7 @@ export class StorageService {
       const res = await this.testConnection(targetUrl, targetToken);
       if (res.success && res.user_name) {
         const current = this.config();
+        if (current.openproject_token.trim() !== targetToken) return;
         if (current.user_name !== res.user_name || current.user_login !== res.user_login) {
           const updated: AppConfig = {
             ...current,
