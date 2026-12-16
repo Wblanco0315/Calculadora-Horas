@@ -4,6 +4,7 @@ import {
   BoardOption,
   BoardColumnDropPosition,
   BoardColumnOption,
+  BoardColumnRevision,
   BoardColumnSlot,
   BoardWorkPackageCard,
   BoardLocation,
@@ -163,7 +164,8 @@ export class BoardApiService {
 
   /**
    * Loads a board column by column: `onLayout` gets the column positions first, then `onColumn`
-   * runs as each one arrives (`null` if it failed). Throws if the layout cannot be loaded.
+   * runs as each one arrives (`null` if it failed). Cached columns are shown right away and then
+   * replaced by fresh ones. Throws if the layout cannot be loaded.
    */
   async loadBoardColumns(
     gridId: string,
@@ -176,39 +178,70 @@ export class BoardApiService {
     if (forceRefresh) this.dropColumnCache(gridId);
     const cached = this.boardColumnsCache.get(gridId);
     if (cached) {
-      handler.onLayout(cached);
+      handler.onLayout(
+        cached.map(({ queryId, widgetId, startColumn }) => ({ queryId, widgetId, startColumn }))
+      );
       cached.forEach((column) => handler.onColumn(column, column));
-      return;
     }
 
     const token = this.openprojectService.getToken();
     if (!token) return;
     const url = this.openprojectService.sanitizeUrl();
-    const headers = this.openprojectService.buildAuthHeaders(token);
-    const isTauri = this.openprojectService.isTauriApp();
-    const generation = this.cacheGeneration;
-
-    const slots = isTauri
+    const slots = this.openprojectService.isTauriApp()
       ? await invoke<BoardColumnSlot[]>('fetch_board_layout', { url, token, gridId })
-      : await this.fetchLayout(url, gridId, headers);
+      : await this.fetchLayout(url, gridId, this.openprojectService.buildAuthHeaders(token));
     handler.onLayout(slots);
 
-    const results = await Promise.all(
+    await Promise.all(
       slots.map(async (slot) => {
-        let column: BoardColumnOption | null = null;
-        try {
-          column = isTauri
-            ? await invoke<BoardColumnOption>('fetch_board_column', { url, token, slot })
-            : await this.fetchColumn(url, slot, headers);
-        } catch (err) {
+        const column = await this.getBoardColumn(slot).catch((err) => {
           console.warn(`Could not fetch board column ${slot.queryId}:`, err);
-        }
+          return null;
+        });
         handler.onColumn(slot, column);
-        return column;
       })
     );
-    const columns = results.filter((column) => column !== null);
-    if (columns.length === slots.length) this.cacheColumns(gridId, columns, generation);
+  }
+
+  async getBoardColumn(slot: BoardColumnSlot): Promise<BoardColumnOption> {
+    const token = this.openprojectService.getToken();
+    const url = this.openprojectService.sanitizeUrl();
+    return this.openprojectService.isTauriApp()
+      ? invoke<BoardColumnOption>('fetch_board_column', { url, token, slot })
+      : this.fetchColumn(url, slot, this.openprojectService.buildAuthHeaders(token));
+  }
+
+  /** Columns changed after `since`, in one light request (same check as OpenProject's boards). */
+  async getUpdatedColumns(queryIds: string[], since: Date): Promise<BoardColumnRevision[]> {
+    const token = this.openprojectService.getToken();
+    if (!token || queryIds.length === 0) return [];
+    const url = this.openprojectService.sanitizeUrl();
+    if (this.openprojectService.isTauriApp()) {
+      return invoke<BoardColumnRevision[]>('fetch_updated_board_columns', {
+        url,
+        token,
+        queryIds,
+        since: since.toISOString(),
+      });
+    }
+
+    const filters = JSON.stringify([
+      { id: { operator: '=', values: queryIds } },
+      { updatedAt: { operator: '<>d', values: [since.toISOString()] } },
+    ]);
+    const res = await fetch(`${url}/api/v3/queries?${new URLSearchParams({ filters })}`, {
+      headers: this.openprojectService.buildAuthHeaders(token),
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    const elements: Array<{ id: number; updatedAt?: string }> = data._embedded?.elements ?? [];
+    return elements.flatMap(({ id, updatedAt }) => (updatedAt ? [{ queryId: String(id), updatedAt }] : []));
+  }
+
+  /** Keeps the columns a board page is showing, so reopening the board paints them at once. */
+  cacheBoardColumns(gridId: string, columns: BoardColumnOption[]): void {
+    this.dropColumnCache(gridId);
+    this.boardColumnsCache.set(gridId, columns);
   }
 
   private dropColumnCache(gridId: string): void {
@@ -216,7 +249,7 @@ export class BoardApiService {
     this.cacheGeneration += 1;
   }
 
-  /** Skips the write when a forced refresh started after this load, so stale data is not cached. */
+  /** Skips the write when the cache changed after this load started, so stale data is not cached. */
   private cacheColumns(gridId: string, columns: BoardColumnOption[], generation: number): void {
     if (generation === this.cacheGeneration) this.boardColumnsCache.set(gridId, columns);
   }
@@ -311,6 +344,7 @@ export class BoardApiService {
       workPackages,
       statusId,
       statusName,
+      updatedAt: qData.updatedAt ?? null,
     };
   }
 

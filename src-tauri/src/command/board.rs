@@ -1,6 +1,8 @@
 //! Board and board column commands.
 
-use crate::model::board::{BoardColumnOptionItem, BoardColumnSlotItem, BoardOptionItem, MoveColumnResult};
+use crate::model::board::{
+    BoardColumnOptionItem, BoardColumnRevisionItem, BoardColumnSlotItem, BoardOptionItem, MoveColumnResult,
+};
 use crate::service::{board, board_move};
 
 #[tauri::command]
@@ -38,6 +40,16 @@ pub(crate) async fn fetch_board_column(
     slot: BoardColumnSlotItem,
 ) -> Result<BoardColumnOptionItem, String> {
     board::fetch_board_column(url, token, slot).await
+}
+
+#[tauri::command]
+pub(crate) async fn fetch_updated_board_columns(
+    url: String,
+    token: String,
+    query_ids: Vec<String>,
+    since: String,
+) -> Result<Vec<BoardColumnRevisionItem>, String> {
+    board::fetch_updated_board_columns(url, token, query_ids, since).await
 }
 
 #[allow(clippy::too_many_arguments)]

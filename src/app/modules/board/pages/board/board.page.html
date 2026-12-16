@@ -99,6 +99,7 @@
               [connectedColumnIds]="dropListIds()"
               (cardClick)="openTicketDetail($event, view.queryId)"
               (cardDrop)="onCardDrop($event)"
+              (draggingChange)="isDragging.set($event)"
               (statusChange)="onCardStatusChange($event)"
             />
           } @else {

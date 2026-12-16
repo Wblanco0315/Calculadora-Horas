@@ -22,7 +22,10 @@ Recreates OpenProject's Kanban board and ticket detail experience in Full Mode, 
 - A refresh keeps the current columns on screen and replaces them one by one. A column that fails keeps its previous content, or is removed if it never loaded; incomplete boards are not cached.
 - Every column brings all its tickets: both runtimes request pages of 200 until `results.total` is reached, so the header counter, the filters and the ticket lookups do not depend on the server's default page size.
 - Cards use `content-visibility: auto`, so the browser skips the layout and paint of the off-screen ones while they stay in the DOM for drag and drop. There is no virtual scrolling.
-- Dropping a card cancels the load in progress (`cancelColumnLoad`), because those columns may predate the move; the board reloads after the move.
+- Moving a ticket or changing its status reloads only the affected columns (`reloadColumns`): the source, the target, any other column holding the ticket and, on status boards, the column of the new status. The refresh button reloads the whole board.
+- Other people's changes: like OpenProject's own boards (`QueryUpdatedService`), every 2 seconds, while the window is visible, one light request (`getUpdatedColumns` / `fetch_updated_board_columns`) asks which column queries changed, and only those are reloaded, without a loading state. The check is skipped during a drag, a move or a full load. OpenProject dates a column when tickets are added, removed or reordered in it, so a ticket edited elsewhere without moving on the board only shows up on refresh.
+- `claimColumn` numbers the requests of each column, so an older response never replaces a newer one or undoes a move.
+- Reopening a board paints the cached columns at once and refreshes them in the background.
 - The Rust service limits simultaneous column requests to 6 and reuses one HTTP client. `fetch_board_columns` (ticket detail, compact window and MCP) returns all the columns in one response, also requested in parallel.
 
 ## Reactive State & Services

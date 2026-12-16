@@ -1,11 +1,12 @@
 //! Project boards and board columns (queries with their work package cards).
 
-use serde_json::Value;
+use serde_json::{json, Value};
 use std::sync::OnceLock;
 use tokio::sync::Semaphore;
 
 use crate::model::board::{
-    BoardColumnOptionItem, BoardColumnSlotItem, BoardOptionItem, BoardWorkPackageCardItem,
+    BoardColumnOptionItem, BoardColumnRevisionItem, BoardColumnSlotItem, BoardOptionItem,
+    BoardWorkPackageCardItem,
 };
 use crate::openproject::client::{build_auth_header, build_http_client};
 use crate::openproject::url::sanitize_url;
@@ -211,6 +212,42 @@ pub(crate) async fn fetch_board_columns(
     Ok(columns)
 }
 
+/// Columns changed after `since` (ISO 8601), in one light request without their tickets.
+pub(crate) async fn fetch_updated_board_columns(
+    url: String,
+    token: String,
+    query_ids: Vec<String>,
+    since: String,
+) -> Result<Vec<BoardColumnRevisionItem>, String> {
+    let filters = json!([
+        { "id": { "operator": "=", "values": query_ids } },
+        { "updatedAt": { "operator": "<>d", "values": [since] } },
+    ]);
+    let endpoint = reqwest::Url::parse_with_params(
+        &format!("{}/api/v3/queries", sanitize_url(&url)),
+        [("filters", filters.to_string())],
+    )
+    .map_err(|e| e.to_string())?;
+    let data = get_json(endpoint.as_str(), &token)
+        .await?
+        .ok_or("No se pudieron consultar los cambios del tablero")?;
+    Ok(parse_revisions(&data))
+}
+
+fn parse_revisions(data: &Value) -> Vec<BoardColumnRevisionItem> {
+    data["_embedded"]["elements"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|query| {
+            Some(BoardColumnRevisionItem {
+                query_id: text_or_number(&query["id"])?,
+                updated_at: text(&query["updatedAt"])?,
+            })
+        })
+        .collect()
+}
+
 fn text(value: &Value) -> Option<String> {
     value.as_str().map(str::to_string)
 }
@@ -262,6 +299,7 @@ fn parse_column(slot: BoardColumnSlotItem, query: &Value) -> BoardColumnOptionIt
         work_packages,
         status_id,
         status_name,
+        updated_at: text(&query["updatedAt"]),
     }
 }
 
@@ -309,7 +347,6 @@ fn parse_status_filter(query: &Value) -> (Option<String>, Option<String>) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use serde_json::json;
 
     #[test]
     fn layout_is_sorted_and_skips_widgets_without_query() {
@@ -341,6 +378,16 @@ mod tests {
         assert_eq!(column.work_package_ids, [5]);
         assert_eq!(column.work_packages[0].status_id.as_deref(), Some("7"));
         assert_eq!(column.work_packages[0].lock_version, Some(4));
+    }
+
+    #[test]
+    fn revisions_need_id_and_date() {
+        let revisions = parse_revisions(&json!({ "_embedded": { "elements": [
+            { "id": 10, "updatedAt": "2026-12-16T10:00:00Z" },
+            { "id": 11 },
+        ]}}));
+        assert_eq!(revisions.len(), 1);
+        assert_eq!(revisions[0].query_id, "10");
     }
 
     #[test]

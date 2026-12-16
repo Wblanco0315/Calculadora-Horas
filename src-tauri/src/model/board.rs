@@ -52,6 +52,15 @@ pub(crate) struct BoardColumnOptionItem {
     pub work_packages: Vec<BoardWorkPackageCardItem>,
     pub status_id: Option<String>,
     pub status_name: Option<String>,
+    /// Last change of the column query, such as a ticket added, removed or reordered.
+    pub updated_at: Option<String>,
+}
+
+#[derive(Debug, Serialize, Deserialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct BoardColumnRevisionItem {
+    pub query_id: String,
+    pub updated_at: String,
 }
 
 #[derive(Debug, Serialize, Deserialize, Clone)]

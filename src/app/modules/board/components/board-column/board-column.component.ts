@@ -37,6 +37,7 @@ export class BoardColumnComponent {
 
   readonly cardClick = output<BoardWorkPackageCard>();
   readonly cardDrop = output<BoardCardDropEvent>();
+  readonly draggingChange = output<boolean>();
   readonly statusChange = output<{ card: BoardWorkPackageCard; statusId: string }>();
 
   readonly dropListId = computed(() => `board-column-${encodeURIComponent(this.column().queryId)}`);

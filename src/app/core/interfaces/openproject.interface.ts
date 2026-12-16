@@ -55,6 +55,13 @@ export interface BoardColumnOption extends BoardColumnSlot {
   workPackages?: BoardWorkPackageCard[];
   statusId?: string;
   statusName?: string;
+  /** Last change of the column query, such as a ticket added, removed or reordered. */
+  updatedAt?: string | null;
+}
+
+export interface BoardColumnRevision {
+  queryId: string;
+  updatedAt: string;
 }
 
 export interface BoardColumnDropPosition {

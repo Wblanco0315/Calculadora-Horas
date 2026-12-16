@@ -23,6 +23,8 @@
       <app-board-card
         cdkDrag
         [cdkDragData]="card"
+        (cdkDragStarted)="draggingChange.emit(true)"
+        (cdkDragEnded)="draggingChange.emit(false)"
         [card]="card"
         [statuses]="statuses()"
         [fallbackProjectName]="projectName()"
