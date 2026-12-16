@@ -30,9 +30,9 @@ import { ActivityService } from '../../../../core/services/activity.service';
 import { OpenprojectService } from '../../../../core/services/openproject/openproject.service';
 import { WorkPackageApiService } from '../../../../core/services/openproject/work-package-api.service';
 import { AttachmentApiService } from '../../../../core/services/openproject/attachment-api.service';
-import { ProjectApiService } from '../../../../core/services/openproject/project-api.service';
 import { BoardApiService } from '../../../../core/services/openproject/board-api.service';
 import { ErrorReportService } from '../../../../core/services/error-report.service';
+import { withCurrentStatus } from '../../../../core/utils/status-option.util';
 import { NotificationService } from '../../../../core/services/notification.service';
 import {
   BoardColumnOption,
@@ -95,7 +95,6 @@ export class TicketContextModalComponent {
   private readonly openprojectService = inject(OpenprojectService);
   private readonly workPackageApi = inject(WorkPackageApiService);
   private readonly attachmentApi = inject(AttachmentApiService);
-  private readonly projectApi = inject(ProjectApiService);
   private readonly boardApi = inject(BoardApiService);
   private readonly notificationService = inject(NotificationService);
   private readonly errorReport = inject(ErrorReportService);
@@ -326,17 +325,6 @@ export class TicketContextModalComponent {
     this.isLoading.set(true);
     this.errorMessage.set(null);
 
-    // Immediately pre-populate available statuses from cache so selector is never empty
-    if (this.activityService.statuses().length > 0) {
-      this.availableStatuses.set(this.activityService.statuses());
-    } else {
-      void this.projectApi.getStatuses().then((st) => {
-        if (this.availableStatuses().length === 0 && st.length > 0) {
-          this.availableStatuses.set(st);
-        }
-      });
-    }
-
     try {
       const res = await this.workPackageApi.getTicketContext(ticket, {
         includeDescription: true,
@@ -364,25 +352,13 @@ export class TicketContextModalComponent {
         this.processedComments.set(commentsList);
         this.preloadInlineImages(commentsList);
 
-        // Populate available statuses: prioritize transition options, fallback to all project statuses
-        let statuses = res.available_statuses && res.available_statuses.length > 1
-          ? res.available_statuses
-          : (this.activityService.statuses().length > 0 ? this.activityService.statuses() : (res.available_statuses || []));
-
-        if (statuses.length <= 1) {
-          const fetched = await this.projectApi.getStatuses();
-          if (fetched.length > 0) {
-            statuses = fetched;
-          }
-        }
-
-        if (res.status_id && res.status_name && !statuses.some((s) => s.id === res.status_id)) {
-          statuses = [{ id: res.status_id, name: res.status_name, color: res.status_color || undefined }, ...statuses];
-        }
-
-        if (statuses.length > 0) {
-          this.availableStatuses.set(statuses);
-        }
+        this.availableStatuses.set(
+          withCurrentStatus(res.available_statuses, {
+            id: res.status_id,
+            name: res.status_name,
+            color: res.status_color,
+          })
+        );
 
         // Pre-load images for gallery preview
         if (res.attachments && res.attachments.length > 0) {

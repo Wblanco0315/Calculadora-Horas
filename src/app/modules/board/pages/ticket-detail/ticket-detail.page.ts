@@ -38,6 +38,7 @@ import { WorkPackageFormApiService } from '../../../../core/services/openproject
 import { WorkPackageRelationApiService } from '../../../../core/services/openproject/work-package-relation-api.service';
 import { AttachmentApiService } from '../../../../core/services/openproject/attachment-api.service';
 import { ErrorReportService } from '../../../../core/services/error-report.service';
+import { withCurrentStatus } from '../../../../core/utils/status-option.util';
 import { BoardApiService } from '../../../../core/services/openproject/board-api.service';
 import { ActivityService } from '../../../../core/services/activity.service';
 import { WorkPackageChangeService } from '../../../../core/services/work-package-change.service';
@@ -307,9 +308,13 @@ export class TicketDetailPage {
   });
   readonly attachments = computed<TicketAttachment[]>(() => ticketDataList(this.ticketData()?.attachments));
   readonly statusOptions = computed(() => {
+    const ticket = this.ticketData();
     const schemaStatuses = this.formSchema().statuses;
-    if (schemaStatuses.length > 0) return schemaStatuses;
-    return this.ticketData()?.available_statuses ?? [];
+    return withCurrentStatus(schemaStatuses.length > 0 ? schemaStatuses : ticket?.available_statuses, {
+      id: ticket?.status_id,
+      name: ticket?.status_name,
+      color: ticket?.status_color,
+    });
   });
 
   /** Description / comment HTML with OpenProject images replaced by authenticated object URLs. */

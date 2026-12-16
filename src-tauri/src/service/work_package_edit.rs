@@ -1,7 +1,11 @@
 //! Work package edit form schema, field updates and comments.
 
 use crate::model::work_package::{UpdateWorkPackagePayload, WorkPackageFormSchemaResult};
-use crate::openproject::schema::{fetch_available_people, fetch_schema_allowed_values};
+use crate::model::project::StatusOptionItem;
+use crate::openproject::schema::{
+    fetch_allowed_statuses as fetch_status_options, fetch_available_people, fetch_form_schema,
+    fetch_schema_allowed_values,
+};
 use crate::openproject::client::{build_auth_header, build_http_client};
 use crate::openproject::url::sanitize_url;
 
@@ -12,7 +16,6 @@ pub(crate) async fn fetch_work_package_form(
 ) -> Result<WorkPackageFormSchemaResult, String> {
     let clean_url = sanitize_url(&url);
     let raw_ticket = ticket.trim().trim_start_matches('#');
-    let endpoint = format!("{}/api/v3/work_packages/{}/form", clean_url, raw_ticket);
     let auth_value = build_auth_header(&token);
     let client = build_http_client(15)?;
 
@@ -21,21 +24,12 @@ pub(crate) async fn fetch_work_package_form(
     let mut responsibles =
         fetch_available_people(&client, &clean_url, &auth_value, raw_ticket, "responsibles").await;
 
-    let form_val: serde_json::Value = match client
-        .post(&endpoint)
-        .header("Authorization", &auth_value)
-        .header("Accept", "application/hal+json, application/json")
-        .header("Content-Type", "application/json")
-        .json(&serde_json::json!({}))
-        .send()
+    let schema = fetch_form_schema(&client, &clean_url, &auth_value, raw_ticket, None)
         .await
-    {
-        Ok(response) if response.status().is_success() => {
-            response.json().await.unwrap_or(serde_json::Value::Null)
-        }
-        _ => serde_json::Value::Null,
-    };
-    let schema = &form_val["_embedded"]["schema"];
+        .unwrap_or_else(|error| {
+            log::warn!("[ticket-form] #{} form unavailable: {}", raw_ticket, error);
+            serde_json::Value::Null
+        });
 
     if assignees.is_empty() {
         assignees = fetch_schema_allowed_values(
@@ -74,6 +68,17 @@ pub(crate) async fn fetch_work_package_form(
         versions: fetch_schema_allowed_values(&schema["version"], &client, &clean_url, &auth_value)
             .await,
     })
+}
+
+/// Statuses the user can set on a ticket; `None` when OpenProject does not say.
+pub(crate) async fn fetch_allowed_statuses(
+    url: String,
+    token: String,
+    ticket: String,
+) -> Result<Option<Vec<StatusOptionItem>>, String> {
+    let client = build_http_client(15)?;
+    let raw_ticket = ticket.trim().trim_start_matches('#');
+    Ok(fetch_status_options(&client, &sanitize_url(&url), &build_auth_header(&token), raw_ticket, None).await)
 }
 
 pub(crate) async fn update_work_package(

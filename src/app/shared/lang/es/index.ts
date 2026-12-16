@@ -574,6 +574,7 @@ export const es = {
     versionUpdateFailed: 'No se pudo cambiar la versión',
     columnUpdated: '#{ticket} movido de columna',
     columnUpdateFailed: 'No se pudo mover de columna',
+    statusLoadFailed: 'No se pudieron consultar los estados disponibles',
     ticketUpdateFailed: 'No se pudo guardar el cambio en #{ticket}',
     commentSaveFailed: 'No se pudo guardar el comentario',
     uploadFailed: 'No se pudo subir {file}',

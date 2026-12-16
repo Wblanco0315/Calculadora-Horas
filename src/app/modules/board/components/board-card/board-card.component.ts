@@ -1,8 +1,11 @@
-import { Component, computed, input, output } from '@angular/core';
+import { Component, computed, inject, input, linkedSignal, output, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Select } from 'primeng/select';
 import { Avatar } from 'primeng/avatar';
+import { WorkPackageApiService } from '../../../../core/services/openproject/work-package-api.service';
+import { NotificationService } from '../../../../core/services/notification.service';
+import { withCurrentStatus } from '../../../../core/utils/status-option.util';
 import { BoardWorkPackageCard, StatusOption } from '../../../../core/interfaces/openproject.interface';
 
 @Component({
@@ -16,12 +19,26 @@ import { BoardWorkPackageCard, StatusOption } from '../../../../core/interfaces/
   styleUrl: './board-card.component.css',
 })
 export class BoardCardComponent {
+  private readonly workPackageApi = inject(WorkPackageApiService);
+  private readonly notification = inject(NotificationService);
+
   readonly card = input.required<BoardWorkPackageCard>();
   readonly statuses = input<StatusOption[]>([]);
   readonly fallbackProjectName = input<string>('');
 
   readonly cardClick = output<BoardWorkPackageCard>();
   readonly statusChange = output<{ card: BoardWorkPackageCard; statusId: string }>();
+
+  readonly isLoadingStatuses = signal<boolean>(false);
+  /** Statuses allowed from the current one; asked to OpenProject when the select opens. */
+  private readonly allowedStatuses = linkedSignal<string | undefined, StatusOption[] | null>({
+    source: () => this.card().statusId ?? undefined,
+    computation: () => null,
+  });
+  readonly statusOptions = computed(() => {
+    const { statusId, statusName, statusColor } = this.card();
+    return withCurrentStatus(this.allowedStatuses(), { id: statusId, name: statusName, color: statusColor });
+  });
 
   readonly projectLabel = computed(() => {
     return (this.card().projectName || this.fallbackProjectName() || '').toUpperCase();
@@ -83,6 +100,26 @@ export class BoardCardComponent {
     const monthIdx = parseInt(parts[1], 10) - 1;
     const monthLabel = months[monthIdx] ?? parts[1];
     return `${monthLabel} ${parts[2]}, ${parts[0]}`;
+  }
+
+  /** The status select does not stop the click, so that other open menus can close. */
+  onCardClick(event: MouseEvent): void {
+    if ((event.target as Element).closest('[data-card-status]')) return;
+    this.cardClick.emit(this.card());
+  }
+
+  async loadAllowedStatuses(): Promise<void> {
+    if (this.allowedStatuses() || this.isLoadingStatuses()) return;
+    const { id, statusId } = this.card();
+    this.isLoadingStatuses.set(true);
+    try {
+      const allowed = await this.workPackageApi.getAllowedStatuses(String(id));
+      if (this.card().id !== id || this.card().statusId !== statusId) return;
+      this.allowedStatuses.set(allowed);
+      if (!allowed) this.notification.error('toast.statusLoadFailed');
+    } finally {
+      this.isLoadingStatuses.set(false);
+    }
   }
 
   onStatusSelected(statusId: string): void {
