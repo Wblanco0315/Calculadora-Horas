@@ -5,7 +5,7 @@ import { ButtonDirective, ButtonIcon } from 'primeng/button';
 import { SortIcon, SortableColumn, Table } from 'primeng/table';
 import { Skeleton } from 'primeng/skeleton';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { tablerLayoutKanban, tablerRefresh } from '@ng-icons/tabler-icons';
+import { tablerArrowLeft, tablerLayoutKanban, tablerRefresh } from '@ng-icons/tabler-icons';
 import { BoardApiService } from '../../../../core/services/openproject/board-api.service';
 import { LanguageService } from '../../../../core/services/language.service';
 import { BoardOption } from '../../../../core/interfaces/openproject.interface';
@@ -24,7 +24,7 @@ const ACTION_ATTRIBUTES = ['status', 'assignee', 'version', 'subproject', 'subta
   selector: 'app-board-list-page',
   standalone: true,
   imports: [ButtonDirective, ButtonIcon, Table, SortIcon, SortableColumn, Skeleton, RouterLink, NgIcon, TranslatePipe],
-  viewProviders: [provideIcons({ tablerLayoutKanban, tablerRefresh })],
+  viewProviders: [provideIcons({ tablerArrowLeft, tablerLayoutKanban, tablerRefresh })],
   templateUrl: './board-list.page.html',
   host: {
     class: 'flex flex-col flex-1 min-h-0 min-w-0 w-full',
