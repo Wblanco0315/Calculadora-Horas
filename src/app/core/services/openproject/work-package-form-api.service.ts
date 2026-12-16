@@ -137,10 +137,13 @@ export class WorkPackageFormApiService {
         this.fetchAvailablePeople(rawTicket, 'assignees', url, headers),
         this.fetchAvailablePeople(rawTicket, 'responsibles', url, headers),
       ]);
+      // OpenProject rejects the form without the current lockVersion.
+      const current = await fetch(`${url}/api/v3/work_packages/${rawTicket}`, { headers });
+      const lockVersion = current.ok ? (await current.json()).lockVersion : undefined;
       const res = await fetch(`${url}/api/v3/work_packages/${rawTicket}/form`, {
         method: 'POST',
         headers,
-        body: JSON.stringify({}),
+        body: JSON.stringify({ lockVersion }),
       });
       if (!res.ok) {
         return {

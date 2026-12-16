@@ -15,6 +15,7 @@ import { NgIcon, provideIcons } from '@ng-icons/core';
 import { tablerArrowLeft, tablerExternalLink, tablerRefresh, tablerReportAnalytics, tablerSearch } from '@ng-icons/tabler-icons';
 import { openUrl } from '@tauri-apps/plugin-opener';
 import { TimeCostReportFilter, TimeEntryActivityType, PlatformTimeEntry, Project, WorkPackageCostSummary } from '../../../../core/interfaces/openproject.interface';
+import { ErrorReportService } from '../../../../core/services/error-report.service';
 import { OpenprojectService } from '../../../../core/services/openproject/openproject.service';
 import { WorkPackageApiService } from '../../../../core/services/openproject/work-package-api.service';
 import { ProjectApiService } from '../../../../core/services/openproject/project-api.service';
@@ -71,6 +72,7 @@ export class TimeCostReportPage {
   private readonly workPackageApi = inject(WorkPackageApiService);
   private readonly projectApi = inject(ProjectApiService);
   private readonly timeEntryApi = inject(TimeEntryApiService);
+  private readonly errorReport = inject(ErrorReportService);
   private readonly routeQueryParams = toSignal(this.route.queryParamMap, {
     initialValue: this.route.snapshot.queryParamMap,
   });
@@ -307,7 +309,8 @@ export class TimeCostReportPage {
           : null
       );
     } catch (error) {
-      this.errorMessage.set(error instanceof Error ? error.message : String(error));
+      this.errorReport.log('report.load', error);
+      this.errorMessage.set(this.errorReport.userMessage(error));
       this.timeEntry.set([]);
       this.costSummary.set(null);
     } finally {
@@ -357,7 +360,10 @@ export class TimeCostReportPage {
         activityId: this.editingActivityId(),
       });
       if (!result.ok) {
-        this.editError.set(result.error || 'Could not update this time entry.');
+        this.errorReport.reportApi('report.time-entry-edit', result.error, {
+          summaryKey: 'toast.timeEntryUpdateFailed',
+          attempt: { timeEntryId: entry.id, ticket: entry.workPackageId, hours, activityId: this.editingActivityId() },
+        });
         return;
       }
       this.cancelEditing();

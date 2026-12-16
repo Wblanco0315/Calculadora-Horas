@@ -30,8 +30,9 @@ import { ActivityService } from '../../../../core/services/activity.service';
 import { OpenprojectService } from '../../../../core/services/openproject/openproject.service';
 import { WorkPackageApiService } from '../../../../core/services/openproject/work-package-api.service';
 import { AttachmentApiService } from '../../../../core/services/openproject/attachment-api.service';
-import { ProjectApiService } from '../../../../core/services/openproject/project-api.service';
 import { BoardApiService } from '../../../../core/services/openproject/board-api.service';
+import { ErrorReportService } from '../../../../core/services/error-report.service';
+import { withCurrentStatus } from '../../../../core/utils/status-option.util';
 import { NotificationService } from '../../../../core/services/notification.service';
 import {
   BoardColumnOption,
@@ -94,9 +95,9 @@ export class TicketContextModalComponent {
   private readonly openprojectService = inject(OpenprojectService);
   private readonly workPackageApi = inject(WorkPackageApiService);
   private readonly attachmentApi = inject(AttachmentApiService);
-  private readonly projectApi = inject(ProjectApiService);
   private readonly boardApi = inject(BoardApiService);
   private readonly notificationService = inject(NotificationService);
+  private readonly errorReport = inject(ErrorReportService);
   private readonly sanitizer = inject(DomSanitizer);
 
   readonly activeTab = signal<string>('details');
@@ -125,16 +126,16 @@ export class TicketContextModalComponent {
   readonly isLoadingColumns = signal<boolean>(false);
   readonly isMovingColumn = signal<boolean>(false);
   readonly moveSuccessMessage = signal<string | null>(null);
-  readonly moveErrorMessage = signal<string | null>(null);
 
   // Status signals
   readonly availableStatuses = signal<StatusOption[]>([]);
   readonly isUpdatingStatus = signal<boolean>(false);
   readonly statusUpdateSuccess = signal<boolean>(false);
-  readonly statusUpdateError = signal<string | null>(null);
+  /** Status being saved; cleared when it ends, so a rejected one goes back to the real status. */
+  private readonly pendingStatusId = signal<string | null>(null);
 
   readonly currentStatusId = computed<string | null>(() => {
-    return this.ticketData()?.status_id || null;
+    return this.pendingStatusId() ?? this.ticketData()?.status_id ?? null;
   });
 
   readonly boardDisplayName = computed<string>(() => {
@@ -314,27 +315,15 @@ export class TicketContextModalComponent {
     this.isLoadingColumns.set(false);
     this.isMovingColumn.set(false);
     this.moveSuccessMessage.set(null);
-    this.moveErrorMessage.set(null);
     this.availableStatuses.set([]);
     this.isUpdatingStatus.set(false);
     this.statusUpdateSuccess.set(false);
-    this.statusUpdateError.set(null);
+    this.pendingStatusId.set(null);
   }
 
   private async loadTicketContext(ticket: string): Promise<void> {
     this.isLoading.set(true);
     this.errorMessage.set(null);
-
-    // Immediately pre-populate available statuses from cache so selector is never empty
-    if (this.activityService.statuses().length > 0) {
-      this.availableStatuses.set(this.activityService.statuses());
-    } else {
-      void this.projectApi.getStatuses().then((st) => {
-        if (this.availableStatuses().length === 0 && st.length > 0) {
-          this.availableStatuses.set(st);
-        }
-      });
-    }
 
     try {
       const res = await this.workPackageApi.getTicketContext(ticket, {
@@ -363,25 +352,13 @@ export class TicketContextModalComponent {
         this.processedComments.set(commentsList);
         this.preloadInlineImages(commentsList);
 
-        // Populate available statuses: prioritize transition options, fallback to all project statuses
-        let statuses = res.available_statuses && res.available_statuses.length > 1
-          ? res.available_statuses
-          : (this.activityService.statuses().length > 0 ? this.activityService.statuses() : (res.available_statuses || []));
-
-        if (statuses.length <= 1) {
-          const fetched = await this.projectApi.getStatuses();
-          if (fetched.length > 0) {
-            statuses = fetched;
-          }
-        }
-
-        if (res.status_id && res.status_name && !statuses.some((s) => s.id === res.status_id)) {
-          statuses = [{ id: res.status_id, name: res.status_name, color: res.status_color || undefined }, ...statuses];
-        }
-
-        if (statuses.length > 0) {
-          this.availableStatuses.set(statuses);
-        }
+        this.availableStatuses.set(
+          withCurrentStatus(res.available_statuses, {
+            id: res.status_id,
+            name: res.status_name,
+            color: res.status_color,
+          })
+        );
 
         // Pre-load images for gallery preview
         if (res.attachments && res.attachments.length > 0) {
@@ -405,7 +382,6 @@ export class TicketContextModalComponent {
   async loadBoardsForTicket(projectId: string, ticket: string, projectIdentifier?: string): Promise<void> {
     this.isLoadingBoards.set(true);
     this.moveSuccessMessage.set(null);
-    this.moveErrorMessage.set(null);
 
     try {
       const boards = await this.boardApi.getProjectBoards(projectId, projectIdentifier);
@@ -461,10 +437,22 @@ export class TicketContextModalComponent {
 
     this.isUpdatingStatus.set(true);
     this.statusUpdateSuccess.set(false);
-    this.statusUpdateError.set(null);
+    this.pendingStatusId.set(newStatusId);
 
     const ticket = this.currentTicket();
     const lockVersion = this.ticketData()?.lock_version ?? undefined;
+    const reportFailure = (error: unknown) =>
+      this.errorReport.reportApi('compact.ticket-status', error, {
+        summaryKey: 'toast.statusUpdateFailed',
+        attempt: {
+          ticket,
+          fromStatusId: currentStatusId,
+          fromStatus: this.ticketData()?.status_name,
+          toStatusId: found.id,
+          toStatus: found.name,
+          lockVersion,
+        },
+      });
 
     try {
       const res = await this.workPackageApi.updateWorkPackageStatus(ticket, newStatusId, lockVersion);
@@ -513,14 +501,12 @@ export class TicketContextModalComponent {
         setTimeout(() => this.statusUpdateSuccess.set(false), 2500);
         this.notificationService.success('toast.statusUpdated', { ticket: rawTicket });
       } else {
-        this.notificationService.error('toast.statusUpdateFailed', res.error);
-        this.statusUpdateError.set(res.error || 'Error al actualizar estado');
-        setTimeout(() => this.statusUpdateError.set(null), 3500);
+        reportFailure(res.error);
       }
-    } catch (e: any) {
-      this.statusUpdateError.set(e?.message || 'Error de conexión');
-      setTimeout(() => this.statusUpdateError.set(null), 3500);
+    } catch (error) {
+      reportFailure(error);
     } finally {
+      this.pendingStatusId.set(null);
       this.isUpdatingStatus.set(false);
     }
   }
@@ -545,7 +531,20 @@ export class TicketContextModalComponent {
 
     this.isMovingColumn.set(true);
     this.moveSuccessMessage.set(null);
-    this.moveErrorMessage.set(null);
+    const reportFailure = (error: unknown) => {
+      this.selectedColumnId.set(this.currentLocation()?.boardColumnQueryId ?? null);
+      this.errorReport.reportApi('compact.move-ticket', error, {
+        summaryKey: 'toast.columnUpdateFailed',
+        attempt: {
+          ticket,
+          boardId,
+          fromColumn: this.currentLocation()?.boardColumnName,
+          toColumn: targetCol.name,
+          fromStatus: this.ticketData()?.status_name,
+          toStatus: targetCol.statusName,
+        },
+      });
+    };
 
     try {
       const res = await this.boardApi.moveWorkPackageToBoardColumn(
@@ -597,11 +596,10 @@ export class TicketContextModalComponent {
         setTimeout(() => this.moveSuccessMessage.set(null), 3500);
         this.notificationService.success('toast.columnUpdated', { ticket: rawTicket });
       } else {
-        this.notificationService.error('toast.columnUpdateFailed', res.error);
-        this.moveErrorMessage.set(res.error || 'Error al mover el ticket de columna');
+        reportFailure(res.error);
       }
-    } catch (e: any) {
-      this.moveErrorMessage.set(e?.message || 'Error de conexión al mover de columna');
+    } catch (error) {
+      reportFailure(error);
     } finally {
       this.isMovingColumn.set(false);
     }

@@ -1,5 +1,6 @@
 //! Work package commands.
 
+use crate::model::project::StatusOptionItem;
 use crate::model::work_package::{
     UpdateWorkPackagePayload, WorkPackageCostSummaryItem, WorkPackageFormSchemaResult,
     WorkPackageRelationItem, WorkPackageRevisionItem, WorkPackageSearchItem,
@@ -36,6 +37,16 @@ pub(crate) async fn fetch_work_package_form(
     ticket: String,
 ) -> Result<WorkPackageFormSchemaResult, String> {
     work_package_edit::fetch_work_package_form(url, token, ticket).await
+}
+
+#[tauri::command]
+pub(crate) async fn fetch_allowed_statuses(
+    url: String,
+    token: String,
+    ticket: String,
+    lock_version: Option<i64>,
+) -> Result<Option<Vec<StatusOptionItem>>, String> {
+    work_package_edit::fetch_allowed_statuses(url, token, ticket, lock_version).await
 }
 
 #[tauri::command]

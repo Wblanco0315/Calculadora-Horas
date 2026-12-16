@@ -1,5 +1,6 @@
 //! Parsing of OpenProject form schemas and `allowedValues` collections.
 
+use crate::model::project::StatusOptionItem;
 use crate::model::time_entry::TimeEntryActivityItem;
 use crate::model::work_package::WorkPackageOptionItem;
 
@@ -112,6 +113,75 @@ pub(crate) async fn fetch_schema_allowed_values(
     }
 
     items
+}
+
+/// Edit form schema of a ticket. OpenProject rejects the form without the current `lockVersion`,
+/// so it is read first when the caller does not have it.
+pub(crate) async fn fetch_form_schema(
+    client: &reqwest::Client,
+    clean_url: &str,
+    auth_value: &str,
+    ticket: &str,
+    lock_version: Option<i64>,
+) -> Result<serde_json::Value, String> {
+    let endpoint = format!("{}/api/v3/work_packages/{}", clean_url, ticket);
+    let lock_version = match lock_version {
+        Some(value) => value,
+        None => {
+            let response = client
+                .get(&endpoint)
+                .header("Authorization", auth_value)
+                .header("Accept", "application/hal+json, application/json")
+                .send()
+                .await
+                .map_err(|e| format!("Error en conexión: {}", e))?;
+            let work_package = read_json(response).await?;
+            work_package["lockVersion"].as_i64().unwrap_or(0)
+        }
+    };
+    let response = client
+        .post(format!("{}/form", endpoint))
+        .header("Authorization", auth_value)
+        .header("Accept", "application/hal+json, application/json")
+        .json(&serde_json::json!({ "lockVersion": lock_version }))
+        .send()
+        .await
+        .map_err(|e| format!("Error en conexión: {}", e))?;
+    let mut form = read_json(response).await?;
+    Ok(form["_embedded"]["schema"].take())
+}
+
+async fn read_json(response: reqwest::Response) -> Result<serde_json::Value, String> {
+    let status = response.status();
+    if !status.is_success() {
+        let body = response.text().await.unwrap_or_default();
+        return Err(format!("HTTP {}: {}", status, body));
+    }
+    response.json().await.map_err(|e| e.to_string())
+}
+
+/// Statuses the user's role can set on a ticket, or `None` when OpenProject does not say.
+pub(crate) async fn fetch_allowed_statuses(
+    client: &reqwest::Client,
+    clean_url: &str,
+    auth_value: &str,
+    ticket: &str,
+    lock_version: Option<i64>,
+) -> Option<Vec<StatusOptionItem>> {
+    let schema = match fetch_form_schema(client, clean_url, auth_value, ticket, lock_version).await {
+        Ok(schema) => schema,
+        Err(error) => {
+            log::warn!("[ticket-form] #{} allowed statuses unavailable: {}", ticket, error);
+            return None;
+        }
+    };
+    let statuses: Vec<StatusOptionItem> =
+        fetch_schema_allowed_values(&schema["status"], client, clean_url, auth_value)
+            .await
+            .into_iter()
+            .map(|item| StatusOptionItem { id: item.id, name: item.name, color: item.color })
+            .collect();
+    (!statuses.is_empty()).then_some(statuses)
 }
 
 pub(crate) async fn fetch_available_people(

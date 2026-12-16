@@ -1,12 +1,19 @@
 <div
-  (click)="cardClick.emit(card())"
+  (click)="onCardClick($event)"
   class="group p-3 rounded-xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 hover:border-primary-400 dark:hover:border-primary-500 transition-all cursor-grab active:cursor-grabbing shadow-xs hover:shadow-md space-y-2.5 select-none"
 >
   <!-- Top Row: Status Pill Dropdown + #ID - PROJECT -->
   <div class="flex items-center justify-between gap-2 min-w-0">
-    <div (click)="$event.stopPropagation()" class="shrink-0 max-w-[56%]">
+    <div data-card-status (pointerenter)="loadAllowedStatuses()" class="shrink-0 max-w-[56%]">
       <p-select
-        [options]="statuses()"
+        [options]="statusOptions()"
+        [filter]="true"
+        filterBy="name"
+        [resetFilterOnHide]="true"
+        [filterPlaceholder]="'common.searchStatus' | translate"
+        [emptyFilterMessage]="'common.noStatusFound' | translate"
+        [panelStyle]="{ minWidth: '13rem' }"
+        (onShow)="loadAllowedStatuses()"
         [ngModel]="card().statusId"
         (ngModelChange)="onStatusSelected($event)"
         optionLabel="name"
@@ -39,6 +46,15 @@
             ></span>
             <span>{{ item.name }}</span>
           </div>
+        </ng-template>
+        <ng-template #footer>
+          @if (isLoadingStatuses()) {
+            <div role="status" [attr.aria-label]="'common.loading' | translate" class="flex flex-col gap-3 px-4 pb-3 pt-1">
+              @for (width of ['70%', '55%', '65%']; track width) {
+                <p-skeleton [width]="width" height="0.75rem" />
+              }
+            </div>
+          }
         </ng-template>
       </p-select>
     </div>

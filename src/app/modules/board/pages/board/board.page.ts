@@ -18,6 +18,7 @@ import {
   tablerArrowLeft,
   tablerFilterOff,
 } from '@ng-icons/tabler-icons';
+import { ErrorReportService } from '../../../../core/services/error-report.service';
 import { WorkPackageApiService } from '../../../../core/services/openproject/work-package-api.service';
 import { ProjectApiService } from '../../../../core/services/openproject/project-api.service';
 import { BoardApiService } from '../../../../core/services/openproject/board-api.service';
@@ -75,6 +76,7 @@ export class BoardPage {
   private readonly workPackageApi = inject(WorkPackageApiService);
   private readonly projectApi = inject(ProjectApiService);
   private readonly boardApi = inject(BoardApiService);
+  private readonly errorReport = inject(ErrorReportService);
 
   readonly projectId = signal<string>('');
   readonly projectName = signal<string>('');
@@ -94,7 +96,6 @@ export class BoardPage {
   readonly isRefreshing = signal<boolean>(false);
   readonly isMovingTicket = signal<boolean>(false);
   readonly isDragging = signal<boolean>(false);
-  readonly moveError = signal<string | null>(null);
 
   private columnLoadId = 0;
   private loadedBoardId: string | null = null;
@@ -344,7 +345,6 @@ export class BoardPage {
     const boardId = this.selectedBoardId();
     if (!boardId || this.isMovingTicket()) return;
 
-    this.moveError.set(null);
     const previousColumns = this.columns();
     let movedCard: BoardWorkPackageCard | undefined;
     const remainingColumns = previousColumns.map((column) => {
@@ -398,8 +398,21 @@ export class BoardPage {
     ]);
     // Responses requested before the move would bring the ticket back to its old place.
     affectedIds.forEach((queryId) => this.claimColumn(queryId));
-    const revertMove = async (message: string) => {
-      this.moveError.set(message);
+    const columnName = (queryId: string) => previousColumns.find((column) => column.queryId === queryId)?.name;
+    const revertMove = async (error: unknown) => {
+      this.errorReport.reportApi('board.move-ticket', error, {
+        summaryKey: 'toast.columnUpdateFailed',
+        attempt: {
+          ticket: event.ticketId,
+          boardId,
+          fromColumn: columnName(event.sourceQueryId),
+          toColumn: columnName(event.targetQueryId),
+          fromStatus: movedCard?.statusName,
+          toStatusId: event.targetStatusId,
+          toStatus: targetStatus?.name,
+          lockVersion: event.lockVersion,
+        },
+      });
       if (boardId !== this.loadedBoardId) return;
       const previous = new Map(previousColumns.map((column) => [column.queryId, column]));
       this.columns.update((columns) =>
@@ -421,12 +434,12 @@ export class BoardPage {
         event.lockVersion
       );
       if (!result.ok) {
-        await revertMove(result.error || 'Could not move the ticket to that column.');
+        await revertMove(result.error);
         return;
       }
       if (boardId === this.loadedBoardId) await this.reloadColumns(boardId, affectedIds);
     } catch (error) {
-      await revertMove(error instanceof Error ? error.message : String(error));
+      await revertMove(error);
     } finally {
       this.isMovingTicket.set(false);
     }
@@ -434,6 +447,13 @@ export class BoardPage {
 
   async onCardStatusChange(event: { card: BoardWorkPackageCard; statusId: string }): Promise<void> {
     const boardId = this.selectedBoardId();
+    const status = this.statuses().find((item) => item.id === event.statusId);
+    // Painted right away so that, if it is rejected, the card select goes back to the real status.
+    this.paintCardStatus(event.card.id, {
+      statusId: event.statusId,
+      statusName: status?.name ?? event.card.statusName,
+      statusColor: status?.color ?? event.card.statusColor,
+    });
     const res = await this.workPackageApi.updateWorkPackageStatus(
       String(event.card.id),
       event.statusId,
@@ -449,8 +469,41 @@ export class BoardPage {
         new Set([...this.columnIdsWithTicket(event.card.id), ...statusColumnIds])
       );
     } else if (!res.ok) {
-      this.moveError.set(res.error || 'Could not update the ticket status. Refresh the board and try again.');
+      const { statusId, statusName, statusColor, lockVersion } = event.card;
+      this.paintCardStatus(event.card.id, { statusId, statusName, statusColor });
+      this.errorReport.reportApi('board.ticket-status', res.error, {
+        summaryKey: 'toast.statusUpdateFailed',
+        attempt: {
+          ticket: event.card.id,
+          fromStatusId: statusId,
+          fromStatus: statusName,
+          toStatusId: event.statusId,
+          toStatus: status?.name,
+          lockVersion,
+        },
+      });
+      if (boardId && boardId === this.loadedBoardId) {
+        await this.reloadColumns(boardId, new Set(this.columnIdsWithTicket(event.card.id)));
+      }
     }
+  }
+
+  private paintCardStatus(
+    ticketId: number,
+    status: Pick<BoardWorkPackageCard, 'statusId' | 'statusName' | 'statusColor'>
+  ): void {
+    this.columns.update((columns) =>
+      columns.map((column) =>
+        column.workPackages?.some((card) => card.id === ticketId)
+          ? {
+              ...column,
+              workPackages: column.workPackages.map((card) =>
+                card.id === ticketId ? { ...card, ...status } : card
+              ),
+            }
+          : column
+      )
+    );
   }
 
 }
