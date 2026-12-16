@@ -21,62 +21,65 @@
     </button>
   </header>
 
-  @if (isLoading() && boards().length === 0) {
-    <div class="space-y-2">
-      @for (i of [1, 2, 3]; track i) {
-        <p-skeleton height="2.25rem" />
-      }
-    </div>
-  } @else {
-    <p-table
-      class="block min-h-48 flex-1 overflow-hidden rounded-lg border border-slate-300 bg-(--p-datatable-row-background) dark:border-zinc-700"
-      [value]="rows()"
-      [rowHover]="true"
-      [scrollable]="true"
-      scrollHeight="flex"
-      [paginator]="true"
-      [rows]="20"
-      [(first)]="firstRow"
-      [rowsPerPageOptions]="[20, 100]"
-      sortField="name"
-      [sortOrder]="1"
-      styleClass="p-datatable-sm"
-      paginatorStyleClass="rounded-none! border-t! border-b-0!"
-    >
-      <ng-template #header>
-        <tr>
-          <th pSortableColumn="name" class="w-full">
-            <span class="board-list-th">{{ 'board.listName' | translate }}<p-sort-icon field="name" /></span>
-          </th>
-          <th pSortableColumn="typeLabel">
-            <span class="board-list-th">{{ 'board.listType' | translate }}<p-sort-icon field="typeLabel" /></span>
-          </th>
-          <th pSortableColumn="createdAtSort">
-            <span class="board-list-th">{{ 'board.listCreatedAt' | translate }}<p-sort-icon field="createdAtSort" /></span>
-          </th>
-        </tr>
-      </ng-template>
-      <ng-template #body let-board>
-        <tr>
-          <td class="relative">
-            <!-- The link covers the whole cell, so any click on it opens the board. -->
-            <a
-              [routerLink]="['/dashboard/boards', projectId(), board.id]"
-              [queryParams]="boardQueryParams()"
-              class="font-medium text-primary-700 after:absolute after:inset-0 after:content-[''] hover:underline dark:text-primary-300"
-            >
-              {{ board.name }}
-            </a>
-          </td>
-          <td>{{ board.typeLabel }}</td>
-          <td class="font-mono">{{ formatDate(board.createdAt) }}</td>
-        </tr>
-      </ng-template>
-      <ng-template #emptymessage>
+  <p-table
+    class="block min-h-48 flex-1 overflow-hidden rounded-lg border border-slate-300 bg-(--p-datatable-row-background) dark:border-zinc-700"
+    [value]="rows()"
+    [rowHover]="true"
+    [rowTrackBy]="trackBoard"
+    [scrollable]="true"
+    scrollHeight="flex"
+    [paginator]="true"
+    [rows]="20"
+    [(first)]="firstRow"
+    [rowsPerPageOptions]="[20, 100]"
+    sortField="name"
+    [sortOrder]="1"
+    styleClass="p-datatable-sm"
+    paginatorStyleClass="rounded-none! border-t! border-b-0!"
+  >
+    <ng-template #header>
+      <tr>
+        <th pSortableColumn="name" class="w-full">
+          <span class="board-list-th">{{ 'board.listName' | translate }}<p-sort-icon field="name" /></span>
+        </th>
+        <th pSortableColumn="typeLabel">
+          <span class="board-list-th">{{ 'board.listType' | translate }}<p-sort-icon field="typeLabel" /></span>
+        </th>
+        <th pSortableColumn="createdAtSort">
+          <span class="board-list-th">{{ 'board.listCreatedAt' | translate }}<p-sort-icon field="createdAtSort" /></span>
+        </th>
+      </tr>
+    </ng-template>
+    <ng-template #body let-board>
+      <tr class="board-row">
+        <td class="relative">
+          <!-- The link covers the whole cell, so any click on it opens the board. -->
+          <a
+            [routerLink]="['/dashboard/boards', projectId(), board.id]"
+            [queryParams]="boardQueryParams()"
+            class="font-medium text-primary-700 after:absolute after:inset-0 after:content-[''] hover:underline dark:text-primary-300"
+          >
+            {{ board.name }}
+          </a>
+        </td>
+        <td>{{ board.typeLabel }}</td>
+        <td class="font-mono">{{ formatDate(board.createdAt) }}</td>
+      </tr>
+    </ng-template>
+    <ng-template #emptymessage>
+      @if (isLoading()) {
+        @for (i of [1, 2, 3]; track i) {
+          <tr class="board-skeleton">
+            <td><p-skeleton width="40%" height="1.25rem" /></td>
+            <td><p-skeleton width="8rem" height="1.25rem" /></td>
+            <td><p-skeleton width="10rem" height="1.25rem" /></td>
+          </tr>
+        }
+      } @else {
         <tr>
           <td colspan="3" class="py-10 text-center text-slate-500 dark:text-zinc-400">{{ 'board.noBoards' | translate }}</td>
         </tr>
-      </ng-template>
-    </p-table>
-  }
+      }
+    </ng-template>
+  </p-table>
 </section>

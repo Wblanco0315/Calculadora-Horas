@@ -19,7 +19,7 @@ Recreates OpenProject's Kanban board and ticket detail experience in Full Mode, 
 
 ## Board List Loading
 - Opening a project requests only its boards (`fetch_project_boards`, the `grids` endpoint filtered by the scope `/projects/<id>/boards`); loading the project list requests none. `BoardApiService` keeps the list of each opened project, so going back to one is immediate. The refresh button requests it again, and a failed request is not kept.
-- Changing project clears the boards of the previous one at once and shows the skeletons until the new ones arrive. In `BoardPage` it also clears the search and the assignee filter.
+- Changing project clears the boards of the previous one at once and shows the skeletons until the new ones arrive. In the board list the table frame stays in place, the skeleton rows appear only after 250 ms and the new rows fade in. In `BoardPage` it also clears the search and the assignee filter.
 
 ## Column Loading
 - Columns load independently: `BoardApiService.loadBoardColumns()` gets the column positions first (`fetch_board_layout`, one `grids/{id}` request) and then requests every column in parallel (`fetch_board_column`, one `queries/{id}` request each). `BoardPage` paints one skeleton per `columnSlots` entry and replaces it as soon as its column arrives, so a slow column does not hold back the rest.

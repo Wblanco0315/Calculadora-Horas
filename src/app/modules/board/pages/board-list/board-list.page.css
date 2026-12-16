@@ -1,13 +1,8 @@
-/* PrimeNG sets the body cell font from this variable, over any `td` rule. */
-p-table {
-  --p-datatable-body-cell-font-size: 1rem;
-}
-
 th,
 td {
   white-space: nowrap;
-  font-size: 1rem;
-  line-height: 1.5rem;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
 }
 
 .board-list-th {
@@ -15,4 +10,29 @@ td {
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
+}
+
+.board-row {
+  animation: board-fade 0.25s ease-out;
+}
+
+/* The wait keeps the skeleton from flashing when the boards arrive quickly. */
+.board-skeleton {
+  animation: board-fade 0.2s ease-out 0.25s backwards;
+}
+
+@keyframes board-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .board-row {
+    animation: none;
+  }
+
+  .board-skeleton {
+    animation-duration: 1ms;
+  }
 }

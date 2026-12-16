@@ -53,6 +53,9 @@ export class BoardListPage {
     }));
   });
 
+  /** Keeps the rows on refresh, so only new ones fade in. */
+  readonly trackBoard = (_index: number, board: BoardRow): string => board.id;
+
   readonly boardQueryParams = computed(() => ({
     name: this.projectName(),
     identifier: this.projectIdentifier(),
