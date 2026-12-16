@@ -210,6 +210,7 @@ export const en = {
     title: 'Dashboard',
     overview: 'Overview',
     projects: 'Projects',
+    toggleProjects: 'Show or hide projects',
     boards: 'Boards',
     settings: 'Settings',
     navPocketProject: 'PocketProject',

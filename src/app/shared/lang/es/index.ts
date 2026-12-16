@@ -210,6 +210,7 @@ export const es = {
     title: 'Panel Principal',
     overview: 'Resumen',
     projects: 'Proyectos',
+    toggleProjects: 'Mostrar u ocultar proyectos',
     boards: 'Tableros',
     settings: 'Ajustes',
     navPocketProject: 'PocketProject',
