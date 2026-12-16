@@ -44,8 +44,9 @@ pub(crate) async fn fetch_allowed_statuses(
     url: String,
     token: String,
     ticket: String,
+    lock_version: Option<i64>,
 ) -> Result<Option<Vec<StatusOptionItem>>, String> {
-    work_package_edit::fetch_allowed_statuses(url, token, ticket).await
+    work_package_edit::fetch_allowed_statuses(url, token, ticket, lock_version).await
 }
 
 #[tauri::command]

@@ -7,6 +7,8 @@ export const es = {
     cancel: 'Cancelar',
     close: 'Cerrar',
     loading: 'Cargando...',
+    searchStatus: 'Buscar estado',
+    noStatusFound: 'Sin resultados',
     success: 'Éxito',
     error: 'Error',
     warning: 'Advertencia',

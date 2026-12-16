@@ -1,17 +1,19 @@
-import { Component, computed, inject, input, linkedSignal, output, signal } from '@angular/core';
+import { Component, computed, inject, input, linkedSignal, output, signal, viewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Select } from 'primeng/select';
 import { Avatar } from 'primeng/avatar';
+import { Skeleton } from 'primeng/skeleton';
 import { WorkPackageApiService } from '../../../../core/services/openproject/work-package-api.service';
 import { NotificationService } from '../../../../core/services/notification.service';
 import { withCurrentStatus } from '../../../../core/utils/status-option.util';
+import { TranslatePipe } from '../../../../shared/pipes/translate.pipe';
 import { BoardWorkPackageCard, StatusOption } from '../../../../core/interfaces/openproject.interface';
 
 @Component({
   selector: 'app-board-card',
   standalone: true,
-  imports: [CommonModule, FormsModule, Select, Avatar],
+  imports: [CommonModule, FormsModule, Select, Avatar, Skeleton, TranslatePipe],
   host: {
     class: 'block shrink-0',
   },
@@ -29,8 +31,10 @@ export class BoardCardComponent {
   readonly cardClick = output<BoardWorkPackageCard>();
   readonly statusChange = output<{ card: BoardWorkPackageCard; statusId: string }>();
 
+  private readonly statusSelect = viewChild(Select);
+
   readonly isLoadingStatuses = signal<boolean>(false);
-  /** Statuses allowed from the current one; asked to OpenProject when the select opens. */
+  /** Statuses allowed from the current one; asked to OpenProject when the pointer reaches the select. */
   private readonly allowedStatuses = linkedSignal<string | undefined, StatusOption[] | null>({
     source: () => this.card().statusId ?? undefined,
     computation: () => null,
@@ -110,13 +114,15 @@ export class BoardCardComponent {
 
   async loadAllowedStatuses(): Promise<void> {
     if (this.allowedStatuses() || this.isLoadingStatuses()) return;
-    const { id, statusId } = this.card();
+    const { id, statusId, lockVersion } = this.card();
     this.isLoadingStatuses.set(true);
     try {
-      const allowed = await this.workPackageApi.getAllowedStatuses(String(id));
+      const allowed = await this.workPackageApi.getAllowedStatuses(String(id), lockVersion);
       if (this.card().id !== id || this.card().statusId !== statusId) return;
       this.allowedStatuses.set(allowed);
-      if (!allowed) this.notification.error('toast.statusLoadFailed');
+      if (!allowed && this.statusSelect()?.overlayVisible()) {
+        this.notification.error('toast.statusLoadFailed');
+      }
     } finally {
       this.isLoadingStatuses.set(false);
     }

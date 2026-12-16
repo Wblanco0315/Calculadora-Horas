@@ -166,7 +166,12 @@ export class WorkPackageApiService {
 
     try {
       if (this.openprojectService.isTauriApp()) {
-        return await invoke<StatusOption[] | null>('fetch_allowed_statuses', { url, token, ticket: rawTicket });
+        return await invoke<StatusOption[] | null>('fetch_allowed_statuses', {
+          url,
+          token,
+          ticket: rawTicket,
+          lockVersion: lockVersion ?? null,
+        });
       }
 
       const headers = this.openprojectService.buildAuthHeaders(token);
@@ -182,7 +187,8 @@ export class WorkPackageApiService {
         headers,
         body: JSON.stringify({ lockVersion: version }),
       });
-      if (!response.ok) return null;
+      // The known version may be outdated: read the current one.
+      if (!response.ok) return lockVersion === undefined ? null : await this.getAllowedStatuses(rawTicket);
       const field = (await response.json())?._embedded?.schema?.status;
       const allowed = field?._embedded?.allowedValues ?? field?.allowedValues ?? field?._links?.allowedValues;
       if (!Array.isArray(allowed) || allowed.length === 0) return null;

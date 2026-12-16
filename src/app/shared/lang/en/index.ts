@@ -7,6 +7,8 @@ export const en = {
     cancel: 'Cancel',
     close: 'Close',
     loading: 'Loading...',
+    searchStatus: 'Search status',
+    noStatusFound: 'No results',
     success: 'Success',
     error: 'Error',
     warning: 'Warning',

@@ -2,6 +2,7 @@
 
 use base64::engine::general_purpose::STANDARD as BASE64;
 use base64::Engine;
+use std::sync::OnceLock;
 use std::time::Duration;
 
 use crate::openproject::url::{openproject_origin, resolve_openproject_href, sanitize_url};
@@ -14,6 +15,16 @@ pub(crate) fn build_http_client(timeout_secs: u64) -> Result<reqwest::Client, St
         .timeout(Duration::from_secs(timeout_secs))
         .build()
         .map_err(|e| format!("Error creando cliente HTTP: {}", e))
+}
+
+/// Client with a 20 s timeout reused between calls, so that frequent requests skip the connection setup.
+pub(crate) fn shared_http_client() -> Result<reqwest::Client, String> {
+    static CLIENT: OnceLock<reqwest::Client> = OnceLock::new();
+    if let Some(client) = CLIENT.get() {
+        return Ok(client.clone());
+    }
+    let client = build_http_client(20)?;
+    Ok(CLIENT.get_or_init(|| client).clone())
 }
 
 pub(crate) fn build_auth_header(token: &str) -> String {

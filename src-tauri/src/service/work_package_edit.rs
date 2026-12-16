@@ -6,7 +6,7 @@ use crate::openproject::schema::{
     fetch_allowed_statuses as fetch_status_options, fetch_available_people, fetch_form_schema,
     fetch_schema_allowed_values,
 };
-use crate::openproject::client::{build_auth_header, build_http_client};
+use crate::openproject::client::{build_auth_header, build_http_client, shared_http_client};
 use crate::openproject::url::sanitize_url;
 
 pub(crate) async fn fetch_work_package_form(
@@ -75,10 +75,21 @@ pub(crate) async fn fetch_allowed_statuses(
     url: String,
     token: String,
     ticket: String,
+    lock_version: Option<i64>,
 ) -> Result<Option<Vec<StatusOptionItem>>, String> {
-    let client = build_http_client(15)?;
+    let client = shared_http_client()?;
     let raw_ticket = ticket.trim().trim_start_matches('#');
-    Ok(fetch_status_options(&client, &sanitize_url(&url), &build_auth_header(&token), raw_ticket, None).await)
+    let clean_url = sanitize_url(&url);
+    let auth_value = build_auth_header(&token);
+    if lock_version.is_some() {
+        let statuses =
+            fetch_status_options(&client, &clean_url, &auth_value, raw_ticket, lock_version).await;
+        if statuses.is_some() {
+            return Ok(statuses);
+        }
+    }
+    // The known version may be outdated: read the current one.
+    Ok(fetch_status_options(&client, &clean_url, &auth_value, raw_ticket, None).await)
 }
 
 pub(crate) async fn update_work_package(
