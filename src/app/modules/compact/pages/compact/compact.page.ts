@@ -6,6 +6,7 @@ import { ButtonDirective } from 'primeng/button';
 import { DatePicker } from 'primeng/datepicker';
 import { Popover } from 'primeng/popover';
 import { Select } from 'primeng/select';
+import { Toast } from 'primeng/toast';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
   tablerPlus,
@@ -58,6 +59,7 @@ import { TranslatePipe } from '../../../../shared/pipes/translate.pipe';
     DatePicker,
     Popover,
     Select,
+    Toast,
     NgIcon,
     AppHeaderComponent,
     StatsHeroComponent,

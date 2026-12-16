@@ -13,13 +13,11 @@ import {
   WorkPackageSearchItem,
 } from '../../interfaces/openproject.interface';
 import { OpenprojectService } from './openproject.service';
-import { ProjectApiService } from './project-api.service';
 
 /** Work packages: ticket info and context, search, revisions, form schema, updates, status/version and comments. */
 @Injectable({ providedIn: 'root' })
 export class WorkPackageApiService {
   private readonly openprojectService = inject(OpenprojectService);
-  private readonly projectApi = inject(ProjectApiService);
 
   private readonly statusChangedSubject = new Subject<{ ticket: string; statusId: string }>();
   /** Emits after any successful status change made from the app (status picker, board move…). */
@@ -108,7 +106,6 @@ export class WorkPackageApiService {
     // Web Fallback implementation
     try {
       const endpoint = `${url}/api/v3/work_packages/${rawTicket}`;
-      const formEndpoint = `${url}/api/v3/work_packages/${rawTicket}/form`;
       const headers = this.openprojectService.buildAuthHeaders(token);
 
       const wpRes = await fetch(endpoint, { headers });
@@ -136,34 +133,7 @@ export class WorkPackageApiService {
 
       const lockVersion = wpData.lockVersion || null;
 
-      let availableStatuses: StatusOption[] | null = null;
-      try {
-        const formRes = await fetch(formEndpoint, {
-          method: 'POST',
-          headers,
-          body: JSON.stringify(lockVersion ? { lockVersion } : {}),
-        });
-        if (formRes.ok) {
-          const formData = await formRes.json();
-          const allowedRaw =
-            formData?._embedded?.schema?.status?._embedded?.allowedValues ??
-            formData?._embedded?.schema?.status?.allowedValues ??
-            formData?._embedded?.schema?.status?._links?.allowedValues;
-          const allowedArray = Array.isArray(allowedRaw) ? allowedRaw : [];
-
-          if (allowedArray.length > 0) {
-            availableStatuses = allowedArray.map((s: Record<string, unknown>) => ({
-              id: String(s['id'] || (String(s['href'] || '').split('/').pop())),
-              name: String(s['name'] || s['title'] || ''),
-              color: typeof s['color'] === 'string' ? s['color'] : undefined,
-            }));
-          }
-        }
-      } catch {}
-
-      if (!availableStatuses || availableStatuses.length === 0) {
-        availableStatuses = await this.projectApi.getStatuses();
-      }
+      const availableStatuses = await this.getAllowedStatuses(rawTicket, lockVersion ?? undefined);
 
       return {
         success: true,
@@ -184,6 +154,51 @@ export class WorkPackageApiService {
         success: false,
         message: err instanceof Error ? err.message : String(err),
       };
+    }
+  }
+
+  /** Statuses the user's role can set on the ticket, or `null` when OpenProject does not say. */
+  async getAllowedStatuses(ticket: string, lockVersion?: number): Promise<StatusOption[] | null> {
+    const rawTicket = ticket.trim().replace(/^#/, '');
+    const token = this.openprojectService.getToken();
+    if (!rawTicket || !token) return null;
+    const url = this.openprojectService.sanitizeUrl();
+
+    try {
+      if (this.openprojectService.isTauriApp()) {
+        return await invoke<StatusOption[] | null>('fetch_allowed_statuses', {
+          url,
+          token,
+          ticket: rawTicket,
+          lockVersion: lockVersion ?? null,
+        });
+      }
+
+      const headers = this.openprojectService.buildAuthHeaders(token);
+      const endpoint = `${url}/api/v3/work_packages/${rawTicket}`;
+      let version = lockVersion;
+      if (version === undefined) {
+        const response = await fetch(endpoint, { headers });
+        if (!response.ok) return null;
+        version = (await response.json()).lockVersion;
+      }
+      const response = await fetch(`${endpoint}/form`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ lockVersion: version }),
+      });
+      // The known version may be outdated: read the current one.
+      if (!response.ok) return lockVersion === undefined ? null : await this.getAllowedStatuses(rawTicket);
+      const field = (await response.json())?._embedded?.schema?.status;
+      const allowed = field?._embedded?.allowedValues ?? field?.allowedValues ?? field?._links?.allowedValues;
+      if (!Array.isArray(allowed) || allowed.length === 0) return null;
+      return allowed.map((item: Record<string, unknown>) => ({
+        id: String(item['id'] || String(item['href'] || '').split('/').pop()),
+        name: String(item['name'] || item['title'] || ''),
+        color: typeof item['color'] === 'string' ? item['color'] : undefined,
+      }));
+    } catch {
+      return null;
     }
   }
 
@@ -534,7 +549,7 @@ export class WorkPackageApiService {
         estimated_time: estimatedTime,
         spent_time: spentTime,
         lock_version: lockVersion,
-        available_statuses: await this.projectApi.getStatuses(),
+        available_statuses: await this.getAllowedStatuses(rawTicket, lockVersion ?? undefined),
         message: 'OK',
       };
     } catch (err: unknown) {

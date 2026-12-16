@@ -1,14 +1,13 @@
 //! Project boards and board columns (queries with their work package cards).
 
 use serde_json::{json, Value};
-use std::sync::OnceLock;
 use tokio::sync::Semaphore;
 
 use crate::model::board::{
     BoardColumnOptionItem, BoardColumnRevisionItem, BoardColumnSlotItem, BoardOptionItem,
     BoardWorkPackageCardItem,
 };
-use crate::openproject::client::{build_auth_header, build_http_client};
+use crate::openproject::client::{build_auth_header, build_http_client, shared_http_client};
 use crate::openproject::url::sanitize_url;
 
 pub(crate) async fn fetch_project_boards(
@@ -90,22 +89,13 @@ pub(crate) async fn fetch_project_boards(
 }
 
 /// Shared client so the column requests reuse the same connections.
-fn column_client() -> Result<reqwest::Client, String> {
-    static CLIENT: OnceLock<reqwest::Client> = OnceLock::new();
-    if let Some(client) = CLIENT.get() {
-        return Ok(client.clone());
-    }
-    let client = build_http_client(20)?;
-    Ok(CLIENT.get_or_init(|| client).clone())
-}
-
 /// Caps simultaneous column requests so a big project does not flood the OpenProject server.
 static COLUMN_PERMIT: Semaphore = Semaphore::const_new(6);
 
 const COLUMN_PAGE_SIZE: usize = 200;
 
 async fn get_json(url: &str, token: &str) -> Result<Option<Value>, String> {
-    let res = column_client()?
+    let res = shared_http_client()?
         .get(url)
         .header("Authorization", build_auth_header(token))
         .header("Accept", "application/hal+json, application/json")

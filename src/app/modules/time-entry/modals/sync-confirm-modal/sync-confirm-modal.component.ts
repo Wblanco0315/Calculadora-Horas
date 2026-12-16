@@ -147,7 +147,7 @@ export class SyncConfirmModalComponent implements OnInit {
         }, 1200);
       } else {
         this.statusType.set('error');
-        this.statusMessage.set(res.error || this.languageService.t('compact.syncModal.error'));
+        this.statusMessage.set(this.languageService.t('compact.syncModal.error'));
       }
     } else {
       const res = await this.activityService.syncAllUnsynced(this.selectedActivityTypeId || undefined);

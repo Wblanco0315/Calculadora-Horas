@@ -211,7 +211,7 @@
           <button pButton type="button" size="small" [loading]="isSavingEntry()" (click)="saveTimeEntry()">{{ 'common.save' | translate }}</button>
         </div>
         @if (editError()) {
-          <p role="alert" class="text-xs text-rose-600 md:col-span-full">{{ editError() }}</p>
+          <p role="alert" class="text-xs text-rose-600 md:col-span-full">{{ (editError() ?? '') | translate }}</p>
         }
       </div>
     }

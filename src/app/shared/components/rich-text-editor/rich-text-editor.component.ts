@@ -16,6 +16,7 @@ import { Skeleton } from 'primeng/skeleton';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { tablerAlertCircle } from '@ng-icons/tabler-icons';
 import type { ClassicEditor, Editor, EditorConfig, FileLoader, UploadAdapter } from 'ckeditor5';
+import { ErrorReportService } from '../../../core/services/error-report.service';
 import { AttachmentApiService } from '../../../core/services/openproject/attachment-api.service';
 import { LanguageService } from '../../../core/services/language.service';
 import { UploadedAttachment, WorkPackageOptionItem } from '../../../core/interfaces/openproject.interface';
@@ -43,6 +44,7 @@ const HTML_IMAGE_URL = /(\ssrc=["'])([^"']+)/gi;
 export class RichTextEditorComponent {
   private readonly attachmentApi = inject(AttachmentApiService);
   private readonly languageService = inject(LanguageService);
+  private readonly errorReport = inject(ErrorReportService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly editorHost = viewChild.required<ElementRef<HTMLElement>>('editorHost');
 
@@ -335,7 +337,10 @@ export class RichTextEditorComponent {
     const namedFile = file.name === fileName ? file : new File([file], fileName, { type: file.type });
     const result = await this.attachmentApi.uploadWorkPackageAttachment(String(ticket), namedFile);
     if (!result.ok || !result.attachment?.downloadUrl) {
-      const message = result.error || this.languageService.t('richTextEditor.uploadFailed');
+      this.errorReport.log('editor.upload', result.error, { ticket, size: file.size });
+      const message = result.error
+        ? this.errorReport.userMessage(result.error)
+        : this.languageService.t('richTextEditor.uploadFailed');
       this.uploadError.set(message);
       throw new Error(message);
     }

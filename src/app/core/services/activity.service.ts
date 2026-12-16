@@ -10,6 +10,7 @@ import {
   TicketInfoResult,
 } from '../interfaces/activity.interface';
 import { StorageService } from './storage.service';
+import { ErrorReportService } from './error-report.service';
 import { NotificationService } from './notification.service';
 import { FavoriteService } from './favorite.service';
 import { LEGACY_STORAGE_KEY } from '../utils/storage-key.util';
@@ -45,6 +46,7 @@ export class ActivityService {
   private readonly timeEntryApi = inject(TimeEntryApiService);
   private readonly openprojectService = inject(OpenprojectService);
   private readonly notificationService = inject(NotificationService);
+  private readonly errorReport = inject(ErrorReportService);
   private readonly favoriteService = inject(FavoriteService);
 
   readonly activities = signal<Activity[]>([]);
@@ -740,7 +742,6 @@ export class ActivityService {
       if (!options.silent) this.notificationService.success('toast.activitySynced', { ticket: act.ticket });
       return { ok: true };
     } else {
-      console.error('Sync failed:', result.error);
       await this.updateActivity(id, {
         isSyncing: false,
         syncError: true,
@@ -750,7 +751,16 @@ export class ActivityService {
         this.updateActivity(id, { syncError: false });
       }, 3500);
 
-      if (!options.silent) this.notificationService.error('toast.activitySyncFailed', result.error, { ticket: act.ticket });
+      const attempt = { ticket: act.ticket, activityTypeId: effectiveTypeId };
+      if (options.silent) {
+        this.errorReport.log('time-entry.sync', result.error, attempt);
+      } else {
+        this.errorReport.reportApi('time-entry.sync', result.error, {
+          summaryKey: 'toast.activitySyncFailed',
+          params: { ticket: act.ticket },
+          attempt,
+        });
+      }
 
       return { ok: false, error: result.error || 'Error subiendo tiempo a OpenProject' };
     }
@@ -814,7 +824,10 @@ export class ActivityService {
       this.notificationService.success('toast.statusUpdated', { ticket: act.ticket });
       return { ok: true };
     }
-    this.notificationService.error('toast.statusUpdateFailed', res.error);
+    this.errorReport.reportApi('ticket.status', res.error, {
+      summaryKey: 'toast.statusUpdateFailed',
+      attempt: { ticket: act.ticket, fromStatus: act.statusName, toStatusId: newStatusId, toStatus: statusObj?.name },
+    });
     return res;
   }
 
@@ -836,7 +849,10 @@ export class ActivityService {
       this.notificationService.success('toast.versionUpdated', { ticket: act.ticket });
       return { ok: true };
     }
-    this.notificationService.error('toast.versionUpdateFailed', res.error);
+    this.errorReport.reportApi('ticket.version', res.error, {
+      summaryKey: 'toast.versionUpdateFailed',
+      attempt: { ticket: act.ticket, fromVersionId: act.versionId, toVersionId: newVersionId },
+    });
     return res;
   }
 
@@ -863,7 +879,10 @@ export class ActivityService {
       this.notificationService.success('toast.columnUpdated', { ticket: act.ticket });
       return { ok: true };
     }
-    this.notificationService.error('toast.columnUpdateFailed', res.error);
+    this.errorReport.reportApi('ticket.column', res.error, {
+      summaryKey: 'toast.columnUpdateFailed',
+      attempt: { ticket: act.ticket, fromColumnId: act.boardColumnId, toColumnId: targetQueryId },
+    });
     return res;
   }
 
