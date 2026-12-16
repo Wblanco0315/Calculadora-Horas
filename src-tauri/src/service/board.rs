@@ -5,10 +5,17 @@ use tokio::sync::Semaphore;
 
 use crate::model::board::{
     BoardColumnOptionItem, BoardColumnRevisionItem, BoardColumnSlotItem, BoardOptionItem,
-    BoardWorkPackageCardItem,
+    BoardWorkPackageCardItem, ProjectBoardItem,
 };
-use crate::openproject::client::{build_auth_header, build_http_client, shared_http_client};
+use crate::openproject::client::{build_auth_header, shared_http_client};
 use crate::openproject::url::sanitize_url;
+
+/// Boards of every project: OpenProject returns them all in one list.
+pub(crate) async fn fetch_boards(url: String, token: String) -> Result<Vec<ProjectBoardItem>, String> {
+    request_boards(&url, &token)
+        .await?
+        .ok_or_else(|| "No se pudieron cargar los tableros".to_string())
+}
 
 pub(crate) async fn fetch_project_boards(
     url: String,
@@ -16,79 +23,60 @@ pub(crate) async fn fetch_project_boards(
     project_id: String,
     project_identifier: Option<String>,
 ) -> Result<Vec<BoardOptionItem>, String> {
-    let clean_url = sanitize_url(&url);
-    let endpoint = format!("{}/api/v3/grids", clean_url);
-    let auth_value = build_auth_header(&token);
-    let client = build_http_client(12)?;
-
-    let res = client
-        .get(&endpoint)
-        .header("Authorization", auth_value)
-        .header("Accept", "application/hal+json, application/json")
-        .send()
-        .await
-        .map_err(|e| e.to_string())?;
-
-    if !res.status().is_success() {
-        return Ok(Vec::new());
-    }
-
-    let json_val: serde_json::Value = res.json().await.map_err(|e| e.to_string())?;
-    let mut list = Vec::new();
-
-    if let Some(elements) = json_val["_embedded"]["elements"].as_array() {
-        for g in elements {
-            let scope = g["_links"]["scope"]["href"]
-                .as_str()
-                .or_else(|| g["_links"]["page"]["href"].as_str())
-                .unwrap_or("");
-
-            let is_board = scope.ends_with("/boards")
-                || g["widgets"].as_array().map_or(false, |w| {
-                    w.iter()
-                        .any(|item| item["identifier"].as_str() == Some("work_package_query"))
-                });
-
-            // Exclude non-workflow grids like subtask hierarchy views (WBS)
-            let is_subtask_view = g["options"]["attribute"].as_str() == Some("subtasks");
-            if !is_board || is_subtask_view {
-                continue;
-            }
-
-            let proj_href = g["_links"]["project"]["href"].as_str().unwrap_or("");
-            let proj_id = proj_href.split('/').last().unwrap_or("");
-
-            let pid = project_id.trim();
-            let matches_project = (proj_id == pid || proj_href.ends_with(&format!("/{}", pid)))
-                || scope.contains(&format!("/{}/", pid))
-                || project_identifier.as_ref().map_or(false, |ident| {
-                    !ident.is_empty() && scope.contains(&format!("/{}/", ident))
-                });
-
-            if matches_project {
-                let id = g["id"].as_i64().map(|n| n.to_string()).unwrap_or_default();
-                let name = g["name"]
-                    .as_str()
-                    .or_else(|| g["_links"]["scope"]["title"].as_str())
-                    .or_else(|| g["_links"]["page"]["title"].as_str())
-                    .unwrap_or("Board")
-                    .to_string();
-
-                list.push(BoardOptionItem {
-                    id,
-                    name,
-                    kind: g["options"]["type"].as_str().map(str::to_string),
-                    attribute: g["options"]["attribute"].as_str().map(str::to_string),
-                    created_at: g["createdAt"].as_str().map(str::to_string),
-                });
-            }
-        }
-    }
-
-    Ok(list)
+    let boards = request_boards(&url, &token).await?.unwrap_or_default();
+    let identifier = project_identifier.unwrap_or_default();
+    Ok(boards
+        .into_iter()
+        .filter(|item| belongs_to(item, project_id.trim(), identifier.trim()))
+        .map(|item| item.board)
+        .collect())
 }
 
-/// Shared client so the column requests reuse the same connections.
+async fn request_boards(url: &str, token: &str) -> Result<Option<Vec<ProjectBoardItem>>, String> {
+    let endpoint = format!("{}/api/v3/grids", sanitize_url(url));
+    Ok(get_json(&endpoint, token).await?.map(|data| parse_boards(&data)))
+}
+
+fn parse_boards(data: &Value) -> Vec<ProjectBoardItem> {
+    let grids = data["_embedded"]["elements"].as_array();
+    grids.into_iter().flatten().filter_map(parse_board).collect()
+}
+
+/// `None` for grids that are not boards (dashboards) and for subtask hierarchy views (WBS).
+fn parse_board(grid: &Value) -> Option<ProjectBoardItem> {
+    let links = &grid["_links"];
+    let scope = links["scope"]["href"].as_str().or_else(|| links["page"]["href"].as_str()).unwrap_or("");
+    let has_query_widget = grid["widgets"]
+        .as_array()
+        .is_some_and(|widgets| widgets.iter().any(|w| w["identifier"].as_str() == Some("work_package_query")));
+    let is_board = scope.ends_with("/boards") || has_query_widget;
+    if !is_board || grid["options"]["attribute"].as_str() == Some("subtasks") {
+        return None;
+    }
+
+    let name = grid["name"]
+        .as_str()
+        .or_else(|| links["scope"]["title"].as_str())
+        .or_else(|| links["page"]["title"].as_str())
+        .unwrap_or("Board");
+    Some(ProjectBoardItem {
+        board: BoardOptionItem {
+            id: grid["id"].as_i64().map(|n| n.to_string()).unwrap_or_default(),
+            name: name.to_string(),
+            kind: grid["options"]["type"].as_str().map(str::to_string),
+            attribute: grid["options"]["attribute"].as_str().map(str::to_string),
+            created_at: grid["createdAt"].as_str().map(str::to_string),
+        },
+        project_id: last_segment(&links["project"]["href"]).unwrap_or_default(),
+        scope: scope.to_string(),
+    })
+}
+
+fn belongs_to(item: &ProjectBoardItem, project_id: &str, identifier: &str) -> bool {
+    let in_scope = |key: &str| !key.is_empty() && item.scope.contains(&format!("/{}/", key));
+    (!project_id.is_empty() && item.project_id == project_id) || in_scope(project_id) || in_scope(identifier)
+}
+
 /// Caps simultaneous column requests so a big project does not flood the OpenProject server.
 static COLUMN_PERMIT: Semaphore = Semaphore::const_new(6);
 
@@ -337,6 +325,26 @@ fn parse_status_filter(query: &Value) -> (Option<String>, Option<String>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn boards_are_matched_to_their_project() {
+        let boards = parse_boards(&json!({ "_embedded": { "elements": [
+            { "id": 1, "name": "A", "_links": {
+                "scope": { "href": "/op/projects/alpha/boards" }, "project": { "href": "/op/api/v3/projects/42" } } },
+            { "id": 2, "name": "B", "_links": { "scope": { "href": "/op/projects/beta/boards" } } },
+            { "id": 3, "name": "WBS", "options": { "attribute": "subtasks" },
+              "_links": { "scope": { "href": "/op/projects/alpha/boards" } } },
+            { "id": 4, "name": "Dashboard", "_links": { "scope": { "href": "/op/projects/alpha" } } }
+        ] } }));
+        let ids = |project: &str, identifier: &str| -> Vec<&str> {
+            boards.iter().filter(|b| belongs_to(b, project, identifier)).map(|b| b.board.id.as_str()).collect()
+        };
+        assert_eq!(boards.len(), 2);
+        assert_eq!(ids("42", ""), ["1"]);
+        assert_eq!(ids("7", "beta"), ["2"]);
+        assert!(ids("4", "").is_empty());
+        assert!(ids("", "").is_empty());
+    }
 
     #[test]
     fn layout_is_sorted_and_skips_widgets_without_query() {

@@ -64,12 +64,13 @@ export class BoardListPage {
 
   async load(projectId: string, forceRefresh = false): Promise<void> {
     const queryParams = this.route.snapshot.queryParamMap;
+    if (projectId !== this.projectId()) this.boards.set([]);
     this.projectId.set(projectId);
     this.projectName.set(queryParams.get('name') || projectId);
     this.projectIdentifier.set(queryParams.get('identifier') || '');
     this.isLoading.set(true);
     try {
-      if (forceRefresh) this.boardApi.invalidateBoardCache(projectId);
+      if (forceRefresh) this.boardApi.invalidateBoardList();
       const boards = await this.boardApi.getProjectBoards(projectId, this.projectIdentifier() || undefined);
       if (projectId === this.projectId()) this.boards.set(boards);
     } finally {

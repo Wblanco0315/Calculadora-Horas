@@ -14,6 +14,17 @@ pub(crate) struct BoardOptionItem {
     pub created_at: Option<String>,
 }
 
+/// Board of any project, with the data needed to tell which one it belongs to.
+#[derive(Debug, Serialize, Deserialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct ProjectBoardItem {
+    #[serde(flatten)]
+    pub board: BoardOptionItem,
+    pub project_id: String,
+    /// Path of the board index, such as `/projects/my-project/boards`.
+    pub scope: String,
+}
+
 #[derive(Debug, Serialize, Deserialize, Clone)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct BoardWorkPackageCardItem {

@@ -93,6 +93,7 @@ export class BoardPage {
   readonly selectedAssigneeFilter = signal<string | null>(null);
 
   readonly isLoaded = signal<boolean>(false);
+  readonly isLoadingBoards = signal<boolean>(true);
   readonly isRefreshing = signal<boolean>(false);
   readonly isMovingTicket = signal<boolean>(false);
   readonly isDragging = signal<boolean>(false);
@@ -180,12 +181,18 @@ export class BoardPage {
     this.projectName.set(queryParams.get('name') || projectId);
     this.projectIdentifier.set(queryParams.get('identifier') || '');
     this.resetColumns();
+    this.boards.set([]);
+    this.selectedBoardId.set(null);
+    this.searchQuery.set('');
+    this.selectedAssigneeFilter.set(null);
+    this.isLoadingBoards.set(true);
 
     void this.projectApi.getStatuses().then((statuses) => this.statuses.set(statuses));
     const boards = await this.boardApi.getProjectBoards(projectId, this.projectIdentifier() || undefined);
     if (projectId !== this.projectId()) return;
 
     this.boards.set(boards);
+    this.isLoadingBoards.set(false);
     this.isLoaded.set(true);
 
     if (boards.length > 0) {

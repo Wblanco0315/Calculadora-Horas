@@ -2,8 +2,14 @@
 
 use crate::model::board::{
     BoardColumnOptionItem, BoardColumnRevisionItem, BoardColumnSlotItem, BoardOptionItem, MoveColumnResult,
+    ProjectBoardItem,
 };
 use crate::service::{board, board_move};
+
+#[tauri::command]
+pub(crate) async fn fetch_boards(url: String, token: String) -> Result<Vec<ProjectBoardItem>, String> {
+    board::fetch_boards(url, token).await
+}
 
 #[tauri::command]
 pub(crate) async fn fetch_project_boards(

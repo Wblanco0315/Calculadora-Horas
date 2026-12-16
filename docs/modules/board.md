@@ -17,6 +17,10 @@ Recreates OpenProject's Kanban board and ticket detail experience in Full Mode, 
 - `src/app/modules/board/components/board-card/board-card.component.ts`: Angular CDK draggable card with inline status transitions, ticket navigation, and card metadata.
 - Board drag positions are persisted through OpenProject's query order endpoint. GUI drops pass the destination index; callers that omit it retain the default first position.
 
+## Board List Loading
+- OpenProject returns the boards of every project in one list, so `BoardApiService` requests it once (`fetch_boards`) and filters it per project: the first project waits for it and the next ones open at once. The refresh button of the board list requests it again, and a failed request is not kept.
+- Changing project clears the boards of the previous one at once and shows the skeletons until the new ones arrive. In `BoardPage` it also clears the search and the assignee filter.
+
 ## Column Loading
 - Columns load independently: `BoardApiService.loadBoardColumns()` gets the column positions first (`fetch_board_layout`, one `grids/{id}` request) and then requests every column in parallel (`fetch_board_column`, one `queries/{id}` request each). `BoardPage` paints one skeleton per `columnSlots` entry and replaces it as soon as its column arrives, so a slow column does not hold back the rest.
 - A refresh keeps the current columns on screen and replaces them one by one. A column that fails keeps its previous content, or is removed if it never loaded; incomplete boards are not cached.
