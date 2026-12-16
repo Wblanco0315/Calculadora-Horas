@@ -31,6 +31,7 @@
     <p-table
       class="block min-h-48 flex-1"
       [value]="rows()"
+      [rowHover]="true"
       [scrollable]="true"
       scrollHeight="flex"
       [paginator]="true"
@@ -56,11 +57,12 @@
       </ng-template>
       <ng-template #body let-board>
         <tr>
-          <td>
+          <td class="relative">
+            <!-- The link covers the whole cell, so any click on it opens the board. -->
             <a
               [routerLink]="['/dashboard/boards', projectId(), board.id]"
               [queryParams]="boardQueryParams()"
-              class="font-medium text-primary-700 hover:underline dark:text-primary-300"
+              class="font-medium text-primary-700 after:absolute after:inset-0 after:content-[''] hover:underline dark:text-primary-300"
             >
               {{ board.name }}
             </a>
