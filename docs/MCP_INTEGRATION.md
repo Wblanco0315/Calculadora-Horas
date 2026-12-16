@@ -92,10 +92,10 @@ PocketProject es el **único intermediario**: el MCP (2.x) no abre SQLite ni lla
 | `get_projects` / `get_statuses` / `get_project_versions` | `query`, `limit` / — / `project_id` | Reference data. |
 | `sync_time_entries` | `ids` or `date` | Opens the app's send confirmation modal with those entries (one date); the user presses Send. The AI never sends time itself. |
 | `get_my_tickets` | `statuses`, `project_id`, `role`, `include_closed` | Tickets assigned to the user (or where they are responsible) by status and project, grouped project by project with counts per status and each ticket's `lockVersion`. Without `statuses`: open tickets. |
-| `get_project_boards` / `get_board_columns` | `project_id` / `board_id` | Boards and their real columns. |
+| `get_project_boards` / `get_board_columns` | `project_id` / `board_id`, `column_query_id`, `ticket_limit` (20) | Boards and their real columns, with the ticket total of each one and its first tickets. |
 | `get_time_cost_report` | ticket, project, user, activity, date range, `group_by` | OpenProject time entries (same query as the app's "Tiempo y costos" page); use it for dates older than 3 months. |
 | `get_time_statistics` | `from`, `to`, `refresh` | Hours logged in OpenProject per day and project (app cache). |
-| `update_ticket_status` | `ticket`, `status_id`, `lock_version` | **After explicit authorization.** |
+| `update_ticket_status` | `ticket`, `status_id`, `lock_version` | **After explicit authorization.** Only statuses from `get_ticket_form`; a rejection lists the allowed ones. |
 | `update_ticket_version` | `ticket`, `version_id` (or null), `lock_version` | **After explicit authorization.** |
 | `update_ticket_fields` | `ticket`, `lock_version`, subject, dates, estimate, status, priority, assignee, responsible, version | **After explicit authorization.** Values from `get_ticket_form`; null clears. |
 | `move_ticket_column` | `ticket`, `target_query_id`, `lock_version`, `source_query_id`, `target_status_id` | **After explicit authorization.** |
@@ -123,13 +123,13 @@ PocketProject es el **único intermediario**: el MCP (2.x) no abre SQLite ni lla
 | `get_openproject_context` | Ninguno | Proporciona el contexto de OpenProject (nombre de usuario, URL base, conteo de favoritos). |
 | `get_user_info` | Ninguno | Obtiene el perfil completo del usuario autenticado en OpenProject (ID, nombre, correo, login, admin, horario). |
 | `get_projects` | `query`, `active`, `limit` | Lista y busca proyectos accesibles en OpenProject con ID, nombre, slug y jerarquía. |
-| `get_statuses` | Ninguno | Retorna la lista oficial de estados disponibles en OpenProject (ID, nombre, color hexadecimal). |
+| `get_statuses` | Ninguno | Retorna todos los estados de OpenProject (ID, nombre, color hexadecimal). Los que admite un ticket los da `get_ticket_form`. |
 | `sync_time_entries` | `ids` o `date` | Acción de interfaz `sync_time_entries`: Rust valida las entradas (una sola fecha; omite las sin ticket, ya enviadas o con cronómetro corriendo) y `McpActionService` abre el modal de confirmación de envío (`sync-confirm-modal`) con ellas seleccionadas. Solo el botón Enviar del usuario las sube, con el tipo de actividad de cada entrada (regla 11). |
 | `get_my_tickets` | `statuses`, `project_id`, `role` (`assignee`/`responsible`/`any`), `include_closed` | Tickets del usuario por estado y proyecto (operación `my_tickets`), agrupados proyecto por proyecto con conteo por estado y el `lockVersion` de cada ticket. Los estados se aceptan por nombre (sin distinguir mayúsculas ni tildes) o ID; sin `statuses` devuelve los abiertos. Máximo 500 tickets (`truncated`). La IA pregunta primero si es un proyecto o todos (regla 9). |
 | `get_time_cost_report` | `ticket`, `project_id`, `user_id`, `activity_id`, `date_from`, `date_to`, `include_descendants`, `group_by` | Consulta entradas de tiempo con filtros equivalentes a la página de informes, incluye paquetes hijos y agrupa por fecha/usuario/actividad/proyecto/ticket. Devuelve totales de costo del paquete cuando OpenProject los permite; la API no expone costo monetario por entrada. |
 | `update_ticket_status` | `ticket` (req), `status_id` (req), `lock_version` (req) | Actualiza el estado de un ticket en OpenProject con soporte de concurrencia optimista. |
 | `get_project_boards` | `project_id` (req), `project_identifier` (opc) | Lista los tableros Kanban / de acción disponibles en el proyecto indicado. |
-| `get_board_columns` | `board_id` (req) | Retorna las columnas del tablero seleccionado con sus queries, estados asignados y tickets contenidos. |
+| `get_board_columns` | `board_id` (req), `column_query_id`, `ticket_limit` | Retorna las columnas del tablero con sus queries, estados asignados, total de tickets y los primeros de cada una (20 por defecto). |
 | `move_ticket_column` | `ticket` (req), `target_query_id` (req), `source_query_id` (opc), `target_status_id` (opc) | Desplaza un ticket a otra columna del tablero, ajustando su posición y sincronizando su estado en OpenProject. |
 
 ---
@@ -206,7 +206,7 @@ Muestra la versión instalada frente a la requerida, permite reescribir la confi
 | `POST /notify`, `POST /show` | Compatibilidad: avisos (`mcp_hello`) y mostrar la ventana. |
 
 **Operaciones** (`mcp_api::OPERATIONS`):
-- Locales: `app_context` (configuración sin token), `activities`, `activity_save`, `activity_delete`, `favorites`, `favorite_save` (emiten `db-changed`).
+- Locales: `app_context` (configuración sin token), `activities`, `activity_save`, `activity_delete`, `favorites`, `favorite_save` (emiten `db-changed`). Actividades y favoritos son los de la cuenta de OpenProject conectada (`repository::account`).
 - Primero local, luego OpenProject: `search_tickets` (favoritos → historial → búsqueda en OpenProject), `ticket_info`, `ticket_context` (resumen local + datos en vivo), `time_statistics` (caché o `refresh`).
 - Lectura en OpenProject: `current_user`, `projects`, `statuses`, `project_versions`, `boards`, `board_columns`, `ticket_form`, `ticket_costs`, `ticket_relations` (relaciones, padre e hijos, `service/work_package_relation.rs`), `time_cost_report`, `my_tickets` (tickets del usuario por estado y proyecto, `service/my_ticket.rs`), `notifications` (`unread_only`, `reason`, `limit`; cada notificación con `changes` y `commentExcerpt` de su actividad, `service/notification.rs`, y `local` con favorito, minutos locales y último día trabajado).
 - Escritura (exigen `lock_version`; la IA pide autorización antes): `update_status`, `update_version`, `update_fields`, `move_column`. Emiten `mcp-event` `ticket_updated` y el detalle abierto se recarga.
