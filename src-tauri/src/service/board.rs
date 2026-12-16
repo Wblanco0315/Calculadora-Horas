@@ -7,7 +7,7 @@ use crate::model::board::{
     BoardColumnOptionItem, BoardColumnRevisionItem, BoardColumnSlotItem, BoardOptionItem,
     BoardWorkPackageCardItem,
 };
-use crate::openproject::client::{build_auth_header, build_http_client, shared_http_client};
+use crate::openproject::client::{build_auth_header, shared_http_client};
 use crate::openproject::url::sanitize_url;
 
 pub(crate) async fn fetch_project_boards(
@@ -16,79 +16,58 @@ pub(crate) async fn fetch_project_boards(
     project_id: String,
     project_identifier: Option<String>,
 ) -> Result<Vec<BoardOptionItem>, String> {
-    let clean_url = sanitize_url(&url);
-    let endpoint = format!("{}/api/v3/grids", clean_url);
-    let auth_value = build_auth_header(&token);
-    let client = build_http_client(12)?;
-
-    let res = client
-        .get(&endpoint)
-        .header("Authorization", auth_value)
-        .header("Accept", "application/hal+json, application/json")
-        .send()
-        .await
-        .map_err(|e| e.to_string())?;
-
-    if !res.status().is_success() {
+    let identifier = project_identifier.unwrap_or_default();
+    let project = if project_id.trim().is_empty() { identifier.trim() } else { project_id.trim() };
+    if project.is_empty() {
         return Ok(Vec::new());
     }
-
-    let json_val: serde_json::Value = res.json().await.map_err(|e| e.to_string())?;
-    let mut list = Vec::new();
-
-    if let Some(elements) = json_val["_embedded"]["elements"].as_array() {
-        for g in elements {
-            let scope = g["_links"]["scope"]["href"]
-                .as_str()
-                .or_else(|| g["_links"]["page"]["href"].as_str())
-                .unwrap_or("");
-
-            let is_board = scope.ends_with("/boards")
-                || g["widgets"].as_array().map_or(false, |w| {
-                    w.iter()
-                        .any(|item| item["identifier"].as_str() == Some("work_package_query"))
-                });
-
-            // Exclude non-workflow grids like subtask hierarchy views (WBS)
-            let is_subtask_view = g["options"]["attribute"].as_str() == Some("subtasks");
-            if !is_board || is_subtask_view {
-                continue;
-            }
-
-            let proj_href = g["_links"]["project"]["href"].as_str().unwrap_or("");
-            let proj_id = proj_href.split('/').last().unwrap_or("");
-
-            let pid = project_id.trim();
-            let matches_project = (proj_id == pid || proj_href.ends_with(&format!("/{}", pid)))
-                || scope.contains(&format!("/{}/", pid))
-                || project_identifier.as_ref().map_or(false, |ident| {
-                    !ident.is_empty() && scope.contains(&format!("/{}/", ident))
-                });
-
-            if matches_project {
-                let id = g["id"].as_i64().map(|n| n.to_string()).unwrap_or_default();
-                let name = g["name"]
-                    .as_str()
-                    .or_else(|| g["_links"]["scope"]["title"].as_str())
-                    .or_else(|| g["_links"]["page"]["title"].as_str())
-                    .unwrap_or("Board")
-                    .to_string();
-
-                list.push(BoardOptionItem {
-                    id,
-                    name,
-                    kind: g["options"]["type"].as_str().map(str::to_string),
-                    attribute: g["options"]["attribute"].as_str().map(str::to_string),
-                    created_at: g["createdAt"].as_str().map(str::to_string),
-                });
-            }
-        }
-    }
-
-    Ok(list)
+    let data = get_json(&project_boards_endpoint(&url, project)?, &token)
+        .await?
+        .ok_or_else(|| "No se pudieron cargar los tableros".to_string())?;
+    Ok(parse_boards(&data))
 }
 
-/// Shared client so the column requests reuse the same connections.
+/// The scope takes the project id or identifier, without the sub-path OpenProject may be installed under.
+fn project_boards_endpoint(url: &str, project: &str) -> Result<String, String> {
+    let scope = format!("/projects/{project}/boards");
+    let filters = json!([{ "scope": { "operator": "=", "values": [scope] } }]).to_string();
+    let endpoint = format!("{}/api/v3/grids", sanitize_url(url));
+    reqwest::Url::parse_with_params(&endpoint, [("pageSize", "200"), ("filters", filters.as_str())])
+        .map(String::from)
+        .map_err(|e| e.to_string())
+}
+
+fn parse_boards(data: &Value) -> Vec<BoardOptionItem> {
+    let grids = data["_embedded"]["elements"].as_array();
+    grids.into_iter().flatten().filter_map(parse_board).collect()
+}
+
+/// `None` for grids that are not boards (dashboards) and for subtask hierarchy views (WBS).
+fn parse_board(grid: &Value) -> Option<BoardOptionItem> {
+    let links = &grid["_links"];
+    let scope = links["scope"]["href"].as_str().or_else(|| links["page"]["href"].as_str()).unwrap_or("");
+    let has_query_widget = grid["widgets"]
+        .as_array()
+        .is_some_and(|widgets| widgets.iter().any(|w| w["identifier"].as_str() == Some("work_package_query")));
+    let is_board = scope.ends_with("/boards") || has_query_widget;
+    if !is_board || grid["options"]["attribute"].as_str() == Some("subtasks") {
+        return None;
+    }
+
+    let name = grid["name"]
+        .as_str()
+        .or_else(|| links["scope"]["title"].as_str())
+        .or_else(|| links["page"]["title"].as_str())
+        .unwrap_or("Board");
+    Some(BoardOptionItem {
+        id: grid["id"].as_i64().map(|n| n.to_string()).unwrap_or_default(),
+        name: name.to_string(),
+        kind: grid["options"]["type"].as_str().map(str::to_string),
+        attribute: grid["options"]["attribute"].as_str().map(str::to_string),
+        created_at: grid["createdAt"].as_str().map(str::to_string),
+    })
+}
+
 /// Caps simultaneous column requests so a big project does not flood the OpenProject server.
 static COLUMN_PERMIT: Semaphore = Semaphore::const_new(6);
 
@@ -337,6 +316,26 @@ fn parse_status_filter(query: &Value) -> (Option<String>, Option<String>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn boards_are_requested_for_one_project() {
+        let endpoint = project_boards_endpoint("https://host/openproject/", "42").unwrap();
+        let url = reqwest::Url::parse(&endpoint).unwrap();
+        let filters = url.query_pairs().find(|(key, _)| key == "filters").unwrap().1.into_owned();
+        assert_eq!(url.path(), "/openproject/api/v3/grids");
+        assert_eq!(filters, r#"[{"scope":{"operator":"=","values":["/projects/42/boards"]}}]"#);
+    }
+
+    #[test]
+    fn dashboards_and_subtask_views_are_not_boards() {
+        let boards = parse_boards(&json!({ "_embedded": { "elements": [
+            { "id": 1, "name": "A", "_links": { "scope": { "href": "/op/projects/alpha/boards" } } },
+            { "id": 3, "name": "WBS", "options": { "attribute": "subtasks" },
+              "_links": { "scope": { "href": "/op/projects/alpha/boards" } } },
+            { "id": 4, "name": "Dashboard", "_links": { "scope": { "href": "/op/projects/alpha" } } }
+        ] } }));
+        assert_eq!(boards.iter().map(|board| board.id.as_str()).collect::<Vec<_>>(), ["1"]);
+    }
 
     #[test]
     fn layout_is_sorted_and_skips_widgets_without_query() {

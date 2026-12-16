@@ -130,16 +130,20 @@
                 <p-sidebar-menu>
                   @for (item of group.items; track item.label) {
                   @if (item.id === 'projects') {
-                  <!-- OpenProject projects: each entry opens the project's board list -->
-                  <p-sidebar-menu-item collapsible [open]="projectsMenuOpen() || !!sidebarQuery().trim()" (openChange)="onProjectsMenuOpenChange($event)">
+                  <!-- The name opens the projects view; only the arrow expands the list (`disabled` stops the button from toggling it) -->
+                  <p-sidebar-menu-item collapsible disabled [open]="projectsMenuOpen() || !!sidebarQuery().trim()">
                     <button pSidebarMenuButton [isActive]="!!item.isActive" [class.font-semibold]="item.isActive"
                       class="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl transition-all cursor-pointer hover:bg-slate-100 dark:hover:bg-zinc-800"
-                      [attr.aria-expanded]="projectsMenuOpen()">
+                      (click)="openProjectsView()">
                       <ng-icon [name]="item.icon" size="1.1rem" class="shrink-0"
                         [class.text-primary-600]="item.isActive" [class.dark:text-primary-400]="item.isActive" />
                       <span class="flex-1 text-left text-xs sm:text-sm">{{ item.label }}</span>
-                      <ng-icon name="tablerChevronRight" size="0.85rem"
-                        class="shrink-0 text-slate-400 transition-transform duration-200"
+                    </button>
+                    <button pSidebarMenuAction type="button" (click)="toggleProjectsMenu()"
+                      [title]="'dashboard.toggleProjects' | translate"
+                      [attr.aria-label]="'dashboard.toggleProjects' | translate"
+                      [attr.aria-expanded]="projectsMenuOpen()">
+                      <ng-icon name="tablerChevronRight" size="0.85rem" class="transition-transform duration-200"
                         [class.rotate-90]="projectsMenuOpen()" />
                     </button>
                     <p-sidebar-menu-sub>

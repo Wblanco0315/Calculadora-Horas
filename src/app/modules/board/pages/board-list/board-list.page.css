@@ -1,8 +1,8 @@
 th,
 td {
   white-space: nowrap;
-  font-size: 0.75rem;
-  line-height: 1rem;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
 }
 
 .board-list-th {
@@ -10,4 +10,29 @@ td {
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
+}
+
+.board-row {
+  animation: board-fade 0.25s ease-out;
+}
+
+/* The wait keeps the skeleton from flashing when the boards arrive quickly. */
+.board-skeleton {
+  animation: board-fade 0.2s ease-out 0.25s backwards;
+}
+
+@keyframes board-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .board-row {
+    animation: none;
+  }
+
+  .board-skeleton {
+    animation-duration: 1ms;
+  }
 }

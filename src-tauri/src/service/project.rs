@@ -23,7 +23,7 @@ pub(crate) async fn fetch_openproject_projects(
         .map_err(|e| e.to_string())?;
 
     if !res.status().is_success() {
-        return Ok(Vec::new());
+        return Err("No se pudieron cargar los proyectos".to_string());
     }
 
     let json_val: serde_json::Value = res.json().await.map_err(|e| e.to_string())?;

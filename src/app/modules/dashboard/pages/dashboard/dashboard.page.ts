@@ -144,8 +144,8 @@ export class DashboardPage implements OnInit, OnDestroy {
 
   // Sidebar "Projects" tree: OpenProject projects -> boards (loaded on demand)
   readonly projectsMenuOpen = signal<boolean>(false);
-  readonly sidebarProjects = signal<Project[] | null>(null);
-  readonly isLoadingProjects = signal<boolean>(false);
+  readonly sidebarProjects = this.projectApi.projects;
+  readonly isLoadingProjects = this.projectApi.isLoadingProjects;
   readonly projectBoards = signal<ReadonlyMap<string, BoardOption[]>>(new Map());
   readonly loadingBoardProjectIds = signal<ReadonlySet<string>>(new Set());
 
@@ -484,7 +484,7 @@ export class DashboardPage implements OnInit, OnDestroy {
             icon: 'tablerFolder',
             label: this.languageService.t('dashboard.projects'),
             isActive: this.isProjects(),
-            action: () => this.navigateTo('/dashboard/projects'),
+            action: () => this.openProjectsView(),
           },
           {
             id: 'notifications',
@@ -567,18 +567,20 @@ export class DashboardPage implements OnInit, OnDestroy {
       if (!route) return;
       untracked(() => {
         this.projectsMenuOpen.set(true);
-        void this.ensureProjectsLoaded();
+        void this.projectApi.ensureProjects();
         if (route.boardId) void this.ensureBoardsLoaded(route.projectId);
       });
     });
   }
 
-  onProjectsMenuOpenChange(open: boolean): void {
-    this.projectsMenuOpen.set(open);
-    if (open) {
-      this.expandSidebarIfCollapsed();
-      void this.ensureProjectsLoaded();
-    }
+  toggleProjectsMenu(): void {
+    this.projectsMenuOpen.update((open) => !open);
+    if (this.projectsMenuOpen()) void this.projectApi.ensureProjects();
+  }
+
+  openProjectsView(): void {
+    this.projectsMenuOpen.set(true);
+    this.navigateTo('/dashboard/projects');
   }
 
   onSidebarQueryChange(value: string): void {
@@ -586,7 +588,7 @@ export class DashboardPage implements OnInit, OnDestroy {
     // Show the loading state right away; the request itself waits for typing to pause.
     this.isSearchingTickets.set(isTicketSearchable(value.trim().replace(/^#/, '')));
     // Project names are searchable too, so make sure they are loaded.
-    if (value.trim()) void this.ensureProjectsLoaded();
+    if (value.trim()) void this.projectApi.ensureProjects();
   }
 
   /** Runs a recent search again. */
@@ -655,7 +657,7 @@ export class DashboardPage implements OnInit, OnDestroy {
         return;
       }
 
-      await this.ensureProjectsLoaded();
+      await this.projectApi.ensureProjects();
       const project = this.sidebarProjects()?.find((item) => item.id === projectId);
       const queryParams = {
         name: project?.name || ticket.project_name || projectId,
@@ -685,24 +687,6 @@ export class DashboardPage implements OnInit, OnDestroy {
       name: project.name,
       identifier: project.identifier || '',
     });
-  }
-
-  /** In icon-only mode PrimeNG hides nested sub-menus, so expand the sidebar first. */
-  private expandSidebarIfCollapsed(): void {
-    if (!this.isMobile() && !this.open()) this.open.set(true);
-  }
-
-  private async ensureProjectsLoaded(force = false): Promise<void> {
-    if (this.isLoadingProjects() || (!force && this.sidebarProjects() !== null)) return;
-    this.isLoadingProjects.set(true);
-    try {
-      const projects = await this.projectApi.getProjects();
-      this.sidebarProjects.set([...projects].sort((a, b) => a.name.localeCompare(b.name)));
-    } catch {
-      this.sidebarProjects.set([]);
-    } finally {
-      this.isLoadingProjects.set(false);
-    }
   }
 
   private async ensureBoardsLoaded(projectId: string, identifier?: string): Promise<void> {

@@ -74,7 +74,7 @@
     </div>
 
     <!-- Kanban Columns Area -->
-    @if (boards().length === 0) {
+    @if (!isLoadingBoards() && boards().length === 0) {
       <div class="p-10 rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 flex flex-col items-center justify-center gap-3 text-center">
         <ng-icon name="tablerFilterOff" size="2rem" class="text-slate-400 dark:text-zinc-500" />
         <p class="text-sm font-medium text-slate-600 dark:text-zinc-400">
@@ -100,7 +100,7 @@
             <ng-container [ngTemplateOutlet]="columnSkeleton" />
           }
         } @empty {
-          @if (isRefreshing()) {
+          @if (isRefreshing() || isLoadingBoards()) {
             @for (col of [1, 2, 3, 4]; track col) {
               <ng-container [ngTemplateOutlet]="columnSkeleton" />
             }

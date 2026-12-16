@@ -20,101 +20,68 @@ export class BoardApiService {
   private readonly openprojectService = inject(OpenprojectService);
   private readonly workPackageApi = inject(WorkPackageApiService);
 
-  private readonly boardsCache = new Map<string, BoardOption[]>();
+  /** Board list of each opened project (`null` if it could not be loaded). */
+  private readonly boardsCache = new Map<string, Promise<BoardOption[] | null>>();
 
   private readonly boardColumnsCache = new Map<string, BoardColumnOption[]>();
   private cacheGeneration = 0;
 
-  invalidateBoardCache(projectId?: string, gridId?: string): void {
-    if (projectId) {
-      this.boardsCache.delete(projectId);
-    } else if (!gridId) {
-      this.boardsCache.clear();
-    }
-    if (gridId) {
-      this.boardColumnsCache.delete(gridId);
-    } else if (!projectId) {
-      this.boardColumnsCache.clear();
-    }
+  /** Forgets the boards of a project; the next `getProjectBoards` requests them again. */
+  invalidateBoards(projectId: string): void {
+    this.boardsCache.delete(projectId);
   }
 
+  /** Requests only the boards of this project, once: simultaneous calls share the request. */
   async getProjectBoards(projectId: string, projectIdentifier?: string): Promise<BoardOption[]> {
     if (!projectId) return [];
-    if (this.boardsCache.has(projectId)) {
-      return this.boardsCache.get(projectId)!;
-    }
+    const request = this.boardsCache.get(projectId) ?? this.requestProjectBoards(projectId, projectIdentifier);
+    this.boardsCache.set(projectId, request);
+    const boards = await request;
+    if (!boards && this.boardsCache.get(projectId) === request) this.boardsCache.delete(projectId);
+    return boards ?? [];
+  }
 
+  private async requestProjectBoards(projectId: string, projectIdentifier?: string): Promise<BoardOption[] | null> {
     const token = this.openprojectService.getToken();
-    if (!token) return [];
+    if (!token) return null;
     const url = this.openprojectService.sanitizeUrl();
 
     if (this.openprojectService.isTauriApp()) {
       try {
-        const res = await invoke<BoardOption[]>('fetch_project_boards', {
-          url,
-          token,
-          projectId,
-          projectIdentifier: projectIdentifier || null,
-        });
-        if (res && res.length) {
-          this.boardsCache.set(projectId, res);
-          return res;
-        }
+        return await invoke<BoardOption[]>('fetch_project_boards', { url, token, projectId, projectIdentifier });
       } catch (err) {
-        console.warn('Could not fetch project boards via Tauri:', err);
+        console.warn('Could not fetch the boards via Tauri:', err);
+        return null;
       }
     }
 
     try {
-      const res = await fetch(`${url}/api/v3/grids`, {
+      const scope = { operator: '=', values: [`/projects/${projectId}/boards`] };
+      const query = new URLSearchParams({ pageSize: '200', filters: JSON.stringify([{ scope }]) });
+      const res = await fetch(`${url}/api/v3/grids?${query}`, {
         headers: this.openprojectService.buildAuthHeaders(token),
       });
-      if (!res.ok) return [];
+      if (!res.ok) return null;
       const data = await res.json();
-      if (!data?._embedded?.elements) return [];
-
-      const boards: BoardOption[] = data._embedded.elements
-        .filter((g: Record<string, unknown>) => {
-          const links = g['_links'] as Record<string, { href?: string; title?: string }> | undefined;
-          const scope = links?.['scope']?.href ?? links?.['page']?.href ?? '';
+      const grids: any[] = data?._embedded?.elements ?? [];
+      return grids
+        .filter((grid) => {
+          const scope: string = grid._links?.scope?.href ?? grid._links?.page?.href ?? '';
           const isBoard =
             scope.endsWith('/boards') ||
-            (Array.isArray((g as any).widgets) &&
-              (g as any).widgets.some((w: any) => w.identifier === 'work_package_query'));
-          const isSubtaskView = (g as any).options?.attribute === 'subtasks';
-          if (!isBoard || isSubtaskView) return false;
-
-          const projHref = links?.['project']?.href ?? '';
-          const projId = projHref.split('/').pop() || '';
-          const pid = String(projectId).trim();
-          const matchesProject =
-            projId === pid ||
-            projHref.endsWith(`/${pid}`) ||
-            scope.includes(`/${pid}/`) ||
-            Boolean(projectIdentifier && scope.includes(`/${projectIdentifier}/`));
-
-          return matchesProject;
+            (Array.isArray(grid.widgets) && grid.widgets.some((w: any) => w.identifier === 'work_package_query'));
+          return isBoard && grid.options?.attribute !== 'subtasks';
         })
-        .map((g: Record<string, unknown>) => {
-          const links = g['_links'] as Record<string, { title?: string }> | undefined;
-          return {
-            id: String(g['id']),
-            name:
-              (g['name'] as string) ||
-              links?.['scope']?.title ||
-              links?.['page']?.title ||
-              `Board ${g['id']}`,
-            kind: ((g as any).options?.type as string | undefined) ?? null,
-            attribute: ((g as any).options?.attribute as string | undefined) ?? null,
-            createdAt: (g['createdAt'] as string | undefined) ?? null,
-          };
-        });
-
-      this.boardsCache.set(projectId, boards);
-      return boards;
+        .map((grid) => ({
+          id: String(grid.id),
+          name: grid.name || grid._links?.scope?.title || grid._links?.page?.title || `Board ${grid.id}`,
+          kind: grid.options?.type ?? null,
+          attribute: grid.options?.attribute ?? null,
+          createdAt: grid.createdAt ?? null,
+        }));
     } catch (err) {
       console.warn('Boards fetch error:', err);
-      return [];
+      return null;
     }
   }
 

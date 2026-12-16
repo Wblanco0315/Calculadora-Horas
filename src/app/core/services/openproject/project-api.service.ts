@@ -1,4 +1,4 @@
-import { Injectable, inject } from '@angular/core';
+import { Injectable, inject, signal } from '@angular/core';
 import { invoke } from '@tauri-apps/api/core';
 import {
   Project,
@@ -16,7 +16,37 @@ export class ProjectApiService {
 
   private statusesCache: StatusOption[] | null = null;
 
+  /** Project list shared by the sidebar and the projects page (`null` until it loads). */
+  private readonly projectList = signal<Project[] | null>(null);
+  readonly projects = this.projectList.asReadonly();
+
+  private readonly loadingProjects = signal<boolean>(false);
+  readonly isLoadingProjects = this.loadingProjects.asReadonly();
+  private projectsRequest: Promise<void> | null = null;
+
+  async ensureProjects(): Promise<void> {
+    if (this.projectList() === null) await this.reloadProjects();
+  }
+
+  /** Requests the shared list again, keeping the current one on screen and if the request fails. */
+  reloadProjects(): Promise<void> {
+    return (this.projectsRequest ??= this.updateProjectList());
+  }
+
+  private async updateProjectList(): Promise<void> {
+    this.loadingProjects.set(true);
+    const projects = await this.requestProjects();
+    if (projects) this.projectList.set(projects.sort((a, b) => a.name.localeCompare(b.name)));
+    this.loadingProjects.set(false);
+    this.projectsRequest = null;
+  }
+
   async getProjects(): Promise<Project[]> {
+    return (await this.requestProjects()) ?? [];
+  }
+
+  /** `null` when the list could not be loaded. */
+  private async requestProjects(): Promise<Project[] | null> {
     const token = this.openprojectService.getToken();
     if (!token) return [];
     const url = this.openprojectService.sanitizeUrl();
@@ -27,7 +57,7 @@ export class ProjectApiService {
         return res || [];
       } catch (err) {
         console.warn('Could not fetch OpenProject projects:', err);
-        return [];
+        return null;
       }
     }
 
@@ -41,7 +71,7 @@ export class ProjectApiService {
 
       while (allProjects.length < total) {
         const res = await fetch(`${url}/api/v3/projects?pageSize=${pageSize}&offset=${offset}`, { headers });
-        if (!res.ok) break;
+        if (!res.ok) return null;
         const data = await res.json();
         if (!data?._embedded?.elements) break;
 
@@ -62,7 +92,7 @@ export class ProjectApiService {
       return allProjects;
     } catch (err) {
       console.warn('Web fetch projects error:', err);
-      return [];
+      return null;
     }
   }
 

@@ -36,14 +36,13 @@ export class ProjectPage implements OnInit {
   private readonly projectApi = inject(ProjectApiService);
   private readonly router = inject(Router);
 
-  readonly projects = signal<Project[]>([]);
   readonly searchQuery = signal<string>('');
-  readonly isLoaded = signal<boolean>(false);
-  readonly isRefreshing = signal<boolean>(false);
+  readonly isLoaded = signal<boolean>(this.projectApi.projects() !== null);
+  readonly isRefreshing = this.projectApi.isLoadingProjects;
 
   readonly filteredProjects = computed<Project[]>(() => {
     const query = this.searchQuery().trim().toLowerCase();
-    const list = this.projects();
+    const list = this.projectApi.projects() ?? [];
     if (!query) return list;
     return list.filter(
       (p) =>
@@ -58,14 +57,8 @@ export class ProjectPage implements OnInit {
   }
 
   async loadProjects(): Promise<void> {
-    this.isRefreshing.set(true);
-    try {
-      const list = await this.projectApi.getProjects();
-      this.projects.set(list);
-    } finally {
-      this.isLoaded.set(true);
-      this.isRefreshing.set(false);
-    }
+    await this.projectApi.reloadProjects();
+    this.isLoaded.set(true);
   }
 
   openProjectBoards(project: Project): void {
