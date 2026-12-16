@@ -89,17 +89,28 @@
       </div>
     } @else {
       <div class="flex-1 min-h-0 min-w-0 w-full flex gap-3 sm:gap-4 overflow-x-auto pb-3 items-stretch">
-        @for (item of filteredColumns(); track item.column.queryId) {
-          <app-board-column
-            [column]="item.column"
-            [cards]="item.cards"
-            [statuses]="statuses()"
-            [projectName]="projectName()"
-            [connectedColumnIds]="dropListIds()"
-            (cardClick)="openTicketDetail($event, item.column.queryId)"
-            (cardDrop)="onCardDrop($event)"
-            (statusChange)="onCardStatusChange($event)"
-          />
+        @for (view of columnViews(); track view.queryId) {
+          @if (view.loaded; as item) {
+            <app-board-column
+              [column]="item.column"
+              [cards]="item.cards"
+              [statuses]="statuses()"
+              [projectName]="projectName()"
+              [connectedColumnIds]="dropListIds()"
+              (cardClick)="openTicketDetail($event, view.queryId)"
+              (cardDrop)="onCardDrop($event)"
+              (draggingChange)="isDragging.set($event)"
+              (statusChange)="onCardStatusChange($event)"
+            />
+          } @else {
+            <ng-container [ngTemplateOutlet]="columnSkeleton" />
+          }
+        } @empty {
+          @if (isRefreshing()) {
+            @for (col of [1, 2, 3, 4]; track col) {
+              <ng-container [ngTemplateOutlet]="columnSkeleton" />
+            }
+          }
         }
       </div>
     }
@@ -113,12 +124,16 @@
     </div>
     <div class="flex gap-4 overflow-x-auto flex-1">
       @for (col of [1, 2, 3, 4]; track col) {
-        <div class="w-72 shrink-0 p-3 rounded-2xl bg-slate-100/80 dark:bg-zinc-900/60 border border-slate-200 dark:border-zinc-800 space-y-3">
-          <p-skeleton width="60%" height="1.25rem" />
-          <p-skeleton width="100%" height="6.5rem" borderRadius="0.75rem" />
-          <p-skeleton width="100%" height="6.5rem" borderRadius="0.75rem" />
-        </div>
+        <ng-container [ngTemplateOutlet]="columnSkeleton" />
       }
     </div>
   </div>
 }
+
+<ng-template #columnSkeleton>
+  <div aria-busy="true" class="w-[82vw] sm:w-76 lg:w-80 shrink-0 p-3 rounded-2xl bg-slate-100/80 dark:bg-zinc-900/60 border border-slate-200 dark:border-zinc-800 space-y-3">
+    <p-skeleton width="60%" height="1.25rem" />
+    <p-skeleton width="100%" height="6.5rem" borderRadius="0.75rem" />
+    <p-skeleton width="100%" height="6.5rem" borderRadius="0.75rem" />
+  </div>
+</ng-template>

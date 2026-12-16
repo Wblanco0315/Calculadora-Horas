@@ -10,7 +10,7 @@ import { BoardWorkPackageCard, StatusOption } from '../../../../core/interfaces/
   standalone: true,
   imports: [CommonModule, FormsModule, Select, Avatar],
   host: {
-    class: 'block',
+    class: 'block shrink-0',
   },
   templateUrl: './board-card.component.html',
   styleUrl: './board-card.component.css',

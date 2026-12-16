@@ -4,11 +4,15 @@ import {
   BoardOption,
   BoardColumnDropPosition,
   BoardColumnOption,
+  BoardColumnRevision,
+  BoardColumnSlot,
   BoardWorkPackageCard,
   BoardLocation,
 } from '../../interfaces/openproject.interface';
 import { OpenprojectService } from './openproject.service';
 import { WorkPackageApiService, isWorkPackageConflict } from './work-package-api.service';
+
+const COLUMN_PAGE_SIZE = 200;
 
 /** Boards (grids), their columns (queries) and moving work packages between columns (cached). */
 @Injectable({ providedIn: 'root' })
@@ -19,6 +23,7 @@ export class BoardApiService {
   private readonly boardsCache = new Map<string, BoardOption[]>();
 
   private readonly boardColumnsCache = new Map<string, BoardColumnOption[]>();
+  private cacheGeneration = 0;
 
   invalidateBoardCache(projectId?: string, gridId?: string): void {
     if (projectId) {
@@ -116,7 +121,7 @@ export class BoardApiService {
   async getBoardColumns(gridId: string, forceRefresh = false): Promise<BoardColumnOption[]> {
     if (!gridId) return [];
     if (forceRefresh) {
-      this.boardColumnsCache.delete(gridId);
+      this.dropColumnCache(gridId);
     } else if (this.boardColumnsCache.has(gridId)) {
       return this.boardColumnsCache.get(gridId)!;
     }
@@ -124,6 +129,7 @@ export class BoardApiService {
     const token = this.openprojectService.getToken();
     if (!token) return [];
     const url = this.openprojectService.sanitizeUrl();
+    const generation = this.cacheGeneration;
 
     if (this.openprojectService.isTauriApp()) {
       try {
@@ -133,7 +139,7 @@ export class BoardApiService {
           gridId,
         });
         if (res && res.length) {
-          this.boardColumnsCache.set(gridId, res);
+          this.cacheColumns(gridId, res, generation);
           return res;
         }
       } catch (err) {
@@ -143,84 +149,203 @@ export class BoardApiService {
 
     try {
       const headers = this.openprojectService.buildAuthHeaders(token);
-      const gridRes = await fetch(`${url}/api/v3/grids/${gridId}`, { headers });
-      if (!gridRes.ok) return [];
-      const gridData = await gridRes.json();
-      const widgets: Array<{ id: number; startColumn: number; options?: { queryId?: string | number } }> =
-        gridData.widgets ?? [];
-
-      const columnResults = await Promise.all(
-        widgets.map(async (widget) => {
-          const queryId = String(widget.options?.queryId ?? '');
-          if (!queryId) return null;
-
-          try {
-            const qRes = await fetch(`${url}/api/v3/queries/${queryId}`, { headers });
-            if (!qRes.ok) return null;
-            const qData = await qRes.json();
-            const elements: Array<Record<string, any>> = qData._embedded?.results?._embedded?.elements ?? [];
-            const workPackages: BoardWorkPackageCard[] = elements.map((el) => ({
-              id: Number(el['id']),
-              subject: String(el['subject'] || ''),
-              typeName: el['_links']?.['type']?.['title'] || undefined,
-              typeColor: el['_embedded']?.['type']?.['color'] || undefined,
-              statusId: el['_links']?.['status']?.['href']?.split('/').pop() || undefined,
-              statusName: el['_links']?.['status']?.['title'] || undefined,
-              statusColor: el['_embedded']?.['status']?.['color'] || undefined,
-              priorityName: el['_links']?.['priority']?.['title'] || undefined,
-              assigneeName: el['_links']?.['assignee']?.['title'] || undefined,
-              projectName: el['_links']?.['project']?.['title'] || undefined,
-              startDate: el['startDate'] ?? null,
-              dueDate: el['dueDate'] ?? null,
-              lockVersion: typeof el['lockVersion'] === 'number' ? el['lockVersion'] : undefined,
-            }));
-
-            let statusId: string | undefined;
-            let statusName: string | undefined;
-            if (Array.isArray(qData.filters)) {
-              const statusFilter = qData.filters.find((f: any) => {
-                const href = f?._links?.filter?.href || '';
-                const name = (f?.name || '').toLowerCase();
-                return href.endsWith('/status') || href.endsWith('/status_id') || name === 'status' || name === 'estado';
-              });
-              if (statusFilter) {
-                const valObj = statusFilter?._links?.values?.[0];
-                if (valObj?.href) {
-                  statusId = valObj.href.split('/').pop();
-                  statusName = valObj.title;
-                } else if (Array.isArray(statusFilter.values) && statusFilter.values.length > 0) {
-                  const firstVal = statusFilter.values[0];
-                  statusId = typeof firstVal === 'object' ? firstVal.id || firstVal.href?.split('/').pop() : String(firstVal);
-                }
-              }
-            }
-
-            return {
-              queryId,
-              name: qData.name ?? `Columna ${queryId}`,
-              widgetId: widget.id,
-              startColumn: widget.startColumn,
-              workPackageIds: elements.map((e) => Number(e['id'])),
-              workPackages,
-              statusId,
-              statusName,
-            } as BoardColumnOption;
-          } catch {
-            return null;
-          }
-        })
+      const slots = await this.fetchLayout(url, gridId, headers);
+      const results = await Promise.all(
+        slots.map((slot) => this.fetchColumn(url, slot, headers).catch(() => null))
       );
-
-      const columns = columnResults
-        .filter((c): c is BoardColumnOption => c !== null)
-        .sort((a, b) => a.startColumn - b.startColumn);
-
-      this.boardColumnsCache.set(gridId, columns);
+      const columns = results.filter((column) => column !== null);
+      this.cacheColumns(gridId, columns, generation);
       return columns;
     } catch (err) {
       console.warn('Columns fetch error:', err);
       return [];
     }
+  }
+
+  /**
+   * Loads a board column by column: `onLayout` gets the column positions first, then `onColumn`
+   * runs as each one arrives (`null` if it failed). Cached columns are shown right away and then
+   * replaced by fresh ones. Throws if the layout cannot be loaded.
+   */
+  async loadBoardColumns(
+    gridId: string,
+    forceRefresh: boolean,
+    handler: {
+      onLayout: (slots: BoardColumnSlot[]) => void;
+      onColumn: (slot: BoardColumnSlot, column: BoardColumnOption | null) => void;
+    }
+  ): Promise<void> {
+    if (forceRefresh) this.dropColumnCache(gridId);
+    const cached = this.boardColumnsCache.get(gridId);
+    if (cached) {
+      handler.onLayout(
+        cached.map(({ queryId, widgetId, startColumn }) => ({ queryId, widgetId, startColumn }))
+      );
+      cached.forEach((column) => handler.onColumn(column, column));
+    }
+
+    const token = this.openprojectService.getToken();
+    if (!token) return;
+    const url = this.openprojectService.sanitizeUrl();
+    const slots = this.openprojectService.isTauriApp()
+      ? await invoke<BoardColumnSlot[]>('fetch_board_layout', { url, token, gridId })
+      : await this.fetchLayout(url, gridId, this.openprojectService.buildAuthHeaders(token));
+    handler.onLayout(slots);
+
+    await Promise.all(
+      slots.map(async (slot) => {
+        const column = await this.getBoardColumn(slot).catch((err) => {
+          console.warn(`Could not fetch board column ${slot.queryId}:`, err);
+          return null;
+        });
+        handler.onColumn(slot, column);
+      })
+    );
+  }
+
+  async getBoardColumn(slot: BoardColumnSlot): Promise<BoardColumnOption> {
+    const token = this.openprojectService.getToken();
+    const url = this.openprojectService.sanitizeUrl();
+    return this.openprojectService.isTauriApp()
+      ? invoke<BoardColumnOption>('fetch_board_column', { url, token, slot })
+      : this.fetchColumn(url, slot, this.openprojectService.buildAuthHeaders(token));
+  }
+
+  /** Columns changed after `since`, in one light request (same check as OpenProject's boards). */
+  async getUpdatedColumns(queryIds: string[], since: Date): Promise<BoardColumnRevision[]> {
+    const token = this.openprojectService.getToken();
+    if (!token || queryIds.length === 0) return [];
+    const url = this.openprojectService.sanitizeUrl();
+    if (this.openprojectService.isTauriApp()) {
+      return invoke<BoardColumnRevision[]>('fetch_updated_board_columns', {
+        url,
+        token,
+        queryIds,
+        since: since.toISOString(),
+      });
+    }
+
+    const filters = JSON.stringify([
+      { id: { operator: '=', values: queryIds } },
+      { updatedAt: { operator: '<>d', values: [since.toISOString()] } },
+    ]);
+    const res = await fetch(`${url}/api/v3/queries?${new URLSearchParams({ filters })}`, {
+      headers: this.openprojectService.buildAuthHeaders(token),
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    const elements: Array<{ id: number; updatedAt?: string }> = data._embedded?.elements ?? [];
+    return elements.flatMap(({ id, updatedAt }) => (updatedAt ? [{ queryId: String(id), updatedAt }] : []));
+  }
+
+  /** Keeps the columns a board page is showing, so reopening the board paints them at once. */
+  cacheBoardColumns(gridId: string, columns: BoardColumnOption[]): void {
+    this.dropColumnCache(gridId);
+    this.boardColumnsCache.set(gridId, columns);
+  }
+
+  private dropColumnCache(gridId: string): void {
+    this.boardColumnsCache.delete(gridId);
+    this.cacheGeneration += 1;
+  }
+
+  /** Skips the write when the cache changed after this load started, so stale data is not cached. */
+  private cacheColumns(gridId: string, columns: BoardColumnOption[], generation: number): void {
+    if (generation === this.cacheGeneration) this.boardColumnsCache.set(gridId, columns);
+  }
+
+  private async fetchLayout(
+    url: string,
+    gridId: string,
+    headers: Record<string, string>
+  ): Promise<BoardColumnSlot[]> {
+    const res = await fetch(`${url}/api/v3/grids/${gridId}`, { headers });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    const widgets: Array<{ id: number; startColumn: number; options?: { queryId?: string | number } }> =
+      data.widgets ?? [];
+    return widgets
+      .filter((widget) => widget.options?.queryId)
+      .map((widget) => ({
+        queryId: String(widget.options!.queryId),
+        widgetId: widget.id,
+        startColumn: widget.startColumn,
+      }))
+      .sort((a, b) => a.startColumn - b.startColumn);
+  }
+
+  private async fetchColumn(
+    url: string,
+    slot: BoardColumnSlot,
+    headers: Record<string, string>
+  ): Promise<BoardColumnOption> {
+    const fetchPage = async (page: number) => {
+      const res = await fetch(
+        `${url}/api/v3/queries/${slot.queryId}?pageSize=${COLUMN_PAGE_SIZE}&offset=${page}`,
+        { headers }
+      );
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return res.json();
+    };
+    const cardsOf = (data: any): Array<Record<string, any>> =>
+      data._embedded?.results?._embedded?.elements ?? [];
+
+    const qData = await fetchPage(1);
+    const elements = cardsOf(qData);
+    const total = Number(qData._embedded?.results?.total) || 0;
+    const ids = new Set(elements.map((element) => element['id']));
+    for (let page = 2; elements.length < total; page += 1) {
+      // Tickets can shift between pages, so skip the repeated ones.
+      const added = cardsOf(await fetchPage(page)).filter((element) => !ids.has(element['id']));
+      if (added.length === 0) break;
+      added.forEach((element) => ids.add(element['id']));
+      elements.push(...added);
+    }
+    const workPackages: BoardWorkPackageCard[] = elements.map((el) => ({
+      id: Number(el['id']),
+      subject: String(el['subject'] || ''),
+      typeName: el['_links']?.['type']?.['title'] || undefined,
+      typeColor: el['_embedded']?.['type']?.['color'] || undefined,
+      statusId: el['_links']?.['status']?.['href']?.split('/').pop() || undefined,
+      statusName: el['_links']?.['status']?.['title'] || undefined,
+      statusColor: el['_embedded']?.['status']?.['color'] || undefined,
+      priorityName: el['_links']?.['priority']?.['title'] || undefined,
+      assigneeName: el['_links']?.['assignee']?.['title'] || undefined,
+      projectName: el['_links']?.['project']?.['title'] || undefined,
+      startDate: el['startDate'] ?? null,
+      dueDate: el['dueDate'] ?? null,
+      lockVersion: typeof el['lockVersion'] === 'number' ? el['lockVersion'] : undefined,
+    }));
+
+    let statusId: string | undefined;
+    let statusName: string | undefined;
+    if (Array.isArray(qData.filters)) {
+      const statusFilter = qData.filters.find((f: any) => {
+        const href = f?._links?.filter?.href || '';
+        const name = (f?.name || '').toLowerCase();
+        return href.endsWith('/status') || href.endsWith('/status_id') || name === 'status' || name === 'estado';
+      });
+      if (statusFilter) {
+        const valObj = statusFilter?._links?.values?.[0];
+        if (valObj?.href) {
+          statusId = valObj.href.split('/').pop();
+          statusName = valObj.title;
+        } else if (Array.isArray(statusFilter.values) && statusFilter.values.length > 0) {
+          const firstVal = statusFilter.values[0];
+          statusId = typeof firstVal === 'object' ? firstVal.id || firstVal.href?.split('/').pop() : String(firstVal);
+        }
+      }
+    }
+
+    return {
+      ...slot,
+      name: qData.name ?? `Columna ${slot.queryId}`,
+      workPackageIds: elements.map((e) => Number(e['id'])),
+      workPackages,
+      statusId,
+      statusName,
+      updatedAt: qData.updatedAt ?? null,
+    };
   }
 
   async findTicketBoardColumn(
