@@ -101,6 +101,8 @@ fn column_client() -> Result<reqwest::Client, String> {
 /// Caps simultaneous column requests so a big project does not flood the OpenProject server.
 static COLUMN_PERMIT: Semaphore = Semaphore::const_new(6);
 
+const COLUMN_PAGE_SIZE: usize = 200;
+
 async fn get_json(url: &str, token: &str) -> Result<Option<Value>, String> {
     let res = column_client()?
         .get(url)
@@ -135,18 +137,57 @@ pub(crate) async fn fetch_board_layout(
         .ok_or_else(|| format!("No se pudo cargar el tablero {}", grid_id))
 }
 
-/// One board column with its work package cards.
+/// One board column with all its work package cards, page by page.
 pub(crate) async fn fetch_board_column(
     url: String,
     token: String,
     slot: BoardColumnSlotItem,
 ) -> Result<BoardColumnOptionItem, String> {
     let _permit = COLUMN_PERMIT.acquire().await.map_err(|e| e.to_string())?;
-    let endpoint = format!("{}/api/v3/queries/{}", sanitize_url(&url), slot.query_id);
-    get_json(&endpoint, &token)
+    let first = request_column_page(&url, &token, &slot.query_id, 1).await?;
+    let total = first["_embedded"]["results"]["total"].as_u64().unwrap_or(0) as usize;
+    let mut column = parse_column(slot, &first);
+
+    let mut page = 1;
+    while column.work_packages.len() < total {
+        page += 1;
+        let query = request_column_page(&url, &token, &column.query_id, page).await?;
+        if !append_cards(&mut column, parse_cards(&query)) {
+            break;
+        }
+    }
+    Ok(column)
+}
+
+async fn request_column_page(
+    url: &str,
+    token: &str,
+    query_id: &str,
+    page: usize,
+) -> Result<Value, String> {
+    let endpoint = format!(
+        "{}/api/v3/queries/{}?pageSize={}&offset={}",
+        sanitize_url(url),
+        query_id,
+        COLUMN_PAGE_SIZE,
+        page
+    );
+    get_json(&endpoint, token)
         .await?
-        .map(|query| parse_column(slot.clone(), &query))
-        .ok_or_else(|| format!("No se pudo cargar la columna {}", slot.query_id))
+        .ok_or_else(|| format!("No se pudo cargar la columna {}", query_id))
+}
+
+/// Adds the cards the column does not have yet (tickets can shift between pages).
+/// Returns whether any was new.
+fn append_cards(column: &mut BoardColumnOptionItem, cards: Vec<BoardWorkPackageCardItem>) -> bool {
+    let previous = column.work_packages.len();
+    for card in cards {
+        if !column.work_package_ids.contains(&card.id) {
+            column.work_package_ids.push(card.id);
+            column.work_packages.push(card);
+        }
+    }
+    column.work_packages.len() > previous
 }
 
 /// Every column of a board, requested in parallel. Columns that fail are left out.
@@ -199,13 +240,17 @@ fn parse_layout(grid: &Value) -> Vec<BoardColumnSlotItem> {
     slots
 }
 
-fn parse_column(slot: BoardColumnSlotItem, query: &Value) -> BoardColumnOptionItem {
-    let work_packages: Vec<_> = query["_embedded"]["results"]["_embedded"]["elements"]
+fn parse_cards(query: &Value) -> Vec<BoardWorkPackageCardItem> {
+    query["_embedded"]["results"]["_embedded"]["elements"]
         .as_array()
         .into_iter()
         .flatten()
         .filter_map(parse_card)
-        .collect();
+        .collect()
+}
+
+fn parse_column(slot: BoardColumnSlotItem, query: &Value) -> BoardColumnOptionItem {
+    let work_packages = parse_cards(query);
     let (status_id, status_name) = parse_status_filter(query);
 
     BoardColumnOptionItem {
@@ -296,5 +341,18 @@ mod tests {
         assert_eq!(column.work_package_ids, [5]);
         assert_eq!(column.work_packages[0].status_id.as_deref(), Some("7"));
         assert_eq!(column.work_packages[0].lock_version, Some(4));
+    }
+
+    #[test]
+    fn appended_pages_skip_repeated_cards() {
+        let page = |ids: &[i64]| {
+            let elements: Vec<_> = ids.iter().map(|id| json!({ "id": id })).collect();
+            json!({ "_embedded": { "results": { "_embedded": { "elements": elements } } } })
+        };
+        let slot = BoardColumnSlotItem { query_id: "10".into(), widget_id: 2, start_column: 1 };
+        let mut column = parse_column(slot, &page(&[1, 2]));
+        assert!(append_cards(&mut column, parse_cards(&page(&[2, 3]))));
+        assert_eq!(column.work_package_ids, [1, 2, 3]);
+        assert!(!append_cards(&mut column, parse_cards(&page(&[]))));
     }
 }

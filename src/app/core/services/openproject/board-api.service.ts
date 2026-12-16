@@ -11,6 +11,8 @@ import {
 import { OpenprojectService } from './openproject.service';
 import { WorkPackageApiService, isWorkPackageConflict } from './work-package-api.service';
 
+const COLUMN_PAGE_SIZE = 200;
+
 /** Boards (grids), their columns (queries) and moving work packages between columns (cached). */
 @Injectable({ providedIn: 'root' })
 export class BoardApiService {
@@ -244,10 +246,28 @@ export class BoardApiService {
     slot: BoardColumnSlot,
     headers: Record<string, string>
   ): Promise<BoardColumnOption> {
-    const res = await fetch(`${url}/api/v3/queries/${slot.queryId}`, { headers });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const qData = await res.json();
-    const elements: Array<Record<string, any>> = qData._embedded?.results?._embedded?.elements ?? [];
+    const fetchPage = async (page: number) => {
+      const res = await fetch(
+        `${url}/api/v3/queries/${slot.queryId}?pageSize=${COLUMN_PAGE_SIZE}&offset=${page}`,
+        { headers }
+      );
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return res.json();
+    };
+    const cardsOf = (data: any): Array<Record<string, any>> =>
+      data._embedded?.results?._embedded?.elements ?? [];
+
+    const qData = await fetchPage(1);
+    const elements = cardsOf(qData);
+    const total = Number(qData._embedded?.results?.total) || 0;
+    const ids = new Set(elements.map((element) => element['id']));
+    for (let page = 2; elements.length < total; page += 1) {
+      // Tickets can shift between pages, so skip the repeated ones.
+      const added = cardsOf(await fetchPage(page)).filter((element) => !ids.has(element['id']));
+      if (added.length === 0) break;
+      added.forEach((element) => ids.add(element['id']));
+      elements.push(...added);
+    }
     const workPackages: BoardWorkPackageCard[] = elements.map((el) => ({
       id: Number(el['id']),
       subject: String(el['subject'] || ''),

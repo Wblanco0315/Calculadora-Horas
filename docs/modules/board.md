@@ -20,6 +20,8 @@ Recreates OpenProject's Kanban board and ticket detail experience in Full Mode, 
 ## Column Loading
 - Columns load independently: `BoardApiService.loadBoardColumns()` gets the column positions first (`fetch_board_layout`, one `grids/{id}` request) and then requests every column in parallel (`fetch_board_column`, one `queries/{id}` request each). `BoardPage` paints one skeleton per `columnSlots` entry and replaces it as soon as its column arrives, so a slow column does not hold back the rest.
 - A refresh keeps the current columns on screen and replaces them one by one. A column that fails keeps its previous content, or is removed if it never loaded; incomplete boards are not cached.
+- Every column brings all its tickets: both runtimes request pages of 200 until `results.total` is reached, so the header counter, the filters and the ticket lookups do not depend on the server's default page size.
+- Cards use `content-visibility: auto`, so the browser skips the layout and paint of the off-screen ones while they stay in the DOM for drag and drop. There is no virtual scrolling.
 - Dropping a card cancels the load in progress (`cancelColumnLoad`), because those columns may predate the move; the board reloads after the move.
 - The Rust service limits simultaneous column requests to 6 and reuses one HTTP client. `fetch_board_columns` (ticket detail, compact window and MCP) returns all the columns in one response, also requested in parallel.
 

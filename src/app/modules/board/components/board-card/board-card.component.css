@@ -1,3 +1,10 @@
+/* Off-screen cards keep their place but are not laid out or painted. The clip margin
+   leaves room for the hover shadow. */
+:host {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 6.5rem;
+  overflow-clip-margin: 0.75rem;
+}
 :host ::ng-deep .op-card-status-select {
   height: 1.25rem !important;
   min-height: 1.25rem !important;
