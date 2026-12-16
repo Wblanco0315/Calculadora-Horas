@@ -8,7 +8,6 @@ import {
   BoardColumnSlot,
   BoardWorkPackageCard,
   BoardLocation,
-  ProjectBoard,
 } from '../../interfaces/openproject.interface';
 import { OpenprojectService } from './openproject.service';
 import { WorkPackageApiService, isWorkPackageConflict } from './work-package-api.service';
@@ -21,44 +20,35 @@ export class BoardApiService {
   private readonly openprojectService = inject(OpenprojectService);
   private readonly workPackageApi = inject(WorkPackageApiService);
 
-  /** Boards of every project, shared by all of them (`null` if they could not be loaded). */
-  private boardList: Promise<ProjectBoard[] | null> | null = null;
+  /** Board list of each opened project (`null` if it could not be loaded). */
+  private readonly boardsCache = new Map<string, Promise<BoardOption[] | null>>();
 
   private readonly boardColumnsCache = new Map<string, BoardColumnOption[]>();
   private cacheGeneration = 0;
 
-  /** Forgets the board list; the next `getProjectBoards` requests it again. */
-  invalidateBoardList(): void {
-    this.boardList = null;
+  /** Forgets the boards of a project; the next `getProjectBoards` requests them again. */
+  invalidateBoards(projectId: string): void {
+    this.boardsCache.delete(projectId);
   }
 
-  /** OpenProject returns the boards of every project together, so they are requested only once. */
+  /** Requests only the boards of this project, once: simultaneous calls share the request. */
   async getProjectBoards(projectId: string, projectIdentifier?: string): Promise<BoardOption[]> {
     if (!projectId) return [];
-    const boards = await this.loadBoardList();
-    return boards.filter(
-      (board) =>
-        board.projectId === projectId ||
-        board.scope.includes(`/${projectId}/`) ||
-        (!!projectIdentifier && board.scope.includes(`/${projectIdentifier}/`))
-    );
-  }
-
-  private async loadBoardList(): Promise<ProjectBoard[]> {
-    const request = (this.boardList ??= this.requestBoardList());
+    const request = this.boardsCache.get(projectId) ?? this.requestProjectBoards(projectId, projectIdentifier);
+    this.boardsCache.set(projectId, request);
     const boards = await request;
-    if (!boards && this.boardList === request) this.boardList = null;
+    if (!boards && this.boardsCache.get(projectId) === request) this.boardsCache.delete(projectId);
     return boards ?? [];
   }
 
-  private async requestBoardList(): Promise<ProjectBoard[] | null> {
+  private async requestProjectBoards(projectId: string, projectIdentifier?: string): Promise<BoardOption[] | null> {
     const token = this.openprojectService.getToken();
     if (!token) return null;
     const url = this.openprojectService.sanitizeUrl();
 
     if (this.openprojectService.isTauriApp()) {
       try {
-        return await invoke<ProjectBoard[]>('fetch_boards', { url, token });
+        return await invoke<BoardOption[]>('fetch_project_boards', { url, token, projectId, projectIdentifier });
       } catch (err) {
         console.warn('Could not fetch the boards via Tauri:', err);
         return null;
@@ -66,7 +56,9 @@ export class BoardApiService {
     }
 
     try {
-      const res = await fetch(`${url}/api/v3/grids`, {
+      const scope = { operator: '=', values: [`/projects/${projectId}/boards`] };
+      const query = new URLSearchParams({ pageSize: '200', filters: JSON.stringify([{ scope }]) });
+      const res = await fetch(`${url}/api/v3/grids?${query}`, {
         headers: this.openprojectService.buildAuthHeaders(token),
       });
       if (!res.ok) return null;
@@ -86,8 +78,6 @@ export class BoardApiService {
           kind: grid.options?.type ?? null,
           attribute: grid.options?.attribute ?? null,
           createdAt: grid.createdAt ?? null,
-          projectId: String(grid._links?.project?.href ?? '').split('/').pop() ?? '',
-          scope: grid._links?.scope?.href ?? grid._links?.page?.href ?? '',
         }));
     } catch (err) {
       console.warn('Boards fetch error:', err);

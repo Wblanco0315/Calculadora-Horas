@@ -5,17 +5,10 @@ use tokio::sync::Semaphore;
 
 use crate::model::board::{
     BoardColumnOptionItem, BoardColumnRevisionItem, BoardColumnSlotItem, BoardOptionItem,
-    BoardWorkPackageCardItem, ProjectBoardItem,
+    BoardWorkPackageCardItem,
 };
 use crate::openproject::client::{build_auth_header, shared_http_client};
 use crate::openproject::url::sanitize_url;
-
-/// Boards of every project: OpenProject returns them all in one list.
-pub(crate) async fn fetch_boards(url: String, token: String) -> Result<Vec<ProjectBoardItem>, String> {
-    request_boards(&url, &token)
-        .await?
-        .ok_or_else(|| "No se pudieron cargar los tableros".to_string())
-}
 
 pub(crate) async fn fetch_project_boards(
     url: String,
@@ -23,27 +16,34 @@ pub(crate) async fn fetch_project_boards(
     project_id: String,
     project_identifier: Option<String>,
 ) -> Result<Vec<BoardOptionItem>, String> {
-    let boards = request_boards(&url, &token).await?.unwrap_or_default();
     let identifier = project_identifier.unwrap_or_default();
-    Ok(boards
-        .into_iter()
-        .filter(|item| belongs_to(item, project_id.trim(), identifier.trim()))
-        .map(|item| item.board)
-        .collect())
+    let project = if project_id.trim().is_empty() { identifier.trim() } else { project_id.trim() };
+    if project.is_empty() {
+        return Ok(Vec::new());
+    }
+    let data = get_json(&project_boards_endpoint(&url, project)?, &token)
+        .await?
+        .ok_or_else(|| "No se pudieron cargar los tableros".to_string())?;
+    Ok(parse_boards(&data))
 }
 
-async fn request_boards(url: &str, token: &str) -> Result<Option<Vec<ProjectBoardItem>>, String> {
+/// The scope takes the project id or identifier, without the sub-path OpenProject may be installed under.
+fn project_boards_endpoint(url: &str, project: &str) -> Result<String, String> {
+    let scope = format!("/projects/{project}/boards");
+    let filters = json!([{ "scope": { "operator": "=", "values": [scope] } }]).to_string();
     let endpoint = format!("{}/api/v3/grids", sanitize_url(url));
-    Ok(get_json(&endpoint, token).await?.map(|data| parse_boards(&data)))
+    reqwest::Url::parse_with_params(&endpoint, [("pageSize", "200"), ("filters", filters.as_str())])
+        .map(String::from)
+        .map_err(|e| e.to_string())
 }
 
-fn parse_boards(data: &Value) -> Vec<ProjectBoardItem> {
+fn parse_boards(data: &Value) -> Vec<BoardOptionItem> {
     let grids = data["_embedded"]["elements"].as_array();
     grids.into_iter().flatten().filter_map(parse_board).collect()
 }
 
 /// `None` for grids that are not boards (dashboards) and for subtask hierarchy views (WBS).
-fn parse_board(grid: &Value) -> Option<ProjectBoardItem> {
+fn parse_board(grid: &Value) -> Option<BoardOptionItem> {
     let links = &grid["_links"];
     let scope = links["scope"]["href"].as_str().or_else(|| links["page"]["href"].as_str()).unwrap_or("");
     let has_query_widget = grid["widgets"]
@@ -59,22 +59,13 @@ fn parse_board(grid: &Value) -> Option<ProjectBoardItem> {
         .or_else(|| links["scope"]["title"].as_str())
         .or_else(|| links["page"]["title"].as_str())
         .unwrap_or("Board");
-    Some(ProjectBoardItem {
-        board: BoardOptionItem {
-            id: grid["id"].as_i64().map(|n| n.to_string()).unwrap_or_default(),
-            name: name.to_string(),
-            kind: grid["options"]["type"].as_str().map(str::to_string),
-            attribute: grid["options"]["attribute"].as_str().map(str::to_string),
-            created_at: grid["createdAt"].as_str().map(str::to_string),
-        },
-        project_id: last_segment(&links["project"]["href"]).unwrap_or_default(),
-        scope: scope.to_string(),
+    Some(BoardOptionItem {
+        id: grid["id"].as_i64().map(|n| n.to_string()).unwrap_or_default(),
+        name: name.to_string(),
+        kind: grid["options"]["type"].as_str().map(str::to_string),
+        attribute: grid["options"]["attribute"].as_str().map(str::to_string),
+        created_at: grid["createdAt"].as_str().map(str::to_string),
     })
-}
-
-fn belongs_to(item: &ProjectBoardItem, project_id: &str, identifier: &str) -> bool {
-    let in_scope = |key: &str| !key.is_empty() && item.scope.contains(&format!("/{}/", key));
-    (!project_id.is_empty() && item.project_id == project_id) || in_scope(project_id) || in_scope(identifier)
 }
 
 /// Caps simultaneous column requests so a big project does not flood the OpenProject server.
@@ -327,23 +318,23 @@ mod tests {
     use super::*;
 
     #[test]
-    fn boards_are_matched_to_their_project() {
+    fn boards_are_requested_for_one_project() {
+        let endpoint = project_boards_endpoint("https://host/openproject/", "42").unwrap();
+        let url = reqwest::Url::parse(&endpoint).unwrap();
+        let filters = url.query_pairs().find(|(key, _)| key == "filters").unwrap().1.into_owned();
+        assert_eq!(url.path(), "/openproject/api/v3/grids");
+        assert_eq!(filters, r#"[{"scope":{"operator":"=","values":["/projects/42/boards"]}}]"#);
+    }
+
+    #[test]
+    fn dashboards_and_subtask_views_are_not_boards() {
         let boards = parse_boards(&json!({ "_embedded": { "elements": [
-            { "id": 1, "name": "A", "_links": {
-                "scope": { "href": "/op/projects/alpha/boards" }, "project": { "href": "/op/api/v3/projects/42" } } },
-            { "id": 2, "name": "B", "_links": { "scope": { "href": "/op/projects/beta/boards" } } },
+            { "id": 1, "name": "A", "_links": { "scope": { "href": "/op/projects/alpha/boards" } } },
             { "id": 3, "name": "WBS", "options": { "attribute": "subtasks" },
               "_links": { "scope": { "href": "/op/projects/alpha/boards" } } },
             { "id": 4, "name": "Dashboard", "_links": { "scope": { "href": "/op/projects/alpha" } } }
         ] } }));
-        let ids = |project: &str, identifier: &str| -> Vec<&str> {
-            boards.iter().filter(|b| belongs_to(b, project, identifier)).map(|b| b.board.id.as_str()).collect()
-        };
-        assert_eq!(boards.len(), 2);
-        assert_eq!(ids("42", ""), ["1"]);
-        assert_eq!(ids("7", "beta"), ["2"]);
-        assert!(ids("4", "").is_empty());
-        assert!(ids("", "").is_empty());
+        assert_eq!(boards.iter().map(|board| board.id.as_str()).collect::<Vec<_>>(), ["1"]);
     }
 
     #[test]

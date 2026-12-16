@@ -75,7 +75,7 @@ export class BoardListPage {
     this.projectIdentifier.set(queryParams.get('identifier') || '');
     this.isLoading.set(true);
     try {
-      if (forceRefresh) this.boardApi.invalidateBoardList();
+      if (forceRefresh) this.boardApi.invalidateBoards(projectId);
       const boards = await this.boardApi.getProjectBoards(projectId, this.projectIdentifier() || undefined);
       if (projectId === this.projectId()) this.boards.set(boards);
     } finally {

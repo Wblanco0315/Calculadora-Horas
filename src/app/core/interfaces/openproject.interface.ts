@@ -26,13 +26,6 @@ export interface BoardOption {
   createdAt?: string | null;
 }
 
-/** Board of any project, with the data needed to tell which one it belongs to. */
-export interface ProjectBoard extends BoardOption {
-  projectId: string;
-  /** Path of the board index, such as `/projects/my-project/boards`. */
-  scope: string;
-}
-
 export interface BoardWorkPackageCard {
   id: number;
   subject: string;

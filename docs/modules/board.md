@@ -18,7 +18,7 @@ Recreates OpenProject's Kanban board and ticket detail experience in Full Mode, 
 - Board drag positions are persisted through OpenProject's query order endpoint. GUI drops pass the destination index; callers that omit it retain the default first position.
 
 ## Board List Loading
-- OpenProject returns the boards of every project in one list, so `BoardApiService` requests it once (`fetch_boards`) and filters it per project: the first project waits for it and the next ones open at once. The refresh button of the board list requests it again, and a failed request is not kept.
+- Opening a project requests only its boards (`fetch_project_boards`, the `grids` endpoint filtered by the scope `/projects/<id>/boards`); loading the project list requests none. `BoardApiService` keeps the list of each opened project, so going back to one is immediate. The refresh button requests it again, and a failed request is not kept.
 - Changing project clears the boards of the previous one at once and shows the skeletons until the new ones arrive. In `BoardPage` it also clears the search and the assignee filter.
 
 ## Column Loading
