@@ -5,8 +5,8 @@ import { LanguageService } from './language.service';
 type TranslationParams = Record<string, string | number>;
 
 /**
- * Translated toast notifications for user actions. Toasts render wherever a `<p-toast>` is mounted
- * (the dashboard shell); views without one, like the compact window, simply show nothing.
+ * Translated toast notifications for user actions. Each window shell (dashboard and compact) mounts
+ * its own `<p-toast>`.
  */
 @Injectable({ providedIn: 'root' })
 export class NotificationService {

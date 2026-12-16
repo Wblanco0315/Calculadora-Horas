@@ -1,7 +1,9 @@
 import { Injectable, inject } from '@angular/core';
 import { isTauri } from '@tauri-apps/api/core';
 import { error as logError } from '@tauri-apps/plugin-log';
+import { LanguageService } from './language.service';
 import { NotificationService } from './notification.service';
+import { apiErrorMessage } from '../utils/api-error.util';
 
 /** A failure reduced to a stable code (when the backend sent one) plus the raw technical detail. */
 export interface ErrorDescription {
@@ -17,6 +19,16 @@ export interface ErrorReportOptions {
   /** Translation key shown for anything else (default `work.error.generic`). */
   fallbackKey?: string;
 }
+
+export interface ApiErrorOptions {
+  /** Translation key of the toast title. */
+  summaryKey: string;
+  params?: Record<string, string | number>;
+  /** What was being done, for the log only. Never include credentials. */
+  attempt?: Record<string, unknown>;
+}
+
+const MAX_LOG_DETAIL = 2_000;
 
 /**
  * Reduces any thrown value to its real cause. Tauri commands reject with plain strings (stable
@@ -50,6 +62,7 @@ export function describeError(error: unknown): ErrorDescription {
 @Injectable({ providedIn: 'root' })
 export class ErrorReportService {
   private readonly notification = inject(NotificationService);
+  private readonly languageService = inject(LanguageService);
   private readonly desktop = isTauri();
 
   /** Logs the failure under `context` (e.g. `code-link.refresh`) and shows a friendly toast. */
@@ -61,10 +74,24 @@ export class ErrorReportService {
     return description;
   }
 
+  /** Logs a failed OpenProject action with what was attempted, and shows its cause in a toast. */
+  reportApi(context: string, error: unknown, options: ApiErrorOptions): void {
+    this.log(context, error, options.attempt);
+    this.notification.error(options.summaryKey, this.userMessage(error), options.params);
+  }
+
+  /** Readable cause of an OpenProject failure, without JSON, URLs or codes. */
+  userMessage(error: unknown): string {
+    const { key, text } = apiErrorMessage(describeError(error ?? '').code);
+    return text ?? this.languageService.t(key);
+  }
+
   /** Writes the failure to the log without telling the user (background work). */
-  log(context: string, error: unknown): ErrorDescription {
+  log(context: string, error: unknown, attempt?: Record<string, unknown>): ErrorDescription {
     const description = describeError(error);
-    const line = `[${context}] ${description.code}${description.detail !== description.code ? ` | ${description.detail}` : ''}`;
+    const action = attempt ? `${JSON.stringify(attempt)} | ` : '';
+    const detail = description.detail !== description.code ? ` | ${description.detail}` : '';
+    const line = `[${context}] ${action}${(description.code + detail).slice(0, MAX_LOG_DETAIL)}`;
     if (this.desktop) {
       logError(line).catch(() => console.error(line));
     } else {

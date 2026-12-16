@@ -574,6 +574,13 @@ export const en = {
     versionUpdateFailed: 'Could not change the version',
     columnUpdated: '#{ticket} moved to another column',
     columnUpdateFailed: 'Could not move to another column',
+    ticketUpdateFailed: 'Could not save the change to #{ticket}',
+    commentSaveFailed: 'Could not save the comment',
+    uploadFailed: 'Could not upload {file}',
+    timeEntryUpdateFailed: 'Could not save the time entry',
+    ticketConflict: 'The ticket changed in OpenProject. Reload it and try again.',
+    connectionFailed: 'We could not reach OpenProject. Check your connection.',
+    tryAgain: 'Try again in a moment.',
   },
   timeEntry: {
     title: 'Time log',
@@ -609,7 +616,6 @@ export const en = {
     aiCommentEdit: 'Edit proposed by the AI: review it and press Save',
     uploadAttachment: 'Attach file',
     uploadRequested: 'The AI asked to attach a file: pick it yourself',
-    uploadFailed: 'Could not upload the file: {error}',
     pocketProjectUtils: 'PocketProject Utils',
     logTime: 'Log time',
     activityFilter: {

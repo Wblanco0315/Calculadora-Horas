@@ -37,6 +37,7 @@ import { WorkPackageApiService } from '../../../../core/services/openproject/wor
 import { WorkPackageFormApiService } from '../../../../core/services/openproject/work-package-form-api.service';
 import { WorkPackageRelationApiService } from '../../../../core/services/openproject/work-package-relation-api.service';
 import { AttachmentApiService } from '../../../../core/services/openproject/attachment-api.service';
+import { ErrorReportService } from '../../../../core/services/error-report.service';
 import { BoardApiService } from '../../../../core/services/openproject/board-api.service';
 import { ActivityService } from '../../../../core/services/activity.service';
 import { WorkPackageChangeService } from '../../../../core/services/work-package-change.service';
@@ -159,6 +160,7 @@ export class TicketDetailPage {
   private readonly workPackageRelationApi = inject(WorkPackageRelationApiService);
   private readonly attachmentApi = inject(AttachmentApiService);
   private readonly boardApi = inject(BoardApiService);
+  private readonly errorReport = inject(ErrorReportService);
   private readonly activityService = inject(ActivityService);
   private readonly sanitizer = inject(DomSanitizer);
   private readonly route = inject(ActivatedRoute);
@@ -251,13 +253,11 @@ export class TicketDetailPage {
   readonly editingCommentId = signal<string | null>(null);
   readonly commentEditDraft = signal<string>('');
   readonly isUpdatingComment = signal<boolean>(false);
-  readonly commentEditError = signal<string | null>(null);
   /** The text in the comment edit was proposed by the AI (MCP): the user reviews it and saves it. */
   readonly isAiCommentEdit = signal<boolean>(false);
   /** The AI asked the user to upload a file: the upload button is highlighted. */
   readonly isUploadRequested = signal<boolean>(false);
   readonly isUploadingAttachment = signal<boolean>(false);
-  readonly attachmentUploadError = signal<string | null>(null);
   readonly downloadingAttachmentIds = signal<ReadonlySet<TicketAttachment['id']>>(new Set());
   readonly downloadedAttachmentPaths = signal<ReadonlyMap<TicketAttachment['id'], string>>(new Map());
   readonly attachmentDownloadErrors = signal<ReadonlySet<TicketAttachment['id']>>(new Set());
@@ -372,7 +372,6 @@ export class TicketDetailPage {
           if (this.activityFilter() === 'changes') this.activityFilter.set('all');
           this.editingCommentId.set(edit.commentId);
           this.commentEditDraft.set(edit.text);
-          this.commentEditError.set(null);
           this.isAiCommentEdit.set(true);
         });
       }
@@ -725,6 +724,8 @@ export class TicketDetailPage {
     const sourceQueryId = this.selectedColumnQueryId();
     if (!id || !targetQueryId || targetQueryId === sourceQueryId) return;
 
+    let moved = false;
+    this.selectedColumnQueryId.set(targetQueryId);
     this.isSaving.set(true);
     try {
       const expectedLockVersion = this.ticketData()?.lock_version;
@@ -754,11 +755,24 @@ export class TicketDetailPage {
         undefined,
         this.ticketData()?.lock_version ?? undefined
       );
+      moved = res.ok;
       if (res.ok) {
-        this.selectedColumnQueryId.set(targetQueryId);
         await this.loadTicket(id);
+      } else {
+        this.errorReport.reportApi('ticket.column', res.error, {
+          summaryKey: 'toast.columnUpdateFailed',
+          attempt: {
+            ticket: id,
+            fromColumnId: sourceQueryId,
+            toColumnId: targetQueryId,
+            toColumn: targetCol?.name,
+            fromStatus: this.ticketData()?.status_name,
+            toStatusId: targetCol?.statusId,
+          },
+        });
       }
     } finally {
+      if (!moved) this.selectedColumnQueryId.set(sourceQueryId);
       this.isSaving.set(false);
     }
   }
@@ -797,7 +811,18 @@ export class TicketDetailPage {
         await this.loadTicket(id);
         return true;
       }
-      this.saveError.set(res.error || 'Could not save the ticket changes.');
+      const { descriptionRaw, ...loggedPayload } = payload;
+      this.errorReport.reportApi('ticket.update', res.error, {
+        summaryKey: payload.statusId ? 'toast.statusUpdateFailed' : 'toast.ticketUpdateFailed',
+        params: { ticket: id },
+        attempt: {
+          ticket: id,
+          fromStatus: this.ticketData()?.status_name,
+          lockVersion: expectedLockVersion,
+          ...loggedPayload,
+          ...(descriptionRaw !== undefined && { descriptionLength: descriptionRaw.length }),
+        },
+      });
       if (res.conflict) {
         this.remoteChangeAvailable.set(true);
       }
@@ -820,6 +845,11 @@ export class TicketDetailPage {
         this.isComposingComment.set(false);
         this.isAiCommentDraft.set(false);
         await this.loadTicket(id);
+      } else {
+        this.errorReport.reportApi('ticket.comment', res.error, {
+          summaryKey: 'toast.commentSaveFailed',
+          attempt: { ticket: id },
+        });
       }
     } finally {
       this.isPostingComment.set(false);
@@ -836,14 +866,12 @@ export class TicketDetailPage {
     this.isAiCommentEdit.set(false);
     this.editingCommentId.set(String(comment.id));
     this.commentEditDraft.set(comment.commentRaw || comment.comment_raw || '');
-    this.commentEditError.set(null);
   }
 
   cancelEditComment(): void {
     this.isAiCommentEdit.set(false);
     this.editingCommentId.set(null);
     this.commentEditDraft.set('');
-    this.commentEditError.set(null);
   }
 
   async saveEditedComment(): Promise<void> {
@@ -853,14 +881,16 @@ export class TicketDetailPage {
     if (!id || !activityId || !text || this.isUpdatingComment()) return;
 
     this.isUpdatingComment.set(true);
-    this.commentEditError.set(null);
     try {
       const res = await this.workPackageFormApi.updateWorkPackageComment(activityId, text);
       if (res.ok) {
         this.cancelEditComment();
         await this.loadTicket(id);
       } else {
-        this.commentEditError.set(res.error || 'Could not update the comment.');
+        this.errorReport.reportApi('ticket.comment-edit', res.error, {
+          summaryKey: 'toast.commentSaveFailed',
+          attempt: { ticket: id, activityId },
+        });
       }
     } finally {
       this.isUpdatingComment.set(false);
@@ -876,12 +906,15 @@ export class TicketDetailPage {
     if (!id || files.length === 0) return;
 
     this.isUploadingAttachment.set(true);
-    this.attachmentUploadError.set(null);
     try {
       for (const file of files) {
         const result = await this.attachmentApi.uploadWorkPackageAttachment(String(id), file);
         if (!result.ok) {
-          this.attachmentUploadError.set(result.error || file.name);
+          this.errorReport.reportApi('ticket.attachment', result.error, {
+            summaryKey: 'toast.uploadFailed',
+            params: { file: file.name },
+            attempt: { ticket: id, size: file.size },
+          });
           break;
         }
       }

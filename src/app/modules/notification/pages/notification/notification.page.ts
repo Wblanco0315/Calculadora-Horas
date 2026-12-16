@@ -18,6 +18,7 @@ import {
 } from '@ng-icons/tabler-icons';
 import { NotificationApiService } from '../../../../core/services/openproject/notification-api.service';
 import { LanguageService } from '../../../../core/services/language.service';
+import { ErrorReportService } from '../../../../core/services/error-report.service';
 import { NotificationService } from '../../../../core/services/notification.service';
 import { OpenprojectNotification } from '../../../../core/interfaces/openproject.interface';
 import { TranslatePipe } from '../../../../shared/pipes/translate.pipe';
@@ -55,6 +56,7 @@ export class NotificationPage {
   private readonly languageService = inject(LanguageService);
   private readonly router = inject(Router);
   private readonly toast = inject(NotificationService);
+  private readonly errorReport = inject(ErrorReportService);
 
   protected readonly unreadCount = this.notificationApi.unreadCount;
   protected readonly unreadOnly = signal(true);
@@ -206,7 +208,7 @@ export class NotificationPage {
   }
 
   private showError(error: unknown): void {
-    this.toast.error('notification.updateError', error instanceof Error ? error.message : String(error));
+    this.errorReport.reportApi('notification.update', error, { summaryKey: 'notification.updateError' });
   }
 
   /** Updates one notification's read state in the loaded page without refetching. */

@@ -574,6 +574,13 @@ export const es = {
     versionUpdateFailed: 'No se pudo cambiar la versión',
     columnUpdated: '#{ticket} movido de columna',
     columnUpdateFailed: 'No se pudo mover de columna',
+    ticketUpdateFailed: 'No se pudo guardar el cambio en #{ticket}',
+    commentSaveFailed: 'No se pudo guardar el comentario',
+    uploadFailed: 'No se pudo subir {file}',
+    timeEntryUpdateFailed: 'No se pudo guardar la entrada de tiempo',
+    ticketConflict: 'El ticket cambió en OpenProject. Recárgalo e inténtalo de nuevo.',
+    connectionFailed: 'No pudimos conectar con OpenProject. Revisa tu conexión.',
+    tryAgain: 'Inténtalo de nuevo en un momento.',
   },
   timeEntry: {
     title: 'Registro de tiempo',
@@ -609,7 +616,6 @@ export const es = {
     aiCommentEdit: 'Edición propuesta por la IA: revísala y pulsa Guardar',
     uploadAttachment: 'Adjuntar archivo',
     uploadRequested: 'La IA pidió adjuntar un archivo: elígelo tú',
-    uploadFailed: 'No se pudo subir el archivo: {error}',
     pocketProjectUtils: 'PocketProject Utils',
     logTime: 'Registrar tiempo',
     activityFilter: {

@@ -73,12 +73,6 @@
       </div>
     </div>
 
-    @if (moveError()) {
-      <div role="alert" class="shrink-0 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300">
-        {{ moveError() }}
-      </div>
-    }
-
     <!-- Kanban Columns Area -->
     @if (boards().length === 0) {
       <div class="p-10 rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 flex flex-col items-center justify-center gap-3 text-center">
