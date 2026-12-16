@@ -18,6 +18,8 @@ jobs:
     runs-on: ${{ matrix.platform }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: install Node.js
         uses: actions/setup-node@v4
@@ -40,6 +42,19 @@ jobs:
       - name: install frontend dependencies
         run: bun install
 
+      - name: Write the release notes
+        id: notes
+        shell: bash
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          NOTES="$(bun scripts/release-notes.mjs "$TAG")"
+          {
+            echo "body<<END_OF_RELEASE_NOTES"
+            echo "$NOTES"
+            echo "END_OF_RELEASE_NOTES"
+          } >> "$GITHUB_OUTPUT"
+
       - uses: tauri-apps/tauri-action@v0
         id: tauri
         env:
@@ -50,7 +65,7 @@ jobs:
         with:
           tagName: v__VERSION__
           releaseName: 'App v__VERSION__'
-          releaseBody: 'Mira los assets para descargar e instalar esta versión.'
+          releaseBody: ${{ steps.notes.outputs.body }}
           releaseDraft: false
           prerelease: false
           args: ${{ matrix.args }}
