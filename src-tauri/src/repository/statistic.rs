@@ -5,12 +5,14 @@
 //! stored. It is replaced on every refresh from OpenProject and never holds more than the
 //! statistics window (rows before the window start are deleted on each refresh).
 
-use rusqlite::{params, Connection, Result};
+use rusqlite::{params, Connection, OptionalExtension, Result};
 
 use crate::model::statistic::{DailyProjectStatistic, UnsyncedStatistic};
 
 /// Project key used for time entries without a project.
 const NO_PROJECT_KEY: &str = "";
+const REFRESHED_AT_KEY: &str = "time_entry_refreshed_at";
+const ACCOUNT_KEY: &str = "time_entry_account";
 
 pub(crate) fn init_tables(conn: &Connection) -> Result<()> {
     conn.execute_batch(
@@ -38,15 +40,19 @@ pub(crate) fn init_tables(conn: &Connection) -> Result<()> {
 }
 
 /// Replaces the cached rows between `from` and `to` (inclusive) with `rows`, drops anything older
-/// than `from` and records the refresh time.
+/// than `from` and records the refresh time. Rows of another `account` are dropped whatever their date.
 pub(crate) fn replace_time_entry_statistics(
     conn: &mut Connection,
+    account: &str,
     from: &str,
     to: &str,
     rows: &[DailyProjectStatistic],
     refreshed_at: i64,
 ) -> Result<()> {
     let tx = conn.transaction()?;
+    if load_meta(&tx, ACCOUNT_KEY)?.as_deref() != Some(account) {
+        tx.execute("DELETE FROM time_entry_daily_statistic", [])?;
+    }
     tx.execute(
         "DELETE FROM time_entry_daily_statistic WHERE date < ?1 OR date BETWEEN ?1 AND ?2",
         params![from, to],
@@ -66,11 +72,13 @@ pub(crate) fn replace_time_entry_statistics(
             ])?;
         }
     }
-    tx.execute(
-        "INSERT INTO statistic_meta (key, value) VALUES ('time_entry_refreshed_at', ?1)
-         ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-        params![refreshed_at.to_string()],
-    )?;
+    for (key, value) in [(REFRESHED_AT_KEY, refreshed_at.to_string()), (ACCOUNT_KEY, account.to_string())] {
+        tx.execute(
+            "INSERT INTO statistic_meta (key, value) VALUES (?1, ?2)
+             ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+            params![key, value],
+        )?;
+    }
     tx.commit()
 }
 
@@ -94,18 +102,17 @@ pub(crate) fn load_time_entry_statistics(conn: &Connection, from: &str) -> Resul
 }
 
 pub(crate) fn load_refreshed_at(conn: &Connection) -> Result<Option<i64>> {
-    let value: Option<String> = conn
-        .query_row(
-            "SELECT value FROM statistic_meta WHERE key = 'time_entry_refreshed_at'",
-            [],
-            |r| r.get(0),
-        )
-        .map(Some)
-        .or_else(|e| match e {
-            rusqlite::Error::QueryReturnedNoRows => Ok(None),
-            other => Err(other),
-        })?;
-    Ok(value.and_then(|v| v.parse().ok()))
+    Ok(load_meta(conn, REFRESHED_AT_KEY)?.and_then(|v| v.parse().ok()))
+}
+
+/// Account the cached rows belong to.
+pub(crate) fn load_account(conn: &Connection) -> Result<Option<String>> {
+    load_meta(conn, ACCOUNT_KEY)
+}
+
+fn load_meta(conn: &Connection, key: &str) -> Result<Option<String>> {
+    conn.query_row("SELECT value FROM statistic_meta WHERE key = ?1", params![key], |r| r.get(0))
+        .optional()
 }
 
 /// Local activities not uploaded to OpenProject yet (any date).
@@ -153,6 +160,7 @@ mod tests {
         let mut conn = setup();
         replace_time_entry_statistics(
             &mut conn,
+            "a",
             "2026-08-01",
             "2026-08-31",
             &[row("2026-08-05", Some("1"), 60), row("2026-08-06", None, 30)],
@@ -162,11 +170,21 @@ mod tests {
         assert_eq!(load_time_entry_statistics(&conn, "2026-01-01").unwrap().len(), 2);
 
         // Next refresh starts later: 2026-08-05 falls out of the window, 2026-08-06 is replaced.
-        replace_time_entry_statistics(&mut conn, "2026-08-06", "2026-09-06", &[row("2026-09-01", Some("2"), 45)], 2)
+        replace_time_entry_statistics(&mut conn, "a", "2026-08-06", "2026-09-06", &[row("2026-09-01", Some("2"), 45)], 2)
             .unwrap();
         let rows = load_time_entry_statistics(&conn, "2026-01-01").unwrap();
         assert_eq!(rows, vec![row("2026-09-01", Some("2"), 45)]);
         assert_eq!(load_refreshed_at(&conn).unwrap(), Some(2));
+    }
+
+    #[test]
+    fn another_account_replaces_every_row() {
+        let mut conn = setup();
+        let future = [row("2026-12-31", Some("1"), 60)];
+        replace_time_entry_statistics(&mut conn, "a", "2026-08-01", "2026-12-31", &future, 1).unwrap();
+        replace_time_entry_statistics(&mut conn, "b", "2026-08-01", "2026-08-31", &[], 2).unwrap();
+        assert!(load_time_entry_statistics(&conn, "2026-01-01").unwrap().is_empty());
+        assert_eq!(load_account(&conn).unwrap().as_deref(), Some("b"));
     }
 
     #[test]
