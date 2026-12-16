@@ -77,6 +77,7 @@ pub(crate) fn init_tables(conn: &Connection) -> Result<()> {
         [],
     )?;
 
+    crate::repository::account::init_tables(conn)?;
     init_work_node_tables(conn)?;
     init_bitbucket_tables(conn)?;
 

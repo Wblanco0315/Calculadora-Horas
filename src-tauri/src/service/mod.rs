@@ -6,6 +6,7 @@ pub(crate) mod board;
 pub(crate) mod board_move;
 pub(crate) mod code_link;
 pub(crate) mod code_ref;
+pub(crate) mod config;
 pub(crate) mod connection;
 pub(crate) mod mcp;
 pub(crate) mod mcp_api;

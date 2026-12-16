@@ -16,6 +16,7 @@ import {
   tablerHelp,
 } from '@ng-icons/tabler-icons';
 import { StorageService } from '../../../core/services/storage.service';
+import { WindowService } from '../../../core/window/window.service';
 import { LanguageService } from '../../../core/services/language.service';
 import { ConnectionTestResult } from '../../../core/interfaces/config.interface';
 import { TranslatePipe } from '../../pipes/translate.pipe';
@@ -51,6 +52,7 @@ import { TokenGuideModalComponent } from '../token-guide-modal/token-guide-modal
 export class OpenprojectConnectionComponent {
   private readonly storageService = inject(StorageService);
   private readonly languageService = inject(LanguageService);
+  private readonly windowService = inject(WindowService);
 
   readonly url = model<string>(this.storageService.config().openproject_url || 'https://openproject.wposs.com/openproject');
   readonly token = model<string>(this.storageService.config().openproject_token || '');
@@ -109,7 +111,10 @@ export class OpenprojectConnectionComponent {
         user_name: result?.user_name || current.user_name || '',
         user_login: result?.user_login || current.user_login || '',
       };
-      await this.storageService.saveConfig(updated);
+      if (await this.storageService.saveConfig(updated)) {
+        this.windowService.reloadInterface();
+        return;
+      }
       this.savedNotification.set(true);
       setTimeout(() => this.savedNotification.set(false), 3000);
     } catch (err) {

@@ -24,6 +24,7 @@ use crate::model::activity::ActivityRecord;
 use crate::model::favorite_ticket::FavoriteTicketRecord;
 use crate::model::time_entry::TimeCostReportFilter;
 use crate::model::work_package::{MyTicketFilter, UpdateWorkPackagePayload};
+use crate::repository::account::current_account;
 use crate::repository::connection::open_connection;
 use crate::repository::{activity, config, favorite_ticket};
 use crate::service::{
@@ -101,12 +102,14 @@ pub(crate) async fn dispatch(app: &AppHandle, operation: &str, body: Value) -> R
         "activities" => {
             let date: Option<String> = opt(&body, "date")?;
             let conn = open_connection(app).map_err(|e| e.to_string())?;
-            to_value(activity::load_activities(&conn, date.as_deref()).map_err(|e| e.to_string())?)
+            let account = current_account(&conn).map_err(|e| e.to_string())?;
+            to_value(activity::load_activities(&conn, account, date.as_deref()).map_err(|e| e.to_string())?)
         }
         "activity_save" => {
             let record: ActivityRecord = req(&body, "activity")?;
             let conn = open_connection(app).map_err(|e| e.to_string())?;
-            activity::save_activity(&conn, &record).map_err(|e| e.to_string())?;
+            let account = current_account(&conn).map_err(|e| e.to_string())?;
+            activity::save_activity(&conn, account, &record).map_err(|e| e.to_string())?;
             notify_changed(app, "activity_saved", json!({ "id": record.id }));
             to_value(record)
         }
@@ -119,12 +122,14 @@ pub(crate) async fn dispatch(app: &AppHandle, operation: &str, body: Value) -> R
         }
         "favorites" => {
             let conn = open_connection(app).map_err(|e| e.to_string())?;
-            to_value(favorite_ticket::load_favorite_tickets(&conn).map_err(|e| e.to_string())?)
+            let account = current_account(&conn).map_err(|e| e.to_string())?;
+            to_value(favorite_ticket::load_favorite_tickets(&conn, account).map_err(|e| e.to_string())?)
         }
         "favorite_save" => {
             let record: FavoriteTicketRecord = serde_json::from_value(body).map_err(|e| e.to_string())?;
             let conn = open_connection(app).map_err(|e| e.to_string())?;
-            favorite_ticket::save_favorite_ticket(&conn, &record).map_err(|e| e.to_string())?;
+            let account = current_account(&conn).map_err(|e| e.to_string())?;
+            favorite_ticket::save_favorite_ticket(&conn, account, &record).map_err(|e| e.to_string())?;
             notify_changed(app, "favorite_saved", json!({ "ticket": record.ticket }));
             to_value(record)
         }
@@ -407,7 +412,8 @@ fn pending_sync(app: &AppHandle, body: &Value) -> Result<PendingSync, String> {
         return Err("Indica 'ids' o 'date' (YYYY-MM-DD) de las entradas a enviar.".to_string());
     }
     let conn = open_connection(app).map_err(|e| e.to_string())?;
-    let all = activity::load_activities(&conn, None).map_err(|e| e.to_string())?;
+    let account = current_account(&conn).map_err(|e| e.to_string())?;
+    let all = activity::load_activities(&conn, account, None).map_err(|e| e.to_string())?;
     let skip_reason = |a: &ActivityRecord| -> Option<&'static str> {
         if a.synced.unwrap_or(false) {
             Some("ya enviada")
@@ -564,8 +570,9 @@ pub(crate) fn search_local(tickets: &[LocalTicket], query: &str) -> Vec<LocalTic
 
 fn load_local_tickets(app: &AppHandle) -> Result<Vec<LocalTicket>, String> {
     let conn = open_connection(app).map_err(|e| e.to_string())?;
-    let favorites = favorite_ticket::load_favorite_tickets(&conn).map_err(|e| e.to_string())?;
-    let activities = activity::load_activities(&conn, None).map_err(|e| e.to_string())?;
+    let account = current_account(&conn).map_err(|e| e.to_string())?;
+    let favorites = favorite_ticket::load_favorite_tickets(&conn, account).map_err(|e| e.to_string())?;
+    let activities = activity::load_activities(&conn, account, None).map_err(|e| e.to_string())?;
     Ok(local_tickets(&favorites, &activities))
 }
 

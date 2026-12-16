@@ -12,10 +12,18 @@ import {
 } from '../interfaces/config.interface';
 import { ThemeService, COLOR_STORAGE_KEY, THEME_STORAGE_KEY } from './theme.service';
 import { LanguageService } from './language.service';
+import { FAVORITES_STORAGE_KEY, LEGACY_STORAGE_KEY } from '../utils/storage-key.util';
 
 const CONFIG_STORAGE_KEY = 'pocketproject_config_storage';
-const LEGACY_STORAGE_KEY = 'calculadora_horas_data';
+/** Recent searches of the sidebar. */
+export const RECENT_SEARCH_KEY = 'pocketproject.sidebar.recentSearches';
 const LEGACY_THEME_KEY = 'calculadora_horas_theme';
+
+/** Identifies the OpenProject server and account, ignoring how the URL was typed. */
+function connectionKey(config: AppConfig): string {
+  const url = (config.openproject_url || '').trim().replace(/\/+$/, '').replace(/\/api\/v3$/, '');
+  return `${url}\n${(config.openproject_token || '').trim()}`;
+}
 
 @Injectable({
   providedIn: 'root',
@@ -361,9 +369,21 @@ export class StorageService {
     return cached;
   }
 
-  async saveConfig(newConfig: AppConfig): Promise<void> {
+  /**
+   * Saves the configuration. Returns whether the OpenProject server or account changed: the caller
+   * must then reload the interface (`WindowService.reloadInterface`) to drop the previous data.
+   */
+  async saveConfig(newConfig: AppConfig): Promise<boolean> {
+    const previous = this.config();
+    const connectionChanged = previous.is_configured && connectionKey(previous) !== connectionKey(newConfig);
+    // The login identifies the account that owns the local data. If the server does not answer now,
+    // it is fetched again when the configuration loads.
+    const profile = connectionChanged
+      ? await this.testConnection(newConfig.openproject_url, newConfig.openproject_token).catch(() => null)
+      : null;
     const configWithJson: AppConfig = {
       ...newConfig,
+      ...(connectionChanged ? { user_name: profile?.user_name ?? '', user_login: profile?.user_login ?? '' } : {}),
       is_configured: true,
       schedule_json: newConfig.schedule ? JSON.stringify(newConfig.schedule) : undefined,
     };
@@ -379,6 +399,9 @@ export class StorageService {
       }
     }
 
+    // The copy of the previous account must not be restored into the new one.
+    if (connectionChanged && this.isTauriApp()) localStorage.setItem(FAVORITES_STORAGE_KEY, '[]');
+
     // 2. Save persistently to SQLite database if in Tauri
     if (this.isTauriApp()) {
       try {
@@ -389,11 +412,14 @@ export class StorageService {
       }
     }
 
+    if (connectionChanged) localStorage.removeItem(RECENT_SEARCH_KEY);
+
     this.config.set(configWithJson);
     this.isLoaded.set(true);
     this.themeService.setTheme(configWithJson.theme_mode);
     this.themeService.setPrimaryColor(configWithJson.primary_color);
     this.languageService.setLanguage(configWithJson.language);
+    return connectionChanged;
   }
 
   /**
@@ -473,6 +499,7 @@ export class StorageService {
       const res = await this.testConnection(targetUrl, targetToken);
       if (res.success && res.user_name) {
         const current = this.config();
+        if (current.openproject_token.trim() !== targetToken) return;
         if (current.user_name !== res.user_name || current.user_login !== res.user_login) {
           const updated: AppConfig = {
             ...current,

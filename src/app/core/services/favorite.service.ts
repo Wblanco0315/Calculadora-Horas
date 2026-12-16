@@ -2,9 +2,7 @@ import { Injectable, inject, signal } from '@angular/core';
 import { invoke, isTauri } from '@tauri-apps/api/core';
 import { FavoriteTicket } from '../interfaces/activity.interface';
 import { NotificationService } from './notification.service';
-import { LEGACY_STORAGE_KEY } from '../utils/storage-key.util';
-
-const FAVORITES_STORAGE_KEY = 'pocketproject_favorite_tickets';
+import { FAVORITES_STORAGE_KEY, LEGACY_STORAGE_KEY } from '../utils/storage-key.util';
 
 /** Favorite tickets: SQLite on desktop with a localStorage mirror (and legacy V1 migration). */
 @Injectable({ providedIn: 'root' })
@@ -30,8 +28,8 @@ export class FavoriteService {
     }
 
     const stored = this.loadStoredFavorites();
+    this.favoriteTickets.set(stored);
     if (stored.length > 0) {
-      this.favoriteTickets.set(stored);
       if (isTauri()) {
         for (const item of stored) {
           invoke('save_favorite_ticket', { ticket: item }).catch(() => {});
@@ -46,7 +44,7 @@ export class FavoriteService {
         const raw = localStorage.getItem(FAVORITES_STORAGE_KEY);
         if (raw) {
           const parsed = JSON.parse(raw);
-          if (Array.isArray(parsed) && parsed.length > 0) {
+          if (Array.isArray(parsed)) {
             return parsed;
           }
         }

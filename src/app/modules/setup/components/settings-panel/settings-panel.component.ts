@@ -85,14 +85,14 @@ export class SettingsPanelComponent {
   readonly tabs = SETTINGS_TABS;
 
   async save(): Promise<void> {
-    if (this.layout() === 'compact') {
-      // Compact settings live in the compact window: keep its size and position.
-      if (await this.setupService.saveSettings()) {
-        await this.windowService.returnToCompact();
-      }
-      return;
-    }
-    if (await this.setupService.saveSettings()) {
+    const result = await this.setupService.saveSettings();
+    if (!result) return;
+    // Compact settings live in the compact window: keep its size and position.
+    if (this.layout() === 'compact') await this.windowService.returnToCompact();
+
+    if (result.connectionChanged) {
+      this.windowService.reloadInterface();
+    } else if (this.layout() === 'full') {
       this.notificationService.success('toast.settingsSaved');
     }
   }
