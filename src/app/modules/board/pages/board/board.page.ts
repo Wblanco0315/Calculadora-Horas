@@ -22,6 +22,7 @@ import { ProjectApiService } from '../../../../core/services/openproject/project
 import { BoardApiService } from '../../../../core/services/openproject/board-api.service';
 import {
   BoardColumnOption,
+  BoardColumnSlot,
   BoardOption,
   BoardWorkPackageCard,
   StatusOption,
@@ -75,6 +76,8 @@ export class BoardPage {
 
   readonly boards = signal<BoardOption[]>([]);
   readonly selectedBoardId = signal<string | null>(null);
+  readonly columnSlots = signal<BoardColumnSlot[]>([]);
+  /** Columns already loaded; slots without one are still loading. */
   readonly columns = signal<BoardColumnOption[]>([]);
   readonly statuses = signal<StatusOption[]>([]);
 
@@ -85,6 +88,9 @@ export class BoardPage {
   readonly isRefreshing = signal<boolean>(false);
   readonly isMovingTicket = signal<boolean>(false);
   readonly moveError = signal<string | null>(null);
+
+  private columnLoadId = 0;
+  private loadedBoardId: string | null = null;
 
   readonly assigneeOptions = computed(() => {
     const names = new Set<string>();
@@ -124,6 +130,11 @@ export class BoardPage {
     });
   });
 
+  readonly columnViews = computed(() => {
+    const loaded = new Map(this.filteredColumns().map((item) => [item.column.queryId, item]));
+    return this.columnSlots().map(({ queryId }) => ({ queryId, loaded: loaded.get(queryId) }));
+  });
+
   constructor() {
     // The component is reused when navigating between boards/projects (e.g. from the sidebar),
     // so react to route parameter changes instead of reading the snapshot once.
@@ -147,16 +158,14 @@ export class BoardPage {
     this.projectId.set(projectId);
     this.projectName.set(queryParams.get('name') || projectId);
     this.projectIdentifier.set(queryParams.get('identifier') || '');
-    this.columns.set([]);
+    this.resetColumns();
 
-    const [statuses, boards] = await Promise.all([
-      this.projectApi.getStatuses(),
-      this.boardApi.getProjectBoards(projectId, this.projectIdentifier() || undefined),
-    ]);
+    void this.projectApi.getStatuses().then((statuses) => this.statuses.set(statuses));
+    const boards = await this.boardApi.getProjectBoards(projectId, this.projectIdentifier() || undefined);
     if (projectId !== this.projectId()) return;
 
-    this.statuses.set(statuses);
     this.boards.set(boards);
+    this.isLoaded.set(true);
 
     if (boards.length > 0) {
       const targetBoardId = boardId && boards.some((b) => b.id === boardId) ? boardId : boards[0].id;
@@ -164,19 +173,60 @@ export class BoardPage {
       await this.loadColumns(targetBoardId);
     } else {
       this.selectedBoardId.set(null);
-      this.isLoaded.set(true);
     }
   }
 
   async loadColumns(boardId: string, forceRefresh = false): Promise<void> {
+    if (boardId !== this.loadedBoardId) this.resetColumns();
+    this.loadedBoardId = boardId;
+    const loadId = ++this.columnLoadId;
+    const isCurrent = () => loadId === this.columnLoadId;
+
     this.isRefreshing.set(true);
     try {
-      const cols = await this.boardApi.getBoardColumns(boardId, forceRefresh);
-      this.columns.set(cols);
+      await this.boardApi.loadBoardColumns(boardId, forceRefresh, {
+        onLayout: (slots) => {
+          if (!isCurrent()) return;
+          const queryIds = new Set(slots.map((slot) => slot.queryId));
+          this.columnSlots.set(slots);
+          this.columns.update((columns) => columns.filter((column) => queryIds.has(column.queryId)));
+        },
+        onColumn: (slot, column) => {
+          if (isCurrent()) this.applyColumn(slot, column);
+        },
+      });
+    } catch (error) {
+      console.warn('Could not load the board columns:', error);
     } finally {
-      this.isLoaded.set(true);
-      this.isRefreshing.set(false);
+      if (isCurrent()) this.isRefreshing.set(false);
     }
+  }
+
+  private applyColumn(slot: BoardColumnSlot, column: BoardColumnOption | null): void {
+    if (column) {
+      this.columns.update((columns) =>
+        [...columns.filter((item) => item.queryId !== slot.queryId), column].sort(
+          (first, second) => first.startColumn - second.startColumn
+        )
+      );
+    } else if (!this.columns().some((item) => item.queryId === slot.queryId)) {
+      this.columnSlots.update((slots) => slots.filter((item) => item.queryId !== slot.queryId));
+    }
+  }
+
+  private resetColumns(): void {
+    this.cancelColumnLoad();
+    this.loadedBoardId = null;
+    this.columnSlots.set([]);
+    this.columns.set([]);
+  }
+
+  /** Ignores the columns still on their way. Returns whether a load was in progress. */
+  private cancelColumnLoad(): boolean {
+    const wasLoading = this.isRefreshing();
+    this.columnLoadId += 1;
+    this.isRefreshing.set(false);
+    return wasLoading;
   }
 
   async refreshBoard(): Promise<void> {
@@ -255,6 +305,14 @@ export class BoardPage {
       return { ...column, workPackages };
     });
 
+    // Columns requested before the move would bring the ticket back to its old place.
+    const wasLoading = this.cancelColumnLoad();
+    const revertMove = (message: string) => {
+      this.moveError.set(message);
+      if (boardId !== this.selectedBoardId()) return;
+      this.columns.set(previousColumns);
+      if (wasLoading) void this.loadColumns(boardId, true);
+    };
     this.columns.set(optimisticColumns);
     this.isMovingTicket.set(true);
     try {
@@ -267,14 +325,12 @@ export class BoardPage {
         event.lockVersion
       );
       if (!result.ok) {
-        this.columns.set(previousColumns);
-        this.moveError.set(result.error || 'Could not move the ticket to that column.');
+        revertMove(result.error || 'Could not move the ticket to that column.');
         return;
       }
-      await this.loadColumns(boardId, true);
+      if (boardId === this.selectedBoardId()) await this.loadColumns(boardId, true);
     } catch (error) {
-      this.columns.set(previousColumns);
-      this.moveError.set(error instanceof Error ? error.message : String(error));
+      revertMove(error instanceof Error ? error.message : String(error));
     } finally {
       this.isMovingTicket.set(false);
     }
@@ -288,7 +344,7 @@ export class BoardPage {
       event.card.lockVersion
     );
     if (res.ok && boardId) {
-      await this.loadColumns(boardId, true);
+      if (boardId === this.selectedBoardId()) await this.loadColumns(boardId, true);
     } else if (!res.ok) {
       this.moveError.set(res.error || 'Could not update the ticket status. Refresh the board and try again.');
     }

@@ -75,6 +75,8 @@ pub fn run() {
             project::fetch_statuses,
             board::fetch_project_boards,
             board::fetch_board_columns,
+            board::fetch_board_layout,
+            board::fetch_board_column,
             board::move_work_package_to_board_column,
             work_package::fetch_work_package_form,
             work_package::fetch_work_package_revisions,

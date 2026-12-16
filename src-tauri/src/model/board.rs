@@ -32,6 +32,15 @@ pub(crate) struct BoardWorkPackageCardItem {
     pub lock_version: Option<i64>,
 }
 
+/// Position of a column in a board, known before its tickets are loaded.
+#[derive(Debug, Serialize, Deserialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct BoardColumnSlotItem {
+    pub query_id: String,
+    pub widget_id: i64,
+    pub start_column: i64,
+}
+
 #[derive(Debug, Serialize, Deserialize, Clone)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct BoardColumnOptionItem {

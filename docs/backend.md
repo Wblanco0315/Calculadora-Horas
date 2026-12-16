@@ -159,7 +159,7 @@ if a command grows beyond forwarding its arguments, move that code into a servic
 
 Some functions were moved verbatim and are still long because splitting them would mean
 rewriting their logic: `service::ticket_context::fetch_ticket_context`,
-`service::board::fetch_board_columns`, `service::board_move::move_work_package_to_board_column`
+`service::board_move::move_work_package_to_board_column`
 and `service::time_entry::fetch_time_entry_activities`. The allowed-status lookup from the work
 package form is duplicated in `service::ticket` and `service::ticket_context`, so it is a good
 first candidate for a shared helper.

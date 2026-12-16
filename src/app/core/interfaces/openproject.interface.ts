@@ -42,11 +42,15 @@ export interface BoardWorkPackageCard {
   lockVersion?: number;
 }
 
-export interface BoardColumnOption {
+/** Position of a column in a board, known before its tickets are loaded. */
+export interface BoardColumnSlot {
   queryId: string;
-  name: string;
   widgetId: number;
   startColumn: number;
+}
+
+export interface BoardColumnOption extends BoardColumnSlot {
+  name: string;
   workPackageIds: number[];
   workPackages?: BoardWorkPackageCard[];
   statusId?: string;
