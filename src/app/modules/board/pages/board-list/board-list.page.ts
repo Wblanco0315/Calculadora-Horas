@@ -41,6 +41,8 @@ export class BoardListPage {
   readonly projectIdentifier = signal<string>('');
   readonly boards = signal<BoardOption[]>([]);
   readonly isLoading = signal<boolean>(true);
+  /** Index of the first row of the current page. */
+  readonly firstRow = signal<number>(0);
 
   readonly rows = computed<BoardRow[]>(() => {
     this.languageService.currentLang();
@@ -64,7 +66,10 @@ export class BoardListPage {
 
   async load(projectId: string, forceRefresh = false): Promise<void> {
     const queryParams = this.route.snapshot.queryParamMap;
-    if (projectId !== this.projectId()) this.boards.set([]);
+    if (projectId !== this.projectId()) {
+      this.boards.set([]);
+      this.firstRow.set(0);
+    }
     this.projectId.set(projectId);
     this.projectName.set(queryParams.get('name') || projectId);
     this.projectIdentifier.set(queryParams.get('identifier') || '');

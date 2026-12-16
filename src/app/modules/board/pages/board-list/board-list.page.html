@@ -29,9 +29,13 @@
     </div>
   } @else {
     <p-table
+      class="block min-h-48 flex-1"
       [value]="rows()"
+      [scrollable]="true"
+      scrollHeight="flex"
       [paginator]="true"
       [rows]="20"
+      [(first)]="firstRow"
       [rowsPerPageOptions]="[20, 100]"
       sortField="name"
       [sortOrder]="1"
